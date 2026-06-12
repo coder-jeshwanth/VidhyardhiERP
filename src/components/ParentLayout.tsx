@@ -1,0 +1,107 @@
+import { useState } from 'react'
+import { useNavigate, useLocation } from 'react-router-dom'
+import { 
+  LayoutDashboard, 
+  CalendarCheck, 
+  FileEdit, 
+  CalendarRange, 
+  LogOut, 
+  Menu 
+} from 'lucide-react'
+import '../styles/ParentLayout.css'
+
+interface ParentLayoutProps {
+  children: React.ReactNode
+  username: string
+}
+
+export default function ParentLayout({ children, username }: ParentLayoutProps) {
+  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const navigate = useNavigate()
+  const location = useLocation()
+
+  const menuItems = [
+    { label: 'Dashboard', path: '/parent/dashboard', icon: LayoutDashboard },
+    { label: 'Attendance', path: '/parent/attendance', icon: CalendarCheck },
+    { label: 'Assessment', path: '/parent/assessment', icon: FileEdit },
+    { label: 'Leave Request', path: '/parent/leave-request', icon: CalendarRange },
+  ]
+
+  const handleLogout = () => {
+    navigate('/login')
+  }
+
+  const isActive = (path: string) => location.pathname === path
+
+  return (
+    <div className="parent-layout">
+      {/* Sidebar */}
+      <aside className={`parent-sidebar ${sidebarOpen ? 'open' : 'collapsed'}`}>
+        {/* Logo Section */}
+        <div className="sidebar-logo">
+          <img src="/logo.png" alt="Logo" className="sidebar-logo-img" />
+        </div>
+
+        {/* Navigation Menu */}
+        <nav className="sidebar-nav">
+          {menuItems.map((item) => {
+            const Icon = item.icon
+            return (
+              <button
+                key={item.path}
+                className={`nav-item ${isActive(item.path) ? 'active' : ''}`}
+                onClick={() => navigate(item.path)}
+                title={item.label}
+              >
+                <span className="nav-icon"><Icon size={20} /></span>
+                {sidebarOpen && <span className="nav-label">{item.label}</span>}
+              </button>
+            )
+          })}
+        </nav>
+
+        {/* Logout Button */}
+        <button
+          className="logout-btn"
+          onClick={handleLogout}
+          title="Logout"
+        >
+          <span className="logout-icon"><LogOut size={20} /></span>
+          {sidebarOpen && <span className="logout-label">Logout</span>}
+        </button>
+      </aside>
+
+      {/* Main Content */}
+      <div className="parent-main">
+        {/* Navbar */}
+        <nav className="parent-navbar">
+          <div className="navbar-left">
+            <button
+              className="sidebar-toggle"
+              onClick={() => setSidebarOpen(!sidebarOpen)}
+              title="Toggle Sidebar"
+            >
+              <Menu size={24} />
+            </button>
+            <h1 className="page-heading">
+              {menuItems.find(item => isActive(item.path))?.label || 'Parent Portal'}
+            </h1>
+          </div>
+          <div className="navbar-right">
+            <div className="user-profile">
+              <div className="user-avatar">{username.charAt(0)}</div>
+              <span className="username">{username}</span>
+            </div>
+          </div>
+        </nav>
+
+        {/* Page Content */}
+        <div className="page-content">
+          <div className="content-card">
+            {children}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

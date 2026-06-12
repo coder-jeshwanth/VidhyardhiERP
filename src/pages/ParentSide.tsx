@@ -1,0 +1,35 @@
+import { useRoutes } from 'react-router-dom'
+import ParentLayout from '../components/ParentLayout'
+import Dashboard from './parent/Dashboard'
+import Attendance from './parent/Attendance'
+import Assessment from './parent/Assessment'
+import LeaveRequest from './parent/LeaveRequest'
+
+export default function ParentSide() {
+  const username = 'John Doe' // This should come from auth context or props
+
+  const routes = useRoutes([
+    {
+      path: '/',
+      element: <ParentLayout username={username}><Dashboard /></ParentLayout>
+    },
+    {
+      path: 'dashboard',
+      element: <ParentLayout username={username}><Dashboard /></ParentLayout>
+    },
+    {
+      path: 'attendance',
+      element: <ParentLayout username={username}><Attendance /></ParentLayout>
+    },
+    {
+      path: 'assessment',
+      element: <ParentLayout username={username}><Assessment /></ParentLayout>
+    },
+    {
+      path: 'leave-request',
+      element: <ParentLayout username={username}><LeaveRequest /></ParentLayout>
+    }
+  ])
+
+  return routes
+}

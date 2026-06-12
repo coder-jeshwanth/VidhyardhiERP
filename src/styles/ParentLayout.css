@@ -90,14 +90,14 @@
 }
 
 .nav-item:hover {
-  background-color: var(--primary-color);
+  background: #5F3568;
   color: var(--white);
 }
 
 .nav-item.active {
-  background-color: var(--primary-color);
+  background: #5F3568;
   color: var(--white);
-  border-left: 4px solid var(--primary-dark);
+  border-left: 4px solid #4a2850;
   padding-left: 12px;
 }
 
@@ -244,7 +244,7 @@
   position: absolute;
   top: 4px;
   right: 4px;
-  background-color: var(--primary-color);
+  background-color: #5F3568;
   color: var(--white);
   font-size: 10px;
   font-weight: 700;

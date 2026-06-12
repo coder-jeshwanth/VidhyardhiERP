@@ -1,4 +1,5 @@
-import React, { useState } from 'react'
+import React, { useState, useRef, useEffect } from 'react'
+import { ChevronDown } from 'lucide-react'
 import '../styles/Assessment.css'
 
 interface Subject {
@@ -23,6 +24,21 @@ interface Assessment {
 
 export default function ParentAssessment() {
   const [activeTab, setActiveTab] = useState('SA 1')
+  const [selectedClass, setSelectedClass] = useState('10')
+  const [isClassDropdownOpen, setIsClassDropdownOpen] = useState(false)
+  const dropdownRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsClassDropdownOpen(false)
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside)
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside)
+    }
+  }, [])
 
   const assessmentData: Record<string, Assessment> = {
     'FA 1': {
@@ -110,21 +126,55 @@ export default function ParentAssessment() {
 
   return (
     <div className="assessment-container">
+      {/* Tabs and Class Selector Row */}
+      <div className="assessment-controls" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '20px', marginBottom: '30px' }}>
+        
+        {/* Tabs */}
+        <div className="assessment-tabs" style={{ marginBottom: 0, flex: 1 }}>
+          {Object.keys(assessmentData).map((tab) => (
+            <button
+              key={tab}
+              className={`tab-button ${activeTab === tab ? 'active' : ''}`}
+              onClick={() => setActiveTab(tab)}
+            >
+              <span className="tab-label">{tab}</span>
+              <span className="tab-type">
+                {assessmentData[tab].type}
+              </span>
+            </button>
+          ))}
+        </div>
 
-      {/* Tabs */}
-      <div className="assessment-tabs">
-        {Object.keys(assessmentData).map((tab) => (
-          <button
-            key={tab}
-            className={`tab-button ${activeTab === tab ? 'active' : ''}`}
-            onClick={() => setActiveTab(tab)}
+        {/* Class Selector */}
+        <div className="custom-class-selector" ref={dropdownRef}>
+          <span className="selector-label">Standard:</span>
+          <button 
+            className={`class-dropdown-btn ${isClassDropdownOpen ? 'active' : ''}`}
+            onClick={() => setIsClassDropdownOpen(!isClassDropdownOpen)}
           >
-            <span className="tab-label">{tab}</span>
-            <span className="tab-type">
-              {assessmentData[tab].type}
-            </span>
+            <span>Class {selectedClass}</span>
+            <ChevronDown size={16} className={`chevron-icon ${isClassDropdownOpen ? 'open' : ''}`} />
           </button>
-        ))}
+          
+          {isClassDropdownOpen && (
+            <div className="class-dropdown-menu">
+              <div className="dropdown-options">
+                {[...Array(10)].map((_, i) => (
+                  <button
+                    key={i + 1}
+                    className={`class-dropdown-item ${selectedClass === String(i + 1) ? 'selected' : ''}`}
+                    onClick={() => {
+                      setSelectedClass(String(i + 1))
+                      setIsClassDropdownOpen(false)
+                    }}
+                  >
+                    Class {i + 1}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Assessment Card */}
@@ -134,18 +184,18 @@ export default function ParentAssessment() {
             <div className="assessment-icon">📋</div>
             <div>
               <h2>{currentAssessment.name}</h2>
-              {currentAssessment.isRecent && (
-                <div className="recently-updated">
-                  ✨ Recently Updated
-                </div>
-              )}
               <p className="assessment-date">Conducted: {currentAssessment.date}</p>
             </div>
           </div>
           <div className="score-section">
-            <div className="total-score">
-              <div className="score-value">{currentAssessment.totalObtained}</div>
-              <div className="score-total">/{currentAssessment.totalMarks}</div>
+            <div className="score-details" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+              <div className="total-score">
+                <div className="score-value">{currentAssessment.totalObtained}</div>
+                <div className="score-total">/{currentAssessment.totalMarks}</div>
+              </div>
+              <div className="assessment-class" style={{ color: '#5F3568', fontWeight: 600, fontSize: '15px', marginTop: '4px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                First Class
+              </div>
             </div>
             <div className="percentage-badge">
               <div className="percentage-value">{currentAssessment.percentage}%</div>

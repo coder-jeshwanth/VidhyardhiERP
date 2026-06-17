@@ -5,6 +5,7 @@ import Classes from './teacher/Classes'
 import Attendance from './teacher/Attendance'
 import Assessment from './teacher/Assessment'
 import Timetable from './teacher/Timetable'
+import LeaveApproval from './teacher/LeaveApproval'
 
 export default function TeacherSide() {
   const username = 'Jane Smith' // This should come from auth context or props
@@ -33,6 +34,10 @@ export default function TeacherSide() {
     {
       path: 'timetable',
       element: <TeacherLayout username={username}><Timetable /></TeacherLayout>
+    },
+    {
+      path: 'leave-approval',
+      element: <TeacherLayout username={username}><LeaveApproval /></TeacherLayout>
     }
   ])
 

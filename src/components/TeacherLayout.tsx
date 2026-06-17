@@ -11,7 +11,8 @@ import {
   User,
   KeyRound,
   ChevronDown,
-  Bell
+  Bell,
+  ClipboardCheck
 } from 'lucide-react'
 import '../styles/TeacherLayout.css'
 
@@ -31,6 +32,7 @@ export default function TeacherLayout({ children, username }: TeacherLayoutProps
     { label: 'Attendance', path: '/teacher/attendance', icon: CalendarCheck },
     { label: 'Assessment/Marks', path: '/teacher/assessment', icon: FileEdit },
     { label: 'Timetable', path: '/teacher/timetable', icon: CalendarDays },
+    { label: 'Leave Approval', path: '/teacher/leave-approval', icon: ClipboardCheck },
   ]
 
   const handleLogout = () => {

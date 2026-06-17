@@ -1,6 +1,7 @@
-import React, { useState } from 'react'
-import { Calendar, Clock, ChevronLeft, ChevronRight, ChevronDown, X, User, BookOpen, MessageSquare, CheckCircle, BarChart2 } from 'lucide-react'
+import React, { useState, useRef, useEffect } from 'react'
+import { Calendar, Clock, ChevronLeft, ChevronRight, ChevronDown, X, User, BookOpen, MessageSquare, CheckCircle, BarChart2, HelpCircle } from 'lucide-react'
 import '../styles/Attendance.css'
+import HelpCenter from '../../components/HelpCenter'
 
 interface Subject {
   id: number
@@ -262,13 +263,99 @@ const subjectFullNames: Record<string, string> = {
   'Chemistry': 'Chemistry'
 }
 
+const getDaysInMonthGrid = (month: number, year: number) => {
+  const firstDayOfMonth = new Date(year, month, 1).getDay()
+  const daysInMonth = new Date(year, month + 1, 0).getDate()
+  const daysInPrevMonth = new Date(year, month, 0).getDate()
+
+  const grid = []
+
+  // Fill previous month days
+  for (let i = firstDayOfMonth - 1; i >= 0; i--) {
+    grid.push({
+      day: daysInPrevMonth - i,
+      month: month === 0 ? 11 : month - 1,
+      year: month === 0 ? year - 1 : year,
+      isCurrentMonth: false,
+    })
+  }
+
+  // Fill current month days
+  for (let i = 1; i <= daysInMonth; i++) {
+    grid.push({
+      day: i,
+      month,
+      year,
+      isCurrentMonth: true,
+    })
+  }
+
+  // Fill next month days to complete grid of 42 cells
+  const remainingCells = 42 - grid.length
+  for (let i = 1; i <= remainingCells; i++) {
+    grid.push({
+      day: i,
+      month: month === 11 ? 0 : month + 1,
+      year: month === 11 ? year + 1 : year,
+      isCurrentMonth: false,
+    })
+  }
+
+  return grid
+}
+
 export default function ParentAttendance() {
   const [activeTab, setActiveTab] = useState<'period' | 'week' | 'month' | 'year'>('period')
   const [selectedMonth, setSelectedMonth] = useState('March')
   const [selectedYear, setSelectedYear] = useState('2026')
   const [showTimetable, setShowTimetable] = useState(false)
-  const [selectedStandard, setSelectedStandard] = useState<'1' | '2' | '3' | '4' | '5'>('5')
+  const [selectedStandard, setSelectedStandard] = useState<'1' | '2' | '3' | '4' | '5'>(() => {
+    const saved = localStorage.getItem('selectedStandard')
+    if (saved && ['1', '2', '3', '4', '5'].includes(saved)) {
+      return saved as '1' | '2' | '3' | '4' | '5'
+    }
+    return '5'
+  })
   const [isDropdownOpen, setIsDropdownOpen] = useState(false)
+
+  // Date navigation states
+  const [currentDate, setCurrentDate] = useState(() => {
+    const d = new Date()
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  })
+  const [isLoadingDate, setIsLoadingDate] = useState(false)
+  const datePickerRef = useRef<HTMLInputElement>(null)
+
+  // Custom calendar dropdown state
+  const [showCalendarDropdown, setShowCalendarDropdown] = useState(false)
+  const [calendarViewMonth, setCalendarViewMonth] = useState(() => new Date().getMonth())
+  const [calendarViewYear, setCalendarViewYear] = useState(() => new Date().getFullYear())
+  const calendarDropdownRef = useRef<HTMLDivElement>(null)
+
+  // Keep calendar month/year in sync with currentDate when it changes externally
+  useEffect(() => {
+    if (currentDate) {
+      const d = new Date(currentDate + 'T00:00:00')
+      setCalendarViewMonth(d.getMonth())
+      setCalendarViewYear(d.getFullYear())
+    }
+  }, [currentDate])
+
+  // Handle click outside of calendar dropdown to close it
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (calendarDropdownRef.current && !calendarDropdownRef.current.contains(event.target as Node)) {
+        setShowCalendarDropdown(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [])
+
+  // Help Center state
+  const [showHelpCenter, setShowHelpCenter] = useState(false)
 
   // Modal states for Month-wise detailed view
   const [selectedMonthModal, setSelectedMonthModal] = useState<string | null>(null)
@@ -287,6 +374,81 @@ export default function ParentAttendance() {
   const [correctionMessage, setCorrectionMessage] = useState('')
   const [isSendingMessage, setIsSendingMessage] = useState(false)
   const [messageSentSuccess, setMessageSentSuccess] = useState(false)
+
+  // ── Date Navigation Helpers ──
+  const todayStr = (() => {
+    const d = new Date()
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  })()
+
+  const isToday = currentDate === todayStr
+  const isFutureBlocked = currentDate >= todayStr
+
+  const parsedDate = new Date(currentDate + 'T00:00:00')
+  const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+  const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+  const currentDayName = dayNames[parsedDate.getDay()]
+  const currentDateFormatted = `${parsedDate.getDate()} ${monthNames[parsedDate.getMonth()]} ${parsedDate.getFullYear()}`
+  const currentDateFull = `${currentDayName}, ${currentDateFormatted}`
+
+  const navigateDate = (direction: 'prev' | 'next') => {
+    const d = new Date(currentDate + 'T00:00:00')
+    d.setDate(d.getDate() + (direction === 'prev' ? -1 : 1))
+    const newDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    if (newDate > todayStr) return
+    setIsLoadingDate(true)
+    setTimeout(() => {
+      setCurrentDate(newDate)
+      setIsLoadingDate(false)
+    }, 300)
+  }
+
+  const handlePickDate = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value
+    if (!val || val > todayStr) return
+    setIsLoadingDate(true)
+    setTimeout(() => {
+      setCurrentDate(val)
+      setIsLoadingDate(false)
+    }, 300)
+  }
+
+  // Generate day-wise attendance data for any date
+  const getDayAttendanceForDate = (dateStr: string) => {
+    const d = new Date(dateStr + 'T00:00:00')
+    const seed = d.getDate() + d.getMonth() * 31
+    const dayOfWeek = d.getDay()
+    if (dayOfWeek === 0) return [] // Sunday - no classes
+
+    const subjects = [
+      { name: 'English', color: '#eab308', teacher: 'THOMAS ROBINSON L' },
+      { name: 'Mathematics', color: '#a855f7', teacher: 'SHANKAR R' },
+      { name: 'Physics', color: '#3b82f6', teacher: 'JIBIN JACOB MANI' },
+      { name: 'Chemistry', color: '#22c55e', teacher: 'ARATI MOHAPATRO' },
+      { name: 'Hindi', color: '#06b6d4', teacher: 'ANGELINE PRASANNA G' },
+      { name: 'Computer Science', color: '#f97316', teacher: 'VELMURUGAN R' },
+    ]
+    const times = ['8:00-8:45', '8:45-9:30', '9:45-10:30', '10:30-11:15', '11:30-12:15', '12:15-1:00']
+
+    // Saturday = half day (4 periods)
+    const periodCount = dayOfWeek === 6 ? 4 : 6
+    const result: Array<{ period: number; time: string; subject: string; color: string; teacher: string; status: 'present' | 'absent' | 'not-marked' | 'not-conducted' }> = []
+
+    for (let i = 0; i < periodCount; i++) {
+      const subIdx = (seed + i) % subjects.length
+      const sub = subjects[subIdx]
+      // Deterministic status: most periods are present, ~1 absent per day based on seed
+      let status: 'present' | 'absent' | 'not-marked' | 'not-conducted' = 'present'
+      if ((seed + i) % 7 === 3) status = 'absent'
+      if (dateStr === todayStr && i >= 4) status = 'not-marked' // Today's afternoon not marked yet
+      result.push({ period: i + 1, time: times[i], subject: sub.name, color: sub.color, teacher: sub.teacher, status })
+    }
+    return result
+  }
+
+  const dayAttendance = getDayAttendanceForDate(currentDate)
+  const dayPresentCount = dayAttendance.filter(p => p.status === 'present').length
+  const dayAbsentCount = dayAttendance.filter(p => p.status === 'absent').length
 
   const getFullDateString = (dayKey: string) => {
     const dayNameMap: Record<string, string> = {
@@ -344,11 +506,11 @@ export default function ParentAttendance() {
       time,
       teacher,
       status,
-      dateStr: 'Wednesday, 18 March 2026',
+      dateStr: currentDateFull,
       periodNum
     })
     setCorrectionMessage(
-      `Dear Teacher, my child was marked absent for the ${subject} period on Wednesday, 18 March 2026, but I believe they were present in class. Could you please double-check this? Thank you!`
+      `Dear Teacher, my child was marked absent for the ${subject} period on ${currentDateFull}, but I believe they were present in class. Could you please double-check this? Thank you!`
     )
     setMessageSentSuccess(false)
     setIsSendingMessage(false)
@@ -649,6 +811,49 @@ export default function ParentAttendance() {
   return (
     <>
       <div className="attendance-container">
+        {/* Top-Right Page Controls: View Timetable, Standard Selector, Help Button */}
+        <div className="attendance-page-top-row">
+          <div className="top-right-controls">
+            <button className="view-timetable-btn" onClick={() => setShowTimetable(true)}>
+              View Time Table
+            </button>
+
+            {/* Standard Dropdown Selector */}
+            <div className="standard-select-container">
+              <button
+                className="standard-select-btn"
+                onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+              >
+                <span>{standardsData[selectedStandard].label} ({standardsData[selectedStandard].academicYear})</span>
+                <ChevronDown size={16} className={`dropdown-chevron ${isDropdownOpen ? 'open' : ''}`} />
+              </button>
+
+              {isDropdownOpen && (
+                <div className="standard-dropdown-menu">
+                  {Object.keys(standardsData).sort((a, b) => Number(b) - Number(a)).map((key) => (
+                    <button
+                      key={key}
+                      className={`dropdown-menu-item ${selectedStandard === key ? 'active' : ''}`}
+                      onClick={() => {
+                        setSelectedStandard(key as any)
+                        localStorage.setItem('selectedStandard', key)
+                        setIsDropdownOpen(false)
+                      }}
+                    >
+                      {standardsData[key].label} ({standardsData[key].academicYear}) {key === '5' ? ' - Current' : ''}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <button className="att-help-btn" onClick={() => setShowHelpCenter(true)}>
+              <HelpCircle size={17} style={{ strokeWidth: 2.5 }} />
+              Help & Queries
+            </button>
+          </div>
+        </div>
+
         {/* Overall Attendance Section */}
         <div className="overall-attendance-section">
 
@@ -711,161 +916,230 @@ export default function ParentAttendance() {
               Month-wise
             </button>
           </div>
-
-          <div className="tabs-right-controls">
-            <button className="view-timetable-btn" onClick={() => setShowTimetable(true)}>
-              View Time Table
-            </button>
-
-            {/* Standard Dropdown Selector */}
-            <div className="standard-select-container">
-              <button
-                className="standard-select-btn"
-                onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-              >
-                <span>{standardsData[selectedStandard].label} ({standardsData[selectedStandard].academicYear})</span>
-                <ChevronDown size={16} className={`dropdown-chevron ${isDropdownOpen ? 'open' : ''}`} />
-              </button>
-
-              {isDropdownOpen && (
-                <div className="standard-dropdown-menu">
-                  {Object.keys(standardsData).sort((a, b) => Number(b) - Number(a)).map((key) => (
-                    <button
-                      key={key}
-                      className={`dropdown-menu-item ${selectedStandard === key ? 'active' : ''}`}
-                      onClick={() => {
-                        setSelectedStandard(key as any)
-                        setIsDropdownOpen(false)
-                      }}
-                    >
-                      {standardsData[key].label} ({standardsData[key].academicYear}) {key === '5' ? ' - Current' : ''}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
         </div>
 
         {/* Day-wise View */}
         {activeTab === 'period' && (
           <div className="period-view">
-            <div className="date-section">
-              <button className="date-nav-btn">&lt;</button>
-              <div className="date-info">
-                <h3 className="date-display">18 March 2026</h3>
-                <span className="date-day">Wednesday</span>
-                <span className="date-today">Today</span>
+            {isLoadingDate ? (
+              <div className="att-loading-shimmer">
+                <div className="att-shimmer-line w-full"></div>
+                <div className="att-shimmer-line w-3-4"></div>
+                <div className="att-shimmer-line w-half"></div>
               </div>
-              <button className="date-nav-btn">&gt;</button>
-              <div className="attendance-summary">
-                <span className="summary-item present"><CheckCircle size={14} style={{ display: 'inline', marginRight: 4 }} /> 5 Present</span>
-                <span className="summary-item absent"><X size={14} style={{ display: 'inline', marginRight: 4 }} /> 1 Absent</span>
-              </div>
-              <button className="pick-date-btn">Pick Date</button>
-            </div>
+            ) : (
+              <>
+                <div className="date-section">
+                  <button
+                    className="date-nav-btn"
+                    onClick={() => navigateDate('prev')}
+                    title="Previous Day"
+                  >
+                    &lt;
+                  </button>
+                  <div className="date-info">
+                    <h3 className="date-display">{currentDateFormatted}</h3>
+                    <span className="date-day">{currentDayName}</span>
+                    {isToday && <span className="date-today">Today</span>}
+                  </div>
+                  <button
+                    className={`date-nav-btn ${isFutureBlocked ? 'disabled' : ''}`}
+                    onClick={() => navigateDate('next')}
+                    disabled={isFutureBlocked}
+                    title="Next Day"
+                  >
+                    &gt;
+                  </button>
+                  
+                  <div className="attendance-summary">
+                    <span className="summary-item present">
+                      <CheckCircle size={14} style={{ display: 'inline', marginRight: 4 }} /> 
+                      {dayPresentCount} Present
+                    </span>
+                    <span className="summary-item absent">
+                      <X size={14} style={{ display: 'inline', marginRight: 4 }} /> 
+                      {dayAbsentCount} Absent
+                    </span>
+                  </div>
+                  
+                  <div className="pick-date-container" ref={calendarDropdownRef}>
+                    <button
+                      className="pick-date-btn"
+                      onClick={() => setShowCalendarDropdown(!showCalendarDropdown)}
+                    >
+                      <Calendar size={15} style={{ marginRight: 6, display: 'inline' }} />
+                      Pick Date
+                    </button>
+                    {showCalendarDropdown && (
+                      <div className="custom-calendar-dropdown">
+                        <div className="calendar-dropdown-header">
+                          <div className="calendar-month-year-selects">
+                            <select
+                              className="calendar-select month-select"
+                              value={calendarViewMonth}
+                              onChange={(e) => setCalendarViewMonth(Number(e.target.value))}
+                            >
+                              {monthNames.map((m, idx) => (
+                                <option key={idx} value={idx}>{m}</option>
+                              ))}
+                            </select>
+                            <select
+                              className="calendar-select year-select"
+                              value={calendarViewYear}
+                              onChange={(e) => setCalendarViewYear(Number(e.target.value))}
+                            >
+                              {Array.from({ length: 11 }, (_, i) => 2020 + i).map((yr) => (
+                                <option key={yr} value={yr}>{yr}</option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="calendar-nav-arrows">
+                            <button
+                              className="calendar-nav-arrow-btn"
+                              onClick={() => {
+                                if (calendarViewMonth === 0) {
+                                  setCalendarViewMonth(11)
+                                  setCalendarViewYear(prev => prev - 1)
+                                } else {
+                                  setCalendarViewMonth(prev => prev - 1)
+                                }
+                              }}
+                              title="Previous Month"
+                            >
+                              ▲
+                            </button>
+                            <button
+                              className="calendar-nav-arrow-btn"
+                              onClick={() => {
+                                if (calendarViewMonth === 11) {
+                                  setCalendarViewMonth(0)
+                                  setCalendarViewYear(prev => prev + 1)
+                                } else {
+                                  setCalendarViewMonth(prev => prev + 1)
+                                }
+                              }}
+                              title="Next Month"
+                            >
+                              ▼
+                            </button>
+                          </div>
+                        </div>
+                        
+                        <div className="calendar-weekdays-grid">
+                          {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((wd, i) => (
+                            <div key={i} className="calendar-weekday-label">{wd}</div>
+                          ))}
+                        </div>
+                        
+                        <div className="calendar-days-grid">
+                          {getDaysInMonthGrid(calendarViewMonth, calendarViewYear).map((cell, idx) => {
+                            const cellDateStr = `${cell.year}-${String(cell.month + 1).padStart(2, '0')}-${String(cell.day).padStart(2, '0')}`
+                            const isCellSelected = cellDateStr === currentDate
+                            const isCellToday = cellDateStr === todayStr
+                            const isCellFuture = cellDateStr > todayStr
+                            
+                            return (
+                              <button
+                                key={idx}
+                                className={`calendar-day-cell ${cell.isCurrentMonth ? 'current-month' : 'other-month'} ${isCellSelected ? 'selected' : ''} ${isCellToday ? 'today' : ''}`}
+                                disabled={isCellFuture}
+                                onClick={() => {
+                                  if (!isCellFuture) {
+                                    setIsLoadingDate(true)
+                                    setTimeout(() => {
+                                      setCurrentDate(cellDateStr)
+                                      setIsLoadingDate(false)
+                                    }, 300)
+                                    setShowCalendarDropdown(false)
+                                  }
+                                }}
+                              >
+                                {cell.day}
+                              </button>
+                            )
+                          })}
+                        </div>
+                        
+                        <div className="calendar-dropdown-footer">
+                          <button
+                            className="calendar-footer-btn clear-btn"
+                            onClick={() => {
+                              setIsLoadingDate(true)
+                              setTimeout(() => {
+                                setCurrentDate(todayStr)
+                                setCalendarViewMonth(new Date().getMonth())
+                                setCalendarViewYear(new Date().getFullYear())
+                                setIsLoadingDate(false)
+                              }, 300)
+                              setShowCalendarDropdown(false)
+                            }}
+                          >
+                            Clear
+                          </button>
+                          <button
+                            className="calendar-footer-btn today-btn"
+                            onClick={() => {
+                              setIsLoadingDate(true)
+                              setTimeout(() => {
+                                setCurrentDate(todayStr)
+                                setCalendarViewMonth(new Date().getMonth())
+                                setCalendarViewYear(new Date().getFullYear())
+                                setIsLoadingDate(false)
+                              }, 300)
+                              setShowCalendarDropdown(false)
+                            }}
+                          >
+                            Today
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
 
-            <div className="period-table-section">
-              <div className="period-table-header">
-                <h3 className="period-table-title">Wednesday's Day-wise Attendance</h3>
-                <span className="period-table-date">18 March 2026</span>
-              </div>
-              <table className="period-table">
-                <thead>
-                  <tr>
-                    <th>PERIOD</th>
-                    <th>TIMING</th>
-                    <th>SUBJECT</th>
-                    <th>STATUS</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr style={{ cursor: 'pointer' }} onClick={() => handleDayWisePeriodClick(1, '8:00-8:45', 'English', 'present', 'THOMAS ROBINSON L')}>
-                    <td><span className="period-badge">P1</span></td>
-                    <td>8:00-8:45</td>
-                    <td><span className="subject-name" style={{ color: '#eab308' }}>English</span></td>
-                    <td><span className="status-badge present">✓ Present</span></td>
-                  </tr>
-                  <tr style={{ cursor: 'pointer' }} onClick={() => handleDayWisePeriodClick(2, '8:45-9:30', 'Mathematics', 'present', 'SHANKAR R')}>
-                    <td><span className="period-badge">P2</span></td>
-                    <td>8:45-9:30</td>
-                    <td><span className="subject-name" style={{ color: '#a855f7' }}>Mathematics</span></td>
-                    <td><span className="status-badge present">✓ Present</span></td>
-                  </tr>
-                  <tr style={{ cursor: 'pointer' }} onClick={() => handleDayWisePeriodClick(3, '9:45-10:30', 'Physics', 'absent', 'JIBIN JACOB MANI')}>
-                    <td><span className="period-badge">P3</span></td>
-                    <td>9:45-10:30</td>
-                    <td><span className="subject-name" style={{ color: '#3b82f6' }}>Physics</span></td>
-                    <td><span className="status-badge absent">✕ Absent</span></td>
-                  </tr>
-                  <tr style={{ cursor: 'pointer' }} onClick={() => handleDayWisePeriodClick(4, '10:30-11:15', 'Chemistry', 'present', 'ARATI MOHAPATRO')}>
-                    <td><span className="period-badge">P4</span></td>
-                    <td>10:30-11:15</td>
-                    <td><span className="subject-name" style={{ color: '#22c55e' }}>Chemistry</span></td>
-                    <td><span className="status-badge present">✓ Present</span></td>
-                  </tr>
-                  <tr style={{ cursor: 'pointer' }} onClick={() => handleDayWisePeriodClick(5, '11:30-12:15', 'Hindi', 'present', 'ANGELINE PRASANNA G')}>
-                    <td><span className="period-badge">P5</span></td>
-                    <td>11:30-12:15</td>
-                    <td><span className="subject-name" style={{ color: '#06b6d4' }}>Hindi</span></td>
-                    <td><span className="status-badge present">✓ Present</span></td>
-                  </tr>
-                  <tr style={{ cursor: 'pointer' }} onClick={() => handleDayWisePeriodClick(6, '12:15-1:00', 'Computer Science', 'present', 'VELMURUGAN R')}>
-                    <td><span className="period-badge">P6</span></td>
-                    <td>12:15-1:00</td>
-                    <td><span className="subject-name" style={{ color: '#f97316' }}>Computer Science</span></td>
-                    <td><span className="status-badge present">✓ Present</span></td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+                <div className="period-table-section">
+                  <div className="period-table-header">
+                    <h3 className="period-table-title">{currentDayName}'s Day-wise Attendance</h3>
+                    <span className="period-table-date">{currentDateFormatted}</span>
+                  </div>
+                  <table className="period-table">
+                    <thead>
+                      <tr>
+                        <th>PERIOD</th>
+                        <th>TIMING</th>
+                        <th>SUBJECT</th>
+                        <th>STATUS</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {dayAttendance.length === 0 ? (
+                        <tr><td colSpan={4} style={{ textAlign: 'center', padding: '40px 16px', color: '#9ca3af' }}>No classes on {currentDayName}</td></tr>
+                      ) : (
+                        dayAttendance.map((p) => (
+                          <tr key={p.period} style={{ cursor: 'pointer' }} onClick={() => handleDayWisePeriodClick(p.period, p.time, p.subject, p.status, p.teacher)}>
+                            <td><span className="period-badge">P{p.period}</span></td>
+                            <td>{p.time}</td>
+                            <td><span className="subject-name" style={{ color: p.color }}>{p.subject}</span></td>
+                            <td>
+                              {p.status === 'present' && <span className="status-badge present">✓ Present</span>}
+                              {p.status === 'absent' && <span className="status-badge absent">✕ Absent</span>}
+                              {p.status === 'not-marked' && <span className="status-badge" style={{ background: '#fef3c7', color: '#d97706' }}>! Not Marked</span>}
+                              {p.status === 'not-conducted' && <span className="status-badge" style={{ background: '#f3f4f6', color: '#6b7280' }}>— Not Conducted</span>}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
           </div>
         )}
 
         {/* Month-wise View */}
         {activeTab === 'month' && (
           <div className="month-view-container">
-            {/* Top row with overall standard stats */}
-            <div className="month-overall-stats-bar">
-              <div className="month-overall-left">
-                <div className="overall-stat-pill">
-                  <span className="pill-icon icon-lectures"><BarChart2 size={18} strokeWidth={2.5} /></span>
-                  <div className="pill-text-group">
-                    <span className="pill-label">Total Lectures</span>
-                    <span className="pill-val">{standardsData[selectedStandard].overall.totalClasses}</span>
-                  </div>
-                </div>
-                <div className="overall-stat-pill">
-                  <span className="pill-icon icon-present-green"><CheckCircle size={18} strokeWidth={2.5} /></span>
-                  <div className="pill-text-group">
-                    <span className="pill-label">Present</span>
-                    <span className="pill-val present">{standardsData[selectedStandard].overall.present}</span>
-                  </div>
-                </div>
-                <div className="overall-stat-pill">
-                  <span className="pill-icon icon-absent-red"><X size={18} strokeWidth={2.5} /></span>
-                  <div className="pill-text-group">
-                    <span className="pill-label">Absent</span>
-                    <span className="pill-val absent">{standardsData[selectedStandard].overall.absent}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="month-overall-right">
-                <div className="overall-progress-bar-wrapper">
-                  <div className="overall-progress-bar-fill-track">
-                    <div
-                      className="overall-progress-bar-fill"
-                      style={{ width: `${standardsData[selectedStandard].overall.percentage}%` }}
-                    ></div>
-                  </div>
-                  <span className="overall-progress-percentage-label">
-                    {standardsData[selectedStandard].overall.percentage}%
-                  </span>
-                </div>
-              </div>
-            </div>
-
             {/* Grid of Month Cards */}
             <div className="month-cards-grid-figma">
               {standardsData[selectedStandard].months.map((month, index) => (
@@ -1559,6 +1833,9 @@ export default function ParentAttendance() {
           </div>
         </div>
       )}
+
+      {/* Help Center Drawer */}
+      <HelpCenter isOpen={showHelpCenter} onClose={() => setShowHelpCenter(false)} />
     </>
   )
 }

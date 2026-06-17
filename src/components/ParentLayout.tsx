@@ -10,7 +10,8 @@ import {
   User,
   KeyRound,
   ChevronDown,
-  Bell
+  Bell,
+  X
 } from 'lucide-react'
 import '../styles/ParentLayout.css'
 
@@ -23,6 +24,152 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const navigate = useNavigate()
   const location = useLocation()
+
+  const [childrenProfiles, setChildrenProfiles] = useState<Array<{
+    id: string
+    name: string
+    admission: string
+    class: string
+    section: string
+    standard: string
+  }>>(() => {
+    const saved = localStorage.getItem('childrenProfiles')
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved)
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed
+      } catch (e) {
+        console.error(e)
+      }
+    }
+    const initialList = [
+      {
+        id: 'arjun',
+        name: 'Arjun Kumar',
+        admission: 'VID-2024-0156',
+        class: '5th Standard',
+        section: 'A',
+        standard: '5',
+      },
+      {
+        id: 'rohan',
+        name: 'Rohan Kumar',
+        admission: 'VID-2024-0284',
+        class: '4th Standard',
+        section: 'B',
+        standard: '4',
+      }
+    ]
+    localStorage.setItem('childrenProfiles', JSON.stringify(initialList))
+    return initialList
+  })
+
+  const [activeStudent, setActiveStudent] = useState(() => {
+    const saved = localStorage.getItem('activeStudent')
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved)
+        const found = childrenProfiles.find(c => c.id === parsed.id)
+        if (found) return found
+      } catch (e) {
+        console.error(e)
+      }
+    }
+    const defaultStudent = childrenProfiles[0]
+    localStorage.setItem('activeStudent', JSON.stringify(defaultStudent))
+    localStorage.setItem('selectedStandard', defaultStudent.standard)
+    return defaultStudent
+  })
+
+  const handleSwitchStudent = (student: typeof childrenProfiles[0]) => {
+    localStorage.setItem('activeStudent', JSON.stringify(student))
+    localStorage.setItem('selectedStandard', student.standard)
+    setActiveStudent(student)
+    window.location.reload()
+  }
+
+  // Modals state
+  const [showProfileModal, setShowProfileModal] = useState(false)
+  const [showPasswordModal, setShowPasswordModal] = useState(false)
+  const [showAddChildModal, setShowAddChildModal] = useState(false)
+
+  // Add Child Form State
+  const [newChildName, setNewChildName] = useState('')
+  const [newChildAdmission, setNewChildAdmission] = useState('')
+  const [newChildClass, setNewChildClass] = useState('5th Standard')
+  const [newChildSection, setNewChildSection] = useState('A')
+
+  // Change Password Form State
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [passwordError, setPasswordError] = useState('')
+  const [passwordSuccess, setPasswordSuccess] = useState(false)
+
+  const handleAddChildSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newChildName.trim() || !newChildAdmission.trim()) return
+
+    const standardMap: Record<string, string> = {
+      '1st Standard': '1',
+      '2nd Standard': '2',
+      '3rd Standard': '3',
+      '4th Standard': '4',
+      '5th Standard': '5'
+    }
+    const standardKey = standardMap[newChildClass] || '5'
+    const newStudent = {
+      id: `child_${Date.now()}`,
+      name: newChildName,
+      admission: newChildAdmission,
+      class: newChildClass,
+      section: newChildSection,
+      standard: standardKey
+    }
+
+    const updatedList = [...childrenProfiles, newStudent]
+    setChildrenProfiles(updatedList)
+    localStorage.setItem('childrenProfiles', JSON.stringify(updatedList))
+    
+    // Automatically switch to the newly created child profile
+    localStorage.setItem('activeStudent', JSON.stringify(newStudent))
+    localStorage.setItem('selectedStandard', newStudent.standard)
+    
+    setShowAddChildModal(false)
+    setNewChildName('')
+    setNewChildAdmission('')
+    
+    window.location.reload()
+  }
+
+  const handleChangePasswordSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    setPasswordError('')
+    setPasswordSuccess(false)
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      setPasswordError('All fields are required.')
+      return
+    }
+    if (newPassword.length < 6) {
+      setPasswordError('New password must be at least 6 characters long.')
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError('New passwords do not match.')
+      return
+    }
+
+    // Simulate successful password change
+    setPasswordSuccess(true)
+    setTimeout(() => {
+      setShowPasswordModal(false)
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+      setPasswordSuccess(false)
+    }, 2000)
+  }
 
   const menuItems = [
     { label: 'Dashboard', path: '/parent/dashboard', icon: LayoutDashboard },
@@ -151,13 +298,41 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
                 <div className="dropdown-header">
                   <span className="dropdown-name">{username}</span>
                   <span className="dropdown-role">Parent</span>
+                  <span className="dropdown-active-child">Active: {activeStudent.name}</span>
                 </div>
+                
                 <div className="dropdown-divider"></div>
-                <button className="dropdown-item">
+                <div className="dropdown-section-title">Children Profiles</div>
+                <div className="student-profile-list">
+                  {childrenProfiles.map((student) => (
+                    <button
+                      key={student.id}
+                      className={`student-profile-item ${activeStudent.id === student.id ? 'active' : ''}`}
+                      onClick={() => handleSwitchStudent(student)}
+                    >
+                      <div className="student-avatar-mini">
+                        {student.name.charAt(0)}
+                      </div>
+                      <div className="student-profile-info">
+                        <span className="student-profile-name">{student.name}</span>
+                        <span className="student-profile-class">{student.class} ({student.section})</span>
+                      </div>
+                      {activeStudent.id === student.id && (
+                        <div className="active-checkmark-dot"></div>
+                      )}
+                    </button>
+                  ))}
+                  <button className="add-student-btn" onClick={() => setShowAddChildModal(true)}>
+                    + Add Student Profile
+                  </button>
+                </div>
+                
+                <div className="dropdown-divider"></div>
+                <button className="dropdown-item" onClick={() => setShowProfileModal(true)}>
                   <User size={16} />
                   <span>My Profile</span>
                 </button>
-                <button className="dropdown-item">
+                <button className="dropdown-item" onClick={() => setShowPasswordModal(true)}>
                   <KeyRound size={16} />
                   <span>Change Password</span>
                 </button>
@@ -170,7 +345,7 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
             </div>
           </div>
         </nav>
-
+ 
         {/* Page Content */}
         <div className="page-content">
           <div className="content-card">
@@ -178,6 +353,191 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
           </div>
         </div>
       </div>
+
+      {/* ===== MY PROFILE MODAL ===== */}
+      {showProfileModal && (
+        <div className="layout-modal-overlay" onClick={() => setShowProfileModal(false)}>
+          <div className="layout-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="layout-modal-header">
+              <h3>Parent Profile</h3>
+              <button className="layout-modal-close" onClick={() => setShowProfileModal(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <div className="layout-modal-body">
+              <div className="profile-detail-grid">
+                <div className="profile-detail-item">
+                  <span className="detail-label">Parent Name</span>
+                  <span className="detail-value">{username}</span>
+                </div>
+                <div className="profile-detail-item">
+                  <span className="detail-label">Relationship</span>
+                  <span className="detail-value">Father</span>
+                </div>
+                <div className="profile-detail-item">
+                  <span className="detail-label">Contact Number</span>
+                  <span className="detail-value">+91 98765 43210</span>
+                </div>
+                <div className="profile-detail-item">
+                  <span className="detail-label">Email Address</span>
+                  <span className="detail-value">john.doe@example.com</span>
+                </div>
+                <div className="profile-detail-item full-width">
+                  <span className="detail-label">Home Address</span>
+                  <span className="detail-value">Flat 402, Royal Gardens, Sector 12, Dwarka, New Delhi</span>
+                </div>
+                <div className="profile-detail-item full-width">
+                  <span className="detail-label">Registered Children</span>
+                  <div className="profile-children-badges">
+                    {childrenProfiles.map(child => (
+                      <span key={child.id} className="child-badge">
+                        {child.name} ({child.class})
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="layout-modal-footer">
+              <button className="modal-close-btn" onClick={() => setShowProfileModal(false)}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===== CHANGE PASSWORD MODAL ===== */}
+      {showPasswordModal && (
+        <div className="layout-modal-overlay" onClick={() => setShowPasswordModal(false)}>
+          <div className="layout-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="layout-modal-header">
+              <h3>Change Password</h3>
+              <button className="layout-modal-close" onClick={() => setShowPasswordModal(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={handleChangePasswordSubmit}>
+              <div className="layout-modal-body">
+                {passwordError && (
+                  <div className="password-error-message">
+                    {passwordError}
+                  </div>
+                )}
+                {passwordSuccess && (
+                  <div className="password-success-message">
+                    Password changed successfully! Closing...
+                  </div>
+                )}
+                <div className="modal-form-group">
+                  <label>Current Password</label>
+                  <input
+                    type="password"
+                    placeholder="Enter current password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="modal-form-group">
+                  <label>New Password</label>
+                  <input
+                    type="password"
+                    placeholder="Enter new password (min. 6 chars)"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="modal-form-group">
+                  <label>Confirm New Password</label>
+                  <input
+                    type="password"
+                    placeholder="Re-enter new password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+              <div className="layout-modal-footer">
+                <button type="button" className="modal-cancel-btn" onClick={() => setShowPasswordModal(false)}>
+                  Cancel
+                </button>
+                <button type="submit" className="modal-submit-btn" disabled={passwordSuccess}>
+                  Update Password
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ===== ADD STUDENT PROFILE MODAL ===== */}
+      {showAddChildModal && (
+        <div className="layout-modal-overlay" onClick={() => setShowAddChildModal(false)}>
+          <div className="layout-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="layout-modal-header">
+              <h3>Add Student Profile</h3>
+              <button className="layout-modal-close" onClick={() => setShowAddChildModal(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={handleAddChildSubmit}>
+              <div className="layout-modal-body">
+                <div className="modal-form-group">
+                  <label>Student Name</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Vikram Kumar"
+                    value={newChildName}
+                    onChange={(e) => setNewChildName(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="modal-form-group">
+                  <label>Admission Number</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. VID-2026-0042"
+                    value={newChildAdmission}
+                    onChange={(e) => setNewChildAdmission(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="modal-form-row">
+                  <div className="modal-form-group">
+                    <label>Class / Grade</label>
+                    <select value={newChildClass} onChange={(e) => setNewChildClass(e.target.value)}>
+                      <option value="1st Standard">1st Standard</option>
+                      <option value="2nd Standard">2nd Standard</option>
+                      <option value="3rd Standard">3rd Standard</option>
+                      <option value="4th Standard">4th Standard</option>
+                      <option value="5th Standard">5th Standard</option>
+                    </select>
+                  </div>
+                  <div className="modal-form-group">
+                    <label>Section</label>
+                    <select value={newChildSection} onChange={(e) => setNewChildSection(e.target.value)}>
+                      <option value="A">Section A</option>
+                      <option value="B">Section B</option>
+                      <option value="C">Section C</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div className="layout-modal-footer">
+                <button type="button" className="modal-cancel-btn" onClick={() => setShowAddChildModal(false)}>
+                  Cancel
+                </button>
+                <button type="submit" className="modal-submit-btn">
+                  Register Student
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

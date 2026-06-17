@@ -9,6 +9,7 @@ interface ClassData {
   section: string;
   sectionShort: string;
   studentsCount: number;
+  academicYear: string;
 }
 
 interface StudentData {
@@ -20,10 +21,10 @@ interface StudentData {
 }
 
 const classesData: ClassData[] = [
-  { id: 1, className: 'Class 6', subject: 'Mathematics', section: 'Section A', sectionShort: 'A', studentsCount: 32 },
-  { id: 2, className: 'Class 7', subject: 'Mathematics', section: 'Section B', sectionShort: 'B', studentsCount: 30 },
-  { id: 3, className: 'Class 8', subject: 'Mathematics', section: 'Section A', sectionShort: 'A', studentsCount: 34 },
-  { id: 4, className: 'Class 9', subject: 'Mathematics', section: 'Section C', sectionShort: 'C', studentsCount: 28 },
+  { id: 1, className: 'Class 6', subject: 'Mathematics', section: 'Section A', sectionShort: 'A', studentsCount: 32, academicYear: '2025-2026' },
+  { id: 2, className: 'Class 7', subject: 'Mathematics', section: 'Section B', sectionShort: 'B', studentsCount: 30, academicYear: '2025-2026' },
+  { id: 3, className: 'Class 8', subject: 'Mathematics', section: 'Section A', sectionShort: 'A', studentsCount: 34, academicYear: '2025-2026' },
+  { id: 4, className: 'Class 9', subject: 'Mathematics', section: 'Section C', sectionShort: 'C', studentsCount: 28, academicYear: '2025-2026' },
 ];
 
 const generateStudents = (): StudentData[] => {
@@ -219,6 +220,7 @@ export default function Classes() {
               <th>Class</th>
               <th>Subject</th>
               <th>Section</th>
+              <th>Academic Year</th>
               <th>Total Students</th>
               <th>Action</th>
             </tr>
@@ -231,6 +233,7 @@ export default function Classes() {
                 <td>
                   <span className="section-pill">{cls.section}</span>
                 </td>
+                <td className="text-gray">{cls.academicYear}</td>
                 <td className="text-gray">{cls.studentsCount}</td>
                 <td>
                   <button 

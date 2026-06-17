@@ -1,10 +1,40 @@
-import React from 'react'
+import { useRoutes } from 'react-router-dom'
+import TeacherLayout from '../components/TeacherLayout'
+import Dashboard from './teacher/Dashboard'
+import Classes from './teacher/Classes'
+import Attendance from './teacher/Attendance'
+import Assessment from './teacher/Assessment'
+import Timetable from './teacher/Timetable'
 
-export default function TeacherDashboard() {
-  return (
-    <div style={{ padding: '40px', textAlign: 'center', fontFamily: 'Inter, sans-serif', color: '#5F3568' }}>
-      <h1>Teacher Side</h1>
-      <p>Welcome to the Teacher Dashboard</p>
-    </div>
-  )
+export default function TeacherSide() {
+  const username = 'Jane Smith' // This should come from auth context or props
+
+  const routes = useRoutes([
+    {
+      path: '/',
+      element: <TeacherLayout username={username}><Dashboard /></TeacherLayout>
+    },
+    {
+      path: 'dashboard',
+      element: <TeacherLayout username={username}><Dashboard /></TeacherLayout>
+    },
+    {
+      path: 'classes',
+      element: <TeacherLayout username={username}><Classes /></TeacherLayout>
+    },
+    {
+      path: 'attendance',
+      element: <TeacherLayout username={username}><Attendance /></TeacherLayout>
+    },
+    {
+      path: 'assessment',
+      element: <TeacherLayout username={username}><Assessment /></TeacherLayout>
+    },
+    {
+      path: 'timetable',
+      element: <TeacherLayout username={username}><Timetable /></TeacherLayout>
+    }
+  ])
+
+  return routes
 }

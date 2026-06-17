@@ -13,7 +13,7 @@ function App() {
         
         {/* Dashboard Routes */}
         <Route path="/admin" element={<AdminDashboard />} />
-        <Route path="/teacher" element={<TeacherDashboard />} />
+        <Route path="/teacher/*" element={<TeacherDashboard />} />
         <Route path="/parent/*" element={<ParentSide />} />
 
         {/* Redirect root to login */}

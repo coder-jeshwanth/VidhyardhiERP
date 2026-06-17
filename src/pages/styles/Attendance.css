@@ -6,18 +6,18 @@
 
 .attendance-container {
   padding: 24px;
-  background: #f5f3ff;
+  background: #ffffff;
   min-height: 100vh;
 }
 
 /* Overall Attendance Section */
 .overall-attendance-section {
   background: #ffffff;
-  border-radius: 12px;
-  padding: 24px;
+  border-radius: 16px;
+  padding: 28px;
   margin-bottom: 24px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-  border-left: 4px solid #5f3568;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.04);
 }
 
 .overall-header {
@@ -81,79 +81,73 @@
 }
 
 .progress-bar-container {
-  margin-bottom: 16px;
+  margin-bottom: 8px;
 }
 
 .progress-bar-wrapper {
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .progress-bar {
   display: flex;
-  height: 16px;
-  border-radius: 8px;
+  height: 10px;
+  border-radius: 99px;
   overflow: hidden;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-  background: #e5e7eb;
+  background: #f0eeF5;
   width: 100%;
   position: relative;
 }
 
 .progress-fill {
   height: 100%;
-  border-radius: 8px;
   transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .progress-fill.present {
-  background: linear-gradient(90deg, #7c3aed 0%, #5f3568 100%);
+  background: linear-gradient(90deg, #22c55e 0%, #16a34a 100%);
+  border-radius: 99px 0 0 99px;
   flex: none;
 }
 
 .progress-fill.absent {
-  background: linear-gradient(90deg, #ef4444 0%, #dc2626 100%);
+  background: linear-gradient(90deg, #f87171 0%, #ef4444 100%);
   flex: none;
 }
 
 .progress-legend {
   display: flex;
-  gap: 24px;
-  font-size: 0.9rem;
+  justify-content: flex-end;
 }
 
-.legend-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.legend-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-}
-
-.legend-dot.present {
-  background: var(--primary-color);
-}
-
-.legend-dot.absent {
-  background: #ef4444;
+.legend-percentage {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #1f2937;
+  letter-spacing: 0.5px;
 }
 
 /* Tabs Navigation */
 .tabs-navigation {
   display: flex;
-  gap: 12px;
+  justify-content: space-between;
+  align-items: center;
   margin-bottom: 24px;
   flex-wrap: wrap;
-  align-items: center;
+  gap: 16px;
+}
+
+.tabs-buttons-group {
+  display: flex;
+  background: #f3f4f6;
+  padding: 4px;
+  border-radius: 12px;
+  gap: 4px;
 }
 
 .tab-btn {
-  padding: 12px 20px;
-  border: 2px solid #e5e7eb;
-  background: #ffffff;
+  padding: 10px 20px;
+  background: transparent;
+  border: none;
   color: #6b7280;
   border-radius: 8px;
   font-weight: 600;
@@ -163,14 +157,13 @@
 }
 
 .tab-btn:hover {
-  border-color: var(--primary-color);
-  color: var(--primary-color);
+  color: #1f2937;
 }
 
 .tab-btn.active {
-  background: linear-gradient(135deg, var(--primary-light) 0%, var(--primary-color) 100%);
-  color: #ffffff;
-  border-color: var(--primary-color);
+  background: #ffffff;
+  color: #5f3568;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.05);
 }
 
 .view-timetable-btn {
@@ -195,9 +188,10 @@
 /* Period-wise View */
 .period-view {
   background: #ffffff;
-  border-radius: 12px;
-  padding: 24px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  border-radius: 16px;
+  padding: 28px;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.04);
 }
 
 .date-section {
@@ -224,6 +218,9 @@
 }
 
 .date-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   flex: 1;
   min-width: 150px;
 }
@@ -236,14 +233,12 @@
 }
 
 .date-day {
-  display: inline-block;
-  font-size: 0.85rem;
+  font-size: 0.95rem;
+  font-weight: 600;
   color: #6b7280;
-  margin-right: 12px;
 }
 
 .date-today {
-  display: inline-block;
   background: #fef3c7;
   color: #d97706;
   padding: 4px 12px;
@@ -403,12 +398,13 @@
 
 .period-selector {
   background: #ffffff;
-  border-radius: 12px;
-  padding: 20px;
+  border-radius: 16px;
+  padding: 28px;
   display: flex;
   align-items: center;
   gap: 16px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.04);
   flex-wrap: wrap;
 }
 
@@ -612,9 +608,10 @@
 /* Week View Styles - Figma Design with Theme Palette */
 .week-view {
   background: #ffffff;
-  border-radius: 12px;
-  padding: 24px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+  border-radius: 16px;
+  padding: 28px;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.04);
 }
 
 .week-header {

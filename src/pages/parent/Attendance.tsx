@@ -651,10 +651,6 @@ export default function ParentAttendance() {
       <div className="attendance-container">
         {/* Overall Attendance Section */}
         <div className="overall-attendance-section">
-          <div className="overall-header">
-            <h2 className="overall-title">Overall Attendance</h2>
-            <span className="overall-percentage">{overallStats.percentage}%</span>
-          </div>
 
           <div className="overall-stats-row">
             <div className="overall-stat-item">
@@ -685,14 +681,7 @@ export default function ParentAttendance() {
               </div>
             </div>
             <div className="progress-legend">
-              <span className="legend-item">
-                <span className="legend-dot present"></span>
-                Present ({overallStats.percentage}%)
-              </span>
-              <span className="legend-item">
-                <span className="legend-dot absent"></span>
-                Absent ({(100 - overallStats.percentage).toFixed(1)}%)
-              </span>
+              <span className="legend-percentage">{overallStats.percentage}%</span>
             </div>
           </div>
         </div>

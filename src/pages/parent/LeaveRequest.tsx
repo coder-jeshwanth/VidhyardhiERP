@@ -124,7 +124,7 @@ export default function ParentLeaveRequest() {
         </button>
       </div>
 
-      <div className="leave-card">
+      <div className="parent-leave-card">
         {activeTab === 'new' ? (
           <form onSubmit={(e) => e.preventDefault()}>
           {/* Leave Type */}

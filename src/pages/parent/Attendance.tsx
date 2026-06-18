@@ -1,7 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react'
-import { Calendar, Clock, ChevronLeft, ChevronRight, ChevronDown, X, User, BookOpen, MessageSquare, CheckCircle, BarChart2, HelpCircle } from 'lucide-react'
+import { Calendar, Clock, ChevronLeft, ChevronRight, ChevronDown, X, User, BookOpen, MessageSquare, CheckCircle, BarChart2, } from 'lucide-react'
 import '../styles/Attendance.css'
-import HelpCenter from '../../components/HelpCenter'
 
 interface Subject {
   id: number
@@ -12,16 +11,6 @@ interface Subject {
   totalLectures: number
   present: number
   absent: number
-}
-
-interface MonthData {
-  id: number
-  name: string
-  percentage: number
-  totalLectures: number
-  present: number
-  absent: number
-  subjects: Array<{ name: string; percentage: number }>
 }
 
 interface WeekCellData {
@@ -306,9 +295,6 @@ const getDaysInMonthGrid = (month: number, year: number) => {
 
 export default function ParentAttendance() {
   const [activeTab, setActiveTab] = useState<'period' | 'week' | 'month' | 'year'>('period')
-  const [selectedMonth, setSelectedMonth] = useState('March')
-  const [selectedYear, setSelectedYear] = useState('2026')
-  const [showTimetable, setShowTimetable] = useState(false)
   const [selectedStandard, setSelectedStandard] = useState<'1' | '2' | '3' | '4' | '5'>(() => {
     const saved = localStorage.getItem('selectedStandard')
     if (saved && ['1', '2', '3', '4', '5'].includes(saved)) {
@@ -327,35 +313,8 @@ export default function ParentAttendance() {
   const datePickerRef = useRef<HTMLInputElement>(null)
 
   // Custom calendar dropdown state
-  const [showCalendarDropdown, setShowCalendarDropdown] = useState(false)
-  const [calendarViewMonth, setCalendarViewMonth] = useState(() => new Date().getMonth())
-  const [calendarViewYear, setCalendarViewYear] = useState(() => new Date().getFullYear())
-  const calendarDropdownRef = useRef<HTMLDivElement>(null)
-
-  // Keep calendar month/year in sync with currentDate when it changes externally
-  useEffect(() => {
-    if (currentDate) {
-      const d = new Date(currentDate + 'T00:00:00')
-      setCalendarViewMonth(d.getMonth())
-      setCalendarViewYear(d.getFullYear())
-    }
-  }, [currentDate])
-
-  // Handle click outside of calendar dropdown to close it
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (calendarDropdownRef.current && !calendarDropdownRef.current.contains(event.target as Node)) {
-        setShowCalendarDropdown(false)
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside)
-    }
-  }, [])
 
   // Help Center state
-  const [showHelpCenter, setShowHelpCenter] = useState(false)
 
   // Modal states for Month-wise detailed view
   const [selectedMonthModal, setSelectedMonthModal] = useState<string | null>(null)
@@ -382,7 +341,6 @@ export default function ParentAttendance() {
   })()
 
   const isToday = currentDate === todayStr
-  const isFutureBlocked = currentDate >= todayStr
 
   const parsedDate = new Date(currentDate + 'T00:00:00')
   const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -635,98 +593,6 @@ export default function ParentAttendance() {
   // Overall Statistics
   const overallStats = standardsData[selectedStandard].overall
 
-  // Subject Data
-  const semesterSubjects: Subject[] = [
-    {
-      id: 1,
-      name: 'Mathematics',
-      tag: 'Math',
-      percentage: 90,
-      totalLectures: 20,
-      present: 18,
-      absent: 2,
-      activities: [
-        { name: 'Lectures', percentage: 90 },
-        { name: 'Assignments', percentage: 85 }
-      ]
-    },
-    {
-      id: 2,
-      name: 'Physics',
-      tag: 'Physics',
-      percentage: 80,
-      totalLectures: 20,
-      present: 16,
-      absent: 4,
-      activities: [
-        { name: 'Lectures', percentage: 80 },
-        { name: 'Lab', percentage: 75 }
-      ]
-    },
-    {
-      id: 3,
-      name: 'Chemistry',
-      tag: 'Chemistry',
-      percentage: 85,
-      totalLectures: 20,
-      present: 17,
-      absent: 3,
-      activities: [
-        { name: 'Lectures', percentage: 85 },
-        { name: 'Practicals', percentage: 80 }
-      ]
-    },
-    {
-      id: 4,
-      name: 'English',
-      tag: 'English',
-      percentage: 100,
-      totalLectures: 20,
-      present: 20,
-      absent: 0,
-      activities: [
-        { name: 'Lectures', percentage: 100 }
-      ]
-    },
-    {
-      id: 5,
-      name: 'Biology',
-      tag: 'Biology',
-      percentage: 75,
-      totalLectures: 20,
-      present: 15,
-      absent: 5,
-      activities: [
-        { name: 'Lectures', percentage: 75 }
-      ]
-    },
-    {
-      id: 6,
-      name: 'Computer Science',
-      tag: 'CS',
-      percentage: 95,
-      totalLectures: 20,
-      present: 19,
-      absent: 1,
-      activities: [
-        { name: 'Lectures', percentage: 95 },
-        { name: 'Labs', percentage: 100 }
-      ]
-    },
-    {
-      id: 7,
-      name: 'Hindi',
-      tag: 'Hindi',
-      percentage: 90,
-      totalLectures: 20,
-      present: 18,
-      absent: 2,
-      activities: [
-        { name: 'Lectures', percentage: 90 }
-      ]
-    }
-  ]
-
   // Get performance status
   const getPerformanceStatus = (percentage: number) => {
     if (percentage >= 85) return 'Good Standing'
@@ -741,83 +607,14 @@ export default function ParentAttendance() {
     return '#ef4444'
   }
 
-  const timetableData = [
-    {
-      day: 'Monday',
-      periods: [
-        { subject: 'Mathematics', color: '#ddd6fe' },
-        { subject: 'Physics', color: '#bfdbfe' },
-        { subject: 'Chemistry', color: '#bbf7d0' },
-        { subject: 'English', color: '#fef08a' },
-        { subject: 'Biology', color: '#fbcfe8' },
-        { subject: 'Computer Science', color: '#fed7aa' }
-      ]
-    },
-    {
-      day: 'Tuesday',
-      periods: [
-        { subject: 'Physics', color: '#bfdbfe' },
-        { subject: 'Mathematics', color: '#ddd6fe' },
-        { subject: 'Hindi', color: '#a5f3fc' },
-        { subject: 'Chemistry', color: '#bbf7d0' },
-        { subject: 'English', color: '#fef08a' },
-        { subject: 'Biology', color: '#fbcfe8' }
-      ]
-    },
-    {
-      day: 'Wednesday',
-      periods: [
-        { subject: 'English', color: '#fef08a' },
-        { subject: 'Mathematics', color: '#ddd6fe' },
-        { subject: 'Physics', color: '#bfdbfe' },
-        { subject: 'Chemistry', color: '#bbf7d0' },
-        { subject: 'Hindi', color: '#a5f3fc' },
-        { subject: 'Computer Science', color: '#fed7aa' }
-      ]
-    },
-    {
-      day: 'Thursday',
-      periods: [
-        { subject: 'Biology', color: '#fbcfe8' },
-        { subject: 'Computer Science', color: '#fed7aa' },
-        { subject: 'Mathematics', color: '#ddd6fe' },
-        { subject: 'Physics', color: '#bfdbfe' },
-        { subject: 'Chemistry', color: '#bbf7d0' },
-        { subject: 'English', color: '#fef08a' }
-      ]
-    },
-    {
-      day: 'Friday',
-      periods: [
-        { subject: 'Chemistry', color: '#bbf7d0' },
-        { subject: 'English', color: '#fef08a' },
-        { subject: 'Biology', color: '#fbcfe8' },
-        { subject: 'Mathematics', color: '#ddd6fe' },
-        { subject: 'Physics', color: '#bfdbfe' },
-        { subject: 'Hindi', color: '#a5f3fc' }
-      ]
-    }
-  ]
 
-  const timePeriods = [
-    { period: 'P1', time: '8:00-8:45' },
-    { period: 'P2', time: '8:45-9:30' },
-    { period: 'P3', time: '9:45-10:30' },
-    { period: 'P4', time: '10:30-11:15' },
-    { period: 'P5', time: '11:30-12:15' },
-    { period: 'P6', time: '12:15-1:00' }
-  ]
 
   return (
     <>
       <div className="attendance-container">
-        {/* Top-Right Page Controls: View Timetable, Standard Selector, Help Button */}
-        <div className="attendance-page-top-row">
+        {/* Standard Selector Moved to Right */}
+        <div className="attendance-page-top-row" style={{ display: 'flex', justifyContent: 'flex-end', paddingBottom: '12px' }}>
           <div className="top-right-controls">
-            <button className="view-timetable-btn" onClick={() => setShowTimetable(true)}>
-              View Time Table
-            </button>
-
             {/* Standard Dropdown Selector */}
             <div className="standard-select-container">
               <button
@@ -846,11 +643,6 @@ export default function ParentAttendance() {
                 </div>
               )}
             </div>
-
-            <button className="att-help-btn" onClick={() => setShowHelpCenter(true)}>
-              <HelpCircle size={17} style={{ strokeWidth: 2.5 }} />
-              Help & Queries
-            </button>
           </div>
         </div>
 
@@ -929,178 +721,31 @@ export default function ParentAttendance() {
               </div>
             ) : (
               <>
-                <div className="date-section">
-                  <button
-                    className="date-nav-btn"
-                    onClick={() => navigateDate('prev')}
-                    title="Previous Day"
-                  >
-                    &lt;
-                  </button>
-                  <div className="date-info">
-                    <h3 className="date-display">{currentDateFormatted}</h3>
-                    <span className="date-day">{currentDayName}</span>
-                    {isToday && <span className="date-today">Today</span>}
-                  </div>
-                  <button
-                    className={`date-nav-btn ${isFutureBlocked ? 'disabled' : ''}`}
-                    onClick={() => navigateDate('next')}
-                    disabled={isFutureBlocked}
-                    title="Next Day"
-                  >
-                    &gt;
-                  </button>
-                  
-                  <div className="attendance-summary">
-                    <span className="summary-item present">
-                      <CheckCircle size={14} style={{ display: 'inline', marginRight: 4 }} /> 
-                      {dayPresentCount} Present
-                    </span>
-                    <span className="summary-item absent">
-                      <X size={14} style={{ display: 'inline', marginRight: 4 }} /> 
-                      {dayAbsentCount} Absent
-                    </span>
-                  </div>
-                  
-                  <div className="pick-date-container" ref={calendarDropdownRef}>
-                    <button
-                      className="pick-date-btn"
-                      onClick={() => setShowCalendarDropdown(!showCalendarDropdown)}
-                    >
-                      <Calendar size={15} style={{ marginRight: 6, display: 'inline' }} />
-                      Pick Date
-                    </button>
-                    {showCalendarDropdown && (
-                      <div className="custom-calendar-dropdown">
-                        <div className="calendar-dropdown-header">
-                          <div className="calendar-month-year-selects">
-                            <select
-                              className="calendar-select month-select"
-                              value={calendarViewMonth}
-                              onChange={(e) => setCalendarViewMonth(Number(e.target.value))}
-                            >
-                              {monthNames.map((m, idx) => (
-                                <option key={idx} value={idx}>{m}</option>
-                              ))}
-                            </select>
-                            <select
-                              className="calendar-select year-select"
-                              value={calendarViewYear}
-                              onChange={(e) => setCalendarViewYear(Number(e.target.value))}
-                            >
-                              {Array.from({ length: 11 }, (_, i) => 2020 + i).map((yr) => (
-                                <option key={yr} value={yr}>{yr}</option>
-                              ))}
-                            </select>
-                          </div>
-                          <div className="calendar-nav-arrows">
-                            <button
-                              className="calendar-nav-arrow-btn"
-                              onClick={() => {
-                                if (calendarViewMonth === 0) {
-                                  setCalendarViewMonth(11)
-                                  setCalendarViewYear(prev => prev - 1)
-                                } else {
-                                  setCalendarViewMonth(prev => prev - 1)
-                                }
-                              }}
-                              title="Previous Month"
-                            >
-                              ▲
-                            </button>
-                            <button
-                              className="calendar-nav-arrow-btn"
-                              onClick={() => {
-                                if (calendarViewMonth === 11) {
-                                  setCalendarViewMonth(0)
-                                  setCalendarViewYear(prev => prev + 1)
-                                } else {
-                                  setCalendarViewMonth(prev => prev + 1)
-                                }
-                              }}
-                              title="Next Month"
-                            >
-                              ▼
-                            </button>
-                          </div>
-                        </div>
-                        
-                        <div className="calendar-weekdays-grid">
-                          {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((wd, i) => (
-                            <div key={i} className="calendar-weekday-label">{wd}</div>
-                          ))}
-                        </div>
-                        
-                        <div className="calendar-days-grid">
-                          {getDaysInMonthGrid(calendarViewMonth, calendarViewYear).map((cell, idx) => {
-                            const cellDateStr = `${cell.year}-${String(cell.month + 1).padStart(2, '0')}-${String(cell.day).padStart(2, '0')}`
-                            const isCellSelected = cellDateStr === currentDate
-                            const isCellToday = cellDateStr === todayStr
-                            const isCellFuture = cellDateStr > todayStr
-                            
-                            return (
-                              <button
-                                key={idx}
-                                className={`calendar-day-cell ${cell.isCurrentMonth ? 'current-month' : 'other-month'} ${isCellSelected ? 'selected' : ''} ${isCellToday ? 'today' : ''}`}
-                                disabled={isCellFuture}
-                                onClick={() => {
-                                  if (!isCellFuture) {
-                                    setIsLoadingDate(true)
-                                    setTimeout(() => {
-                                      setCurrentDate(cellDateStr)
-                                      setIsLoadingDate(false)
-                                    }, 300)
-                                    setShowCalendarDropdown(false)
-                                  }
-                                }}
-                              >
-                                {cell.day}
-                              </button>
-                            )
-                          })}
-                        </div>
-                        
-                        <div className="calendar-dropdown-footer">
-                          <button
-                            className="calendar-footer-btn clear-btn"
-                            onClick={() => {
-                              setIsLoadingDate(true)
-                              setTimeout(() => {
-                                setCurrentDate(todayStr)
-                                setCalendarViewMonth(new Date().getMonth())
-                                setCalendarViewYear(new Date().getFullYear())
-                                setIsLoadingDate(false)
-                              }, 300)
-                              setShowCalendarDropdown(false)
-                            }}
-                          >
-                            Clear
-                          </button>
-                          <button
-                            className="calendar-footer-btn today-btn"
-                            onClick={() => {
-                              setIsLoadingDate(true)
-                              setTimeout(() => {
-                                setCurrentDate(todayStr)
-                                setCalendarViewMonth(new Date().getMonth())
-                                setCalendarViewYear(new Date().getFullYear())
-                                setIsLoadingDate(false)
-                              }, 300)
-                              setShowCalendarDropdown(false)
-                            }}
-                          >
-                            Today
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
 
                 <div className="period-table-section">
-                  <div className="period-table-header">
-                    <h3 className="period-table-title">{currentDayName}'s Day-wise Attendance</h3>
-                    <span className="period-table-date">{currentDateFormatted}</span>
+                  <div className="period-table-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div className="date-controls-group" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                      <button className="date-nav-btn" onClick={() => navigateDate('prev')} style={{ background: 'rgba(255, 255, 255, 0.2)', border: 'none', cursor: 'pointer', color: '#fff', padding: '6px', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background 0.2s' }}><ChevronLeft size={18} /></button>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                        <span className="current-date-display" style={{ fontWeight: '600', color: '#fff', fontSize: '15px' }}>{currentDateFormatted}</span>
+                        <div style={{ display: 'flex', gap: '8px', fontSize: '13px', color: 'rgba(255, 255, 255, 0.9)', fontWeight: '500', marginTop: '2px' }}>
+                          <span>{currentDayName}</span>
+                          {isToday && <span style={{ background: 'rgba(255, 255, 255, 0.25)', padding: '0 6px', borderRadius: '12px' }}>Today</span>}
+                        </div>
+                      </div>
+                      <button className="date-nav-btn" onClick={() => navigateDate('next')} style={{ background: 'rgba(255, 255, 255, 0.2)', border: 'none', cursor: 'pointer', color: '#fff', padding: '6px', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background 0.2s' }}><ChevronRight size={18} /></button>
+                    </div>
+                    
+                    <div className="attendance-metrics-group" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                      <div style={{ display: 'flex', gap: '12px', fontWeight: '600', fontSize: '14px' }}>
+                        <span className="metric-present" style={{ color: '#fff', background: 'rgba(16, 185, 129, 0.9)', padding: '6px 12px', borderRadius: '20px', display: 'flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}><CheckCircle size={14} /> {dayPresentCount} Present</span>
+                        <span className="metric-absent" style={{ color: '#fff', background: 'rgba(239, 68, 68, 0.9)', padding: '6px 12px', borderRadius: '20px', display: 'flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}><X size={14} /> {dayAbsentCount} Absent</span>
+                      </div>
+                      <div style={{ position: 'relative' }}>
+                        <button className="pick-date-btn-new" onClick={() => datePickerRef.current?.showPicker()} style={{ background: 'rgba(255, 255, 255, 0.15)', border: '1px solid rgba(255, 255, 255, 0.3)', cursor: 'pointer', color: '#fff', padding: '8px 16px', borderRadius: '8px', fontWeight: '500', fontSize: '14px', display: 'flex', alignItems: 'center', gap: '8px', transition: 'all 0.2s' }}><Calendar size={16} /> Pick Date</button>
+                        <input type="date" ref={datePickerRef} onChange={handlePickDate} style={{ position: 'absolute', opacity: 0, width: 0, height: 0, pointerEvents: 'none', top: 0, right: 0 }} />
+                      </div>
+                    </div>
                   </div>
                   <table className="period-table">
                     <thead>
@@ -1397,59 +1042,6 @@ export default function ParentAttendance() {
           </div>
         )}
       </div>
-
-      {/* Timetable Modal */}
-      {showTimetable && (
-        <div className="timetable-modal-overlay" onClick={() => setShowTimetable(false)}>
-          <div className="timetable-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="timetable-header">
-              <div className="timetable-title-section">
-                <h2 className="timetable-title">Weekly Timetable</h2>
-                <p className="timetable-subtitle">Class 10-A - 6 Periods/Day</p>
-              </div>
-              <button
-                className="timetable-close"
-                onClick={() => setShowTimetable(false)}
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="timetable-container">
-              <table className="timetable">
-                <thead>
-                  <tr>
-                    <th className="timetable-th">Day</th>
-                    {timePeriods.map((period, idx) => (
-                      <th key={idx} className="timetable-th">
-                        <div className="period-name">{period.period}</div>
-                        <div className="period-time">{period.time}</div>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {timetableData.map((dayData, dayIdx) => (
-                    <tr key={dayIdx}>
-                      <td className="timetable-day">{dayData.day}</td>
-                      {dayData.periods.map((period, periodIdx) => (
-                        <td key={periodIdx} className="timetable-cell">
-                          <span
-                            className="subject-badge"
-                            style={{ backgroundColor: period.color }}
-                          >
-                            {period.subject}
-                          </span>
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
 
       {selectedMonthModal && (() => {
         const currentMonthData = standardsData[selectedStandard].months.find(m => m.name === selectedSubjectMonth) || standardsData[selectedStandard].months[0]
@@ -1834,8 +1426,6 @@ export default function ParentAttendance() {
         </div>
       )}
 
-      {/* Help Center Drawer */}
-      <HelpCenter isOpen={showHelpCenter} onClose={() => setShowHelpCenter(false)} />
     </>
   )
 }

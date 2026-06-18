@@ -1,11 +1,14 @@
 import { useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { 
-  LayoutDashboard, 
-  CalendarCheck, 
-  FileEdit, 
-  CalendarRange, 
-  LogOut, 
+import {
+  CalendarDays,
+  HelpCircle,
+  LayoutDashboard,
+  CalendarCheck,
+  FileEdit,
+  CalendarRange,
+  ClipboardList,
+  LogOut,
   Menu,
   User,
   KeyRound,
@@ -13,6 +16,7 @@ import {
   Bell,
   X
 } from 'lucide-react'
+import HelpCenter from './HelpCenter'
 import '../styles/ParentLayout.css'
 
 interface ParentLayoutProps {
@@ -22,6 +26,75 @@ interface ParentLayoutProps {
 
 export default function ParentLayout({ children, username }: ParentLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [showTimetable, setShowTimetable] = useState(false)
+  const [showHelpCenter, setShowHelpCenter] = useState(false)
+
+  const timetableData = [
+    {
+      day: 'Monday',
+      periods: [
+        { subject: 'Mathematics', color: '#ddd6fe' },
+        { subject: 'Physics', color: '#bfdbfe' },
+        { subject: 'Chemistry', color: '#bbf7d0' },
+        { subject: 'English', color: '#fef08a' },
+        { subject: 'Biology', color: '#fbcfe8' },
+        { subject: 'Computer Science', color: '#fed7aa' }
+      ]
+    },
+    {
+      day: 'Tuesday',
+      periods: [
+        { subject: 'Physics', color: '#bfdbfe' },
+        { subject: 'Mathematics', color: '#ddd6fe' },
+        { subject: 'Hindi', color: '#a5f3fc' },
+        { subject: 'Chemistry', color: '#bbf7d0' },
+        { subject: 'English', color: '#fef08a' },
+        { subject: 'Biology', color: '#fbcfe8' }
+      ]
+    },
+    {
+      day: 'Wednesday',
+      periods: [
+        { subject: 'English', color: '#fef08a' },
+        { subject: 'Mathematics', color: '#ddd6fe' },
+        { subject: 'Physics', color: '#bfdbfe' },
+        { subject: 'Chemistry', color: '#bbf7d0' },
+        { subject: 'Hindi', color: '#a5f3fc' },
+        { subject: 'Computer Science', color: '#fed7aa' }
+      ]
+    },
+    {
+      day: 'Thursday',
+      periods: [
+        { subject: 'Biology', color: '#fbcfe8' },
+        { subject: 'Computer Science', color: '#fed7aa' },
+        { subject: 'Mathematics', color: '#ddd6fe' },
+        { subject: 'Physics', color: '#bfdbfe' },
+        { subject: 'Chemistry', color: '#bbf7d0' },
+        { subject: 'English', color: '#fef08a' }
+      ]
+    },
+    {
+      day: 'Friday',
+      periods: [
+        { subject: 'Chemistry', color: '#bbf7d0' },
+        { subject: 'English', color: '#fef08a' },
+        { subject: 'Biology', color: '#fbcfe8' },
+        { subject: 'Mathematics', color: '#ddd6fe' },
+        { subject: 'Physics', color: '#bfdbfe' },
+        { subject: 'Hindi', color: '#a5f3fc' }
+      ]
+    }
+  ]
+
+  const timePeriods = [
+    { period: 'P1', time: '8:00-8:45' },
+    { period: 'P2', time: '8:45-9:30' },
+    { period: 'P3', time: '9:45-10:30' },
+    { period: 'P4', time: '10:30-11:15' },
+    { period: 'P5', time: '11:30-12:15' },
+    { period: 'P6', time: '12:15-1:00' }
+  ]
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -130,15 +203,15 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
     const updatedList = [...childrenProfiles, newStudent]
     setChildrenProfiles(updatedList)
     localStorage.setItem('childrenProfiles', JSON.stringify(updatedList))
-    
+
     // Automatically switch to the newly created child profile
     localStorage.setItem('activeStudent', JSON.stringify(newStudent))
     localStorage.setItem('selectedStandard', newStudent.standard)
-    
+
     setShowAddChildModal(false)
     setNewChildName('')
     setNewChildAdmission('')
-    
+
     window.location.reload()
   }
 
@@ -175,6 +248,7 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
     { label: 'Dashboard', path: '/parent/dashboard', icon: LayoutDashboard },
     { label: 'Attendance', path: '/parent/attendance', icon: CalendarCheck },
     { label: 'Assessment', path: '/parent/assessment', icon: FileEdit },
+    { label: 'Assignments', path: '/parent/assignments', icon: ClipboardList },
     { label: 'Leave Request', path: '/parent/leave-request', icon: CalendarRange },
   ]
 
@@ -209,6 +283,25 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
               </button>
             )
           })}
+          
+          {/* Custom Modal Triggers acting as Nav Items */}
+          <button
+            className="nav-item"
+            onClick={() => setShowTimetable(true)}
+            title="View Time Table"
+          >
+            <span className="nav-icon"><CalendarDays size={20} /></span>
+            {sidebarOpen && <span className="nav-label">View Time Table</span>}
+          </button>
+          
+          <button
+            className="nav-item"
+            onClick={() => setShowHelpCenter(true)}
+            title="Help & Queries"
+          >
+            <span className="nav-icon"><HelpCircle size={20} /></span>
+            {sidebarOpen && <span className="nav-label">Help & Queries</span>}
+          </button>
         </nav>
 
         {/* Logout Button */}
@@ -245,7 +338,7 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
                 <Bell size={20} />
                 <span className="notification-badge">3</span>
               </button>
-              
+
               <div className="notification-dropdown">
                 <div className="notification-header">
                   <span className="notification-title">Notifications</span>
@@ -287,21 +380,17 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
               </div>
             </div>
 
+            {/* Children Profiles Selector */}
             <div className="user-profile-wrapper">
               <div className="user-profile">
-                <div className="user-avatar">{username.charAt(0)}</div>
-                <span className="username">{username}</span>
+                <div className="student-avatar-mini" style={{ width: '28px', height: '28px', fontSize: '13px' }}>
+                  {activeStudent.name.charAt(0)}
+                </div>
+                <span className="username">{activeStudent.name}</span>
                 <ChevronDown size={16} className="user-dropdown-icon" />
               </div>
-              
+
               <div className="user-dropdown-menu">
-                <div className="dropdown-header">
-                  <span className="dropdown-name">{username}</span>
-                  <span className="dropdown-role">Parent</span>
-                  <span className="dropdown-active-child">Active: {activeStudent.name}</span>
-                </div>
-                
-                <div className="dropdown-divider"></div>
                 <div className="dropdown-section-title">Children Profiles</div>
                 <div className="student-profile-list">
                   {childrenProfiles.map((student) => (
@@ -322,11 +411,24 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
                       )}
                     </button>
                   ))}
-                  <button className="add-student-btn" onClick={() => setShowAddChildModal(true)}>
-                    + Add Student Profile
-                  </button>
                 </div>
-                
+              </div>
+            </div>
+
+            <div className="user-profile-wrapper">
+              <div className="user-profile">
+                <div className="user-avatar">{username.charAt(0)}</div>
+                <span className="username">{username}</span>
+                <ChevronDown size={16} className="user-dropdown-icon" />
+              </div>
+
+              <div className="user-dropdown-menu">
+                <div className="dropdown-header">
+                  <span className="dropdown-name">{username}</span>
+                  <span className="dropdown-role">Parent</span>
+                  <span className="dropdown-active-child">Active: {activeStudent.name}</span>
+                </div>
+
                 <div className="dropdown-divider"></div>
                 <button className="dropdown-item" onClick={() => setShowProfileModal(true)}>
                   <User size={16} />
@@ -345,7 +447,7 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
             </div>
           </div>
         </nav>
- 
+
         {/* Page Content */}
         <div className="page-content">
           <div className="content-card">
@@ -538,6 +640,62 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
           </div>
         </div>
       )}
+
+
+      {/* Timetable Modal */}
+      {showTimetable && (
+        <div className="timetable-modal-overlay" onClick={() => setShowTimetable(false)}>
+          <div className="timetable-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="timetable-header">
+              <div className="timetable-title-section">
+                <h2 className="timetable-title">Weekly Timetable</h2>
+                <p className="timetable-subtitle">Class 10-A - 6 Periods/Day</p>
+              </div>
+              <button
+                className="timetable-close"
+                onClick={() => setShowTimetable(false)}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="timetable-container">
+              <table className="timetable">
+                <thead>
+                  <tr>
+                    <th className="timetable-th">Day</th>
+                    {timePeriods.map((period, idx) => (
+                      <th key={idx} className="timetable-th">
+                        <div className="period-name">{period.period}</div>
+                        <div className="period-time">{period.time}</div>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {timetableData.map((dayData, dayIdx) => (
+                    <tr key={dayIdx}>
+                      <td className="timetable-day">{dayData.day}</td>
+                      {dayData.periods.map((period, periodIdx) => (
+                        <td key={periodIdx} className="timetable-cell">
+                          <span
+                            className="subject-badge"
+                            style={{ backgroundColor: period.color }}
+                          >
+                            {period.subject}
+                          </span>
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Help Center Drawer */}
+      <HelpCenter isOpen={showHelpCenter} onClose={() => setShowHelpCenter(false)} />
     </div>
   )
 }

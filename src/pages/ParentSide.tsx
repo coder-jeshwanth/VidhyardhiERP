@@ -4,6 +4,7 @@ import Dashboard from './parent/Dashboard'
 import Attendance from './parent/Attendance'
 import Assessment from './parent/Assessment'
 import LeaveRequest from './parent/LeaveRequest'
+import Assignments from './parent/Assignments'
 
 export default function ParentSide() {
   const username = 'John Doe' // This should come from auth context or props
@@ -28,6 +29,10 @@ export default function ParentSide() {
     {
       path: 'leave-request',
       element: <ParentLayout username={username}><LeaveRequest /></ParentLayout>
+    },
+    {
+      path: 'assignments',
+      element: <ParentLayout username={username}><Assignments /></ParentLayout>
     }
   ])
 

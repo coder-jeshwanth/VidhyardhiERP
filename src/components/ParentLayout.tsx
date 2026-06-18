@@ -382,12 +382,15 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
 
             {/* Children Profiles Selector */}
             <div className="user-profile-wrapper">
-              <div className="user-profile">
-                <div className="student-avatar-mini" style={{ width: '28px', height: '28px', fontSize: '13px' }}>
+              <div className="child-selector-pill">
+                <div className="child-avatar">
                   {activeStudent.name.charAt(0)}
                 </div>
-                <span className="username">{activeStudent.name}</span>
-                <ChevronDown size={16} className="user-dropdown-icon" />
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: '1.2' }}>
+                  <span className="child-label">Viewing</span>
+                  <span className="child-name">{activeStudent.name}</span>
+                </div>
+                <ChevronDown size={16} className="user-dropdown-icon" style={{ marginLeft: '4px', color: '#c2410c' }} />
               </div>
 
               <div className="user-dropdown-menu">

@@ -413,6 +413,51 @@
   transition: background-color 0.2s ease;
 }
 
+.child-selector-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  padding: 6px 14px 6px 6px;
+  border-radius: 30px;
+  background-color: #fff7ed;
+  border: 1px solid #fed7aa;
+  transition: all 0.2s ease;
+}
+
+.child-selector-pill:hover {
+  background-color: #ffedd5;
+  border-color: #fdba74;
+}
+
+.child-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 14px;
+  box-shadow: 0 2px 4px rgba(234, 88, 12, 0.2);
+}
+
+.child-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #7c2d12;
+}
+
+.child-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: #c2410c;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
 .user-profile:hover {
   background-color: var(--background-light);
 }

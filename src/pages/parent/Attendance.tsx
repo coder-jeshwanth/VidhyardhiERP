@@ -612,39 +612,6 @@ export default function ParentAttendance() {
   return (
     <>
       <div className="attendance-container">
-        {/* Standard Selector Moved to Right */}
-        <div className="attendance-page-top-row" style={{ display: 'flex', justifyContent: 'flex-end', paddingBottom: '12px' }}>
-          <div className="top-right-controls">
-            {/* Standard Dropdown Selector */}
-            <div className="standard-select-container">
-              <button
-                className="standard-select-btn"
-                onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-              >
-                <span>{standardsData[selectedStandard].label} ({standardsData[selectedStandard].academicYear})</span>
-                <ChevronDown size={16} className={`dropdown-chevron ${isDropdownOpen ? 'open' : ''}`} />
-              </button>
-
-              {isDropdownOpen && (
-                <div className="standard-dropdown-menu">
-                  {Object.keys(standardsData).sort((a, b) => Number(b) - Number(a)).map((key) => (
-                    <button
-                      key={key}
-                      className={`dropdown-menu-item ${selectedStandard === key ? 'active' : ''}`}
-                      onClick={() => {
-                        setSelectedStandard(key as any)
-                        localStorage.setItem('selectedStandard', key)
-                        setIsDropdownOpen(false)
-                      }}
-                    >
-                      {standardsData[key].label} ({standardsData[key].academicYear}) {key === '5' ? ' - Current' : ''}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
 
         {/* Overall Attendance Section */}
         <div className="overall-attendance-section">
@@ -708,6 +675,36 @@ export default function ParentAttendance() {
               Month-wise
             </button>
           </div>
+
+          <div className="tabs-right-controls">
+            <div className="standard-select-container">
+              <button
+                className="standard-select-btn"
+                onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+              >
+                <span>{standardsData[selectedStandard].label} ({standardsData[selectedStandard].academicYear})</span>
+                <ChevronDown size={16} className={`dropdown-chevron ${isDropdownOpen ? 'open' : ''}`} />
+              </button>
+
+              {isDropdownOpen && (
+                <div className="standard-dropdown-menu">
+                  {Object.keys(standardsData).sort((a, b) => Number(b) - Number(a)).map((key) => (
+                    <button
+                      key={key}
+                      className={`dropdown-menu-item ${selectedStandard === key ? 'active' : ''}`}
+                      onClick={() => {
+                        setSelectedStandard(key as any)
+                        localStorage.setItem('selectedStandard', key)
+                        setIsDropdownOpen(false)
+                      }}
+                    >
+                      {standardsData[key].label} ({standardsData[key].academicYear}) {key === '5' ? ' - Current' : ''}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
 
         {/* Day-wise View */}
@@ -726,12 +723,10 @@ export default function ParentAttendance() {
                   <div className="period-table-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div className="date-controls-group" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
                       <button className="date-nav-btn" onClick={() => navigateDate('prev')} style={{ background: 'rgba(255, 255, 255, 0.2)', border: 'none', cursor: 'pointer', color: '#fff', padding: '6px', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background 0.2s' }}><ChevronLeft size={18} /></button>
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                        <span className="current-date-display" style={{ fontWeight: '600', color: '#fff', fontSize: '15px' }}>{currentDateFormatted}</span>
-                        <div style={{ display: 'flex', gap: '8px', fontSize: '13px', color: 'rgba(255, 255, 255, 0.9)', fontWeight: '500', marginTop: '2px' }}>
-                          <span>{currentDayName}</span>
-                          {isToday && <span style={{ background: 'rgba(255, 255, 255, 0.25)', padding: '0 6px', borderRadius: '12px' }}>Today</span>}
-                        </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', fontWeight: '600', color: '#fff' }}>
+                        <span>{currentDateFormatted}</span>
+                        <span>{currentDayName}</span>
+                        {isToday && <span style={{ background: 'rgba(255, 255, 255, 0.25)', padding: '2px 8px', borderRadius: '12px', fontSize: '12px' }}>Today</span>}
                       </div>
                       <button className="date-nav-btn" onClick={() => navigateDate('next')} style={{ background: 'rgba(255, 255, 255, 0.2)', border: 'none', cursor: 'pointer', color: '#fff', padding: '6px', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background 0.2s' }}><ChevronRight size={18} /></button>
                     </div>
@@ -741,9 +736,9 @@ export default function ParentAttendance() {
                         <span className="metric-present" style={{ color: '#fff', background: 'rgba(16, 185, 129, 0.9)', padding: '6px 12px', borderRadius: '20px', display: 'flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}><CheckCircle size={14} /> {dayPresentCount} Present</span>
                         <span className="metric-absent" style={{ color: '#fff', background: 'rgba(239, 68, 68, 0.9)', padding: '6px 12px', borderRadius: '20px', display: 'flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}><X size={14} /> {dayAbsentCount} Absent</span>
                       </div>
-                      <div style={{ position: 'relative' }}>
+                      <div style={{ position: 'relative', zIndex: 10 }}>
                         <button className="pick-date-btn-new" onClick={() => datePickerRef.current?.showPicker()} style={{ background: 'rgba(255, 255, 255, 0.15)', border: '1px solid rgba(255, 255, 255, 0.3)', cursor: 'pointer', color: '#fff', padding: '8px 16px', borderRadius: '8px', fontWeight: '500', fontSize: '14px', display: 'flex', alignItems: 'center', gap: '8px', transition: 'all 0.2s' }}><Calendar size={16} /> Pick Date</button>
-                        <input type="date" ref={datePickerRef} onChange={handlePickDate} style={{ position: 'absolute', opacity: 0, width: 0, height: 0, pointerEvents: 'none', top: 0, right: 0 }} />
+                        <input type="date" ref={datePickerRef} onChange={handlePickDate} style={{ position: 'fixed', opacity: 0, width: 0, height: 0, pointerEvents: 'none' }} />
                       </div>
                     </div>
                   </div>
@@ -981,10 +976,6 @@ export default function ParentAttendance() {
                       <div className="corner-item day-item">
                         <Calendar size={14} className="corner-icon" />
                         <span>Day</span>
-                      </div>
-                      <div className="corner-item time-item">
-                        <Clock size={14} className="corner-icon" />
-                        <span>Time</span>
                       </div>
                     </th>
                     {weekDays.map((day) => (

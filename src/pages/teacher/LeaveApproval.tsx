@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, CheckCircle, Clock, XCircle, FileText, Eye, Calendar, MessageSquare, Paperclip } from 'lucide-react';
+import { X, CheckCircle, Clock, XCircle, FileText, Eye, Calendar, MessageSquare, Paperclip, Search } from 'lucide-react';
 import '../../styles/teacher/LeaveApproval.css';
 
 interface LeaveRequest {
@@ -23,34 +23,81 @@ const leaveRequests: LeaveRequest[] = [
   { id: 4, rollNo: '04', name: 'Bhavya Reddy', className: 'Class 6', section: 'C', academicYear: '2025-26', leaveType: 'Casual Leave', fromDate: '05-Sep-2025', toDate: '05-Sep-2025', reason: 'Personal emergency at home.', status: 'Declined' },
   { id: 5, rollNo: '05', name: 'Chetan Kumar', className: 'Class 9', section: 'A', academicYear: '2025-26', leaveType: 'Medical Leave', fromDate: '20-Oct-2025', toDate: '25-Oct-2025', reason: 'Recovering from minor surgery.', status: 'Pending' },
   { id: 6, rollNo: '06', name: 'Deepika Nair', className: 'Class 6', section: 'B', academicYear: '2025-26', leaveType: 'Casual Leave', fromDate: '22-Oct-2025', toDate: '22-Oct-2025', reason: 'Attending a religious ceremony.', status: 'Approved' },
+  { id: 7, rollNo: '07', name: 'Ethan Davis', className: 'Class 7', section: 'A', academicYear: '2025-26', leaveType: 'Sick Leave', fromDate: '18-Oct-2025', toDate: '19-Oct-2025', reason: 'Flu and severe cold.', status: 'Approved' },
+  { id: 8, rollNo: '08', name: 'Farida Khan', className: 'Class 8', section: 'B', academicYear: '2025-26', leaveType: 'Casual Leave', fromDate: '25-Oct-2025', toDate: '26-Oct-2025', reason: 'Attending cousin\'s birthday celebration.', status: 'Pending' },
+  { id: 9, rollNo: '09', name: 'Gauri Joshi', className: 'Class 9', section: 'C', academicYear: '2025-26', leaveType: 'Medical Leave', fromDate: '08-Oct-2025', toDate: '09-Oct-2025', reason: 'Eye checkup appointment scheduled.', status: 'Declined' },
+  { id: 10, rollNo: '10', name: 'Harshit Verma', className: 'Class 6', section: 'C', academicYear: '2025-26', leaveType: 'Casual Leave', fromDate: '28-Oct-2025', toDate: '29-Oct-2025', reason: 'Family visit to grandparents place.', status: 'Approved' },
 ];
 
 export default function LeaveApproval() {
   const [selectedLeave, setSelectedLeave] = useState<LeaveRequest | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedFilter, setSelectedFilter] = useState<'all' | 'Approved' | 'Pending' | 'Declined'>('all');
+  const [currentPage, setCurrentPage] = useState(1);
 
+  const totalCount = leaveRequests.length;
   const approvedCount = leaveRequests.filter(l => l.status === 'Approved').length;
   const pendingCount = leaveRequests.filter(l => l.status === 'Pending').length;
   const declinedCount = leaveRequests.filter(l => l.status === 'Declined').length;
 
+  // Filter data based on search term and selected status
+  const filteredRequests = leaveRequests.filter(leave => {
+    const matchesSearch = 
+      leave.rollNo.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      leave.name.toLowerCase().includes(searchTerm.toLowerCase());
+    
+    const matchesFilter = selectedFilter === 'all' || leave.status === selectedFilter;
+    
+    return matchesSearch && matchesFilter;
+  });
+
+  // Pagination logic
+  const itemsPerPage = 8;
+  const totalPages = Math.ceil(filteredRequests.length / itemsPerPage) || 1;
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  
+  const indexOfLastItem = safeCurrentPage * itemsPerPage;
+  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
+  const currentRequests = filteredRequests.slice(indexOfFirstItem, indexOfLastItem);
+
   return (
     <div className="leave-approval-container">
-      {/* 1) 3 Cards: Approved, Pending, Declined */}
+      {/* 1) 4 Cards: Total, Approved, Pending, Declined */}
       <div className="leave-cards-container">
-        <div className="leave-card approved">
+        <div 
+          className={`leave-card total ${selectedFilter === 'all' ? 'active' : ''}`}
+          onClick={() => setSelectedFilter('all')}
+        >
+          <div className="leave-card-icon"><FileText size={24} /></div>
+          <div className="leave-card-content">
+            <h3>Total Leaves</h3>
+            <span className="leave-count">{totalCount}</span>
+          </div>
+        </div>
+        <div 
+          className={`leave-card approved ${selectedFilter === 'Approved' ? 'active' : ''}`}
+          onClick={() => setSelectedFilter('Approved')}
+        >
           <div className="leave-card-icon"><CheckCircle size={24} /></div>
           <div className="leave-card-content">
             <h3>Approved</h3>
             <span className="leave-count">{approvedCount}</span>
           </div>
         </div>
-        <div className="leave-card pending">
+        <div 
+          className={`leave-card pending ${selectedFilter === 'Pending' ? 'active' : ''}`}
+          onClick={() => setSelectedFilter('Pending')}
+        >
           <div className="leave-card-icon"><Clock size={24} /></div>
           <div className="leave-card-content">
             <h3>Pending</h3>
             <span className="leave-count">{pendingCount}</span>
           </div>
         </div>
-        <div className="leave-card declined">
+        <div 
+          className={`leave-card declined ${selectedFilter === 'Declined' ? 'active' : ''}`}
+          onClick={() => setSelectedFilter('Declined')}
+        >
           <div className="leave-card-icon"><XCircle size={24} /></div>
           <div className="leave-card-content">
             <h3>Declined</h3>
@@ -59,7 +106,24 @@ export default function LeaveApproval() {
         </div>
       </div>
 
-      {/* 2) Table showing roll no, name, class and section, academic year, leave type */}
+      {/* 2) Search Bar */}
+      <div className="search-and-filter">
+        <div className="search-container">
+          <Search size={18} className="search-icon" />
+          <input
+            type="text"
+            placeholder="Search by Roll No or Student Name..."
+            value={searchTerm}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setCurrentPage(1);
+            }}
+            className="search-input"
+          />
+        </div>
+      </div>
+
+      {/* 3) Table showing roll no, name, class and section, academic year, leave type */}
       <div className="table-container">
         <table className="custom-table">
           <thead>
@@ -74,25 +138,56 @@ export default function LeaveApproval() {
             </tr>
           </thead>
           <tbody>
-            {leaveRequests.map((leave) => (
-              <tr key={leave.id} onClick={() => setSelectedLeave(leave)} className="clickable-row">
-                <td>{leave.rollNo}</td>
-                <td className="fw-600">{leave.name}</td>
-                <td>{leave.className} - {leave.section}</td>
-                <td className="text-gray">{leave.academicYear}</td>
-                <td>{leave.leaveType}</td>
-                <td>
-                  <span className={`status-badge ${leave.status.toLowerCase()}`}>{leave.status}</span>
-                </td>
-                <td>
-                  <button className="view-action-btn" title="View Details">
-                    <Eye size={18} />
-                  </button>
+            {currentRequests.length > 0 ? (
+              currentRequests.map((leave) => (
+                <tr key={leave.id} onClick={() => setSelectedLeave(leave)} className="clickable-row">
+                  <td>{leave.rollNo}</td>
+                  <td className="fw-600">{leave.name}</td>
+                  <td>{leave.className} - {leave.section}</td>
+                  <td className="text-gray">{leave.academicYear}</td>
+                  <td>{leave.leaveType}</td>
+                  <td>
+                    <span className={`status-badge ${leave.status.toLowerCase()}`}>{leave.status}</span>
+                  </td>
+                  <td>
+                    <button className="view-action-btn" title="View Details">
+                      <Eye size={18} />
+                    </button>
+                  </td>
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td colSpan={7} className="no-data-message">
+                  No leave requests found
                 </td>
               </tr>
-            ))}
+            )}
           </tbody>
         </table>
+
+        {/* Pagination */}
+        {totalPages > 1 && (
+          <div className="pagination-container">
+            <button 
+              className="page-btn" 
+              onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+              disabled={safeCurrentPage === 1}
+            >
+              Previous
+            </button>
+            <span className="page-info">
+              Page {safeCurrentPage} of {totalPages}
+            </span>
+            <button 
+              className="page-btn" 
+              onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+              disabled={safeCurrentPage === totalPages}
+            >
+              Next
+            </button>
+          </div>
+        )}
       </div>
 
       {/* 3 & 4) Modal window */}

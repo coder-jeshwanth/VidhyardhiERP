@@ -22,9 +22,23 @@ interface Assessment {
   subjects: Subject[]
 }
 
+const standardsData: Record<string, { label: string, academicYear: string }> = {
+  '5': { label: '10th Standard', academicYear: '2026-27' },
+  '4': { label: '9th Standard', academicYear: '2025-26' },
+  '3': { label: '8th Standard', academicYear: '2024-25' },
+  '2': { label: '7th Standard', academicYear: '2023-24' },
+  '1': { label: '6th Standard', academicYear: '2022-23' },
+}
+
 export default function ParentAssessment() {
-  const [activeTab, setActiveTab] = useState('SA 1')
-  const [selectedClass, setSelectedClass] = useState('10')
+  const [activeTab, setActiveTab] = useState('FA 1')
+  const [selectedStandard, setSelectedStandard] = useState<'1' | '2' | '3' | '4' | '5'>(() => {
+    const saved = localStorage.getItem('selectedStandard')
+    if (saved && ['1', '2', '3', '4', '5'].includes(saved)) {
+      return saved as '1' | '2' | '3' | '4' | '5'
+    }
+    return '5'
+  })
   const [isClassDropdownOpen, setIsClassDropdownOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
 
@@ -147,28 +161,29 @@ export default function ParentAssessment() {
 
         {/* Class Selector */}
         <div className="custom-class-selector" ref={dropdownRef}>
-          <span className="selector-label">Standard:</span>
+          <span className="selector-label">Academic Record:</span>
           <button 
             className={`class-dropdown-btn ${isClassDropdownOpen ? 'active' : ''}`}
             onClick={() => setIsClassDropdownOpen(!isClassDropdownOpen)}
           >
-            <span>Class {selectedClass}</span>
+            <span>{standardsData[selectedStandard].label} ({standardsData[selectedStandard].academicYear})</span>
             <ChevronDown size={16} className={`chevron-icon ${isClassDropdownOpen ? 'open' : ''}`} />
           </button>
           
           {isClassDropdownOpen && (
             <div className="class-dropdown-menu">
               <div className="dropdown-options">
-                {[...Array(10)].map((_, i) => (
+                {Object.keys(standardsData).sort((a, b) => Number(b) - Number(a)).map((key) => (
                   <button
-                    key={i + 1}
-                    className={`class-dropdown-item ${selectedClass === String(i + 1) ? 'selected' : ''}`}
+                    key={key}
+                    className={`class-dropdown-item ${selectedStandard === key ? 'selected' : ''}`}
                     onClick={() => {
-                      setSelectedClass(String(i + 1))
+                      setSelectedStandard(key as any)
+                      localStorage.setItem('selectedStandard', key)
                       setIsClassDropdownOpen(false)
                     }}
                   >
-                    Class {i + 1}
+                    {standardsData[key].label} ({standardsData[key].academicYear}) {key === '5' ? ' - Current' : ''}
                   </button>
                 ))}
               </div>

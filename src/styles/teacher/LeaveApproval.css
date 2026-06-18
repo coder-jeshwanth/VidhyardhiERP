@@ -8,7 +8,7 @@
 /* Leave Cards */
 .leave-cards-container {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 24px;
   margin-bottom: 30px;
 }
@@ -22,12 +22,19 @@
   gap: 20px;
   box-shadow: 0 4px 20px rgba(0,0,0,0.03);
   border: 1px solid rgba(0,0,0,0.05);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+  cursor: pointer;
 }
 
 .leave-card:hover {
   transform: translateY(-2px);
   box-shadow: 0 6px 24px rgba(0,0,0,0.06);
+}
+
+.leave-card.active {
+  background-color: #f8f5ff;
+  border-color: #6f2c68;
+  box-shadow: 0 6px 24px rgba(111, 44, 104, 0.15);
 }
 
 .leave-card-icon {
@@ -54,6 +61,11 @@
   color: #dc3545;
 }
 
+.leave-card.total .leave-card-icon {
+  background-color: #f0eefd;
+  color: #6f2c68;
+}
+
 .leave-card-content h3 {
   margin: 0;
   font-size: 15px;
@@ -66,6 +78,44 @@
   font-size: 28px;
   font-weight: 700;
   color: #1a1a36;
+}
+
+/* Search UI */
+.search-and-filter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-bottom: 24px;
+}
+
+.search-container {
+  position: relative;
+  flex: 1;
+}
+
+.search-icon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #9ca3af;
+}
+
+.search-input {
+  width: 100%;
+  padding: 10px 10px 10px 42px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s;
+  box-sizing: border-box;
+}
+
+.search-input:focus {
+  border-color: #6f2c68;
+  box-shadow: 0 0 0 3px rgba(111, 44, 104, 0.1);
 }
 
 /* Table styles */
@@ -141,6 +191,56 @@
 .status-badge.declined {
   background-color: #faeaea;
   color: #dc3545;
+}
+
+.no-data-message {
+  text-align: center !important;
+  padding: 40px 24px !important;
+  color: #999;
+  font-size: 14px;
+}
+
+/* Pagination Styles */
+.pagination-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 20px 24px;
+  border-top: 1px solid #f2f2f2;
+}
+
+.page-btn {
+  background-color: #f8fafc;
+  border: 1px solid #e0e0e0;
+  color: #333;
+  padding: 8px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  transition: all 0.2s;
+}
+
+.page-btn:hover:not(:disabled) {
+  background-color: #6f2c68;
+  color: #fff;
+  border-color: #6f2c68;
+}
+
+.page-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background-color: #f2f2f2;
+  color: #999;
+}
+
+.page-info {
+  font-size: 13px;
+  color: #666;
+  font-weight: 600;
+  min-width: 120px;
+  text-align: center;
 }
 
 /* Modal Styles */

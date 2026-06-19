@@ -30,6 +30,7 @@ export default function TeacherLayout({ children, username }: TeacherLayoutProps
     { label: 'Dashboard', path: '/teacher/dashboard', icon: LayoutDashboard },
     { label: 'Classes/Subjects', path: '/teacher/classes', icon: BookOpen },
     { label: 'Attendance', path: '/teacher/attendance', icon: CalendarCheck },
+    { label: 'Assignment Approvals', path: '/teacher/assignment-approvals', icon: ClipboardCheck },
     { label: 'Assessment/Marks', path: '/teacher/assessment', icon: FileEdit },
     { label: 'Timetable', path: '/teacher/timetable', icon: CalendarDays },
     { label: 'Leave Approval', path: '/teacher/leave-approval', icon: ClipboardCheck },

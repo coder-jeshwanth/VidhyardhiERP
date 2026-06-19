@@ -16,7 +16,6 @@ import {
   Bell,
   X
 } from 'lucide-react'
-import HelpCenter from './HelpCenter'
 import '../styles/ParentLayout.css'
 
 interface ParentLayoutProps {
@@ -26,75 +25,6 @@ interface ParentLayoutProps {
 
 export default function ParentLayout({ children, username }: ParentLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(true)
-  const [showTimetable, setShowTimetable] = useState(false)
-  const [showHelpCenter, setShowHelpCenter] = useState(false)
-
-  const timetableData = [
-    {
-      day: 'Monday',
-      periods: [
-        { subject: 'Mathematics', color: '#ddd6fe' },
-        { subject: 'Physics', color: '#bfdbfe' },
-        { subject: 'Chemistry', color: '#bbf7d0' },
-        { subject: 'English', color: '#fef08a' },
-        { subject: 'Biology', color: '#fbcfe8' },
-        { subject: 'Computer Science', color: '#fed7aa' }
-      ]
-    },
-    {
-      day: 'Tuesday',
-      periods: [
-        { subject: 'Physics', color: '#bfdbfe' },
-        { subject: 'Mathematics', color: '#ddd6fe' },
-        { subject: 'Hindi', color: '#a5f3fc' },
-        { subject: 'Chemistry', color: '#bbf7d0' },
-        { subject: 'English', color: '#fef08a' },
-        { subject: 'Biology', color: '#fbcfe8' }
-      ]
-    },
-    {
-      day: 'Wednesday',
-      periods: [
-        { subject: 'English', color: '#fef08a' },
-        { subject: 'Mathematics', color: '#ddd6fe' },
-        { subject: 'Physics', color: '#bfdbfe' },
-        { subject: 'Chemistry', color: '#bbf7d0' },
-        { subject: 'Hindi', color: '#a5f3fc' },
-        { subject: 'Computer Science', color: '#fed7aa' }
-      ]
-    },
-    {
-      day: 'Thursday',
-      periods: [
-        { subject: 'Biology', color: '#fbcfe8' },
-        { subject: 'Computer Science', color: '#fed7aa' },
-        { subject: 'Mathematics', color: '#ddd6fe' },
-        { subject: 'Physics', color: '#bfdbfe' },
-        { subject: 'Chemistry', color: '#bbf7d0' },
-        { subject: 'English', color: '#fef08a' }
-      ]
-    },
-    {
-      day: 'Friday',
-      periods: [
-        { subject: 'Chemistry', color: '#bbf7d0' },
-        { subject: 'English', color: '#fef08a' },
-        { subject: 'Biology', color: '#fbcfe8' },
-        { subject: 'Mathematics', color: '#ddd6fe' },
-        { subject: 'Physics', color: '#bfdbfe' },
-        { subject: 'Hindi', color: '#a5f3fc' }
-      ]
-    }
-  ]
-
-  const timePeriods = [
-    { period: 'P1', time: '8:00-8:45' },
-    { period: 'P2', time: '8:45-9:30' },
-    { period: 'P3', time: '9:45-10:30' },
-    { period: 'P4', time: '10:30-11:15' },
-    { period: 'P5', time: '11:30-12:15' },
-    { period: 'P6', time: '12:15-1:00' }
-  ]
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -250,6 +180,7 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
     { label: 'Assessment', path: '/parent/assessment', icon: FileEdit },
     { label: 'Assignments', path: '/parent/assignments', icon: ClipboardList },
     { label: 'Leave Request', path: '/parent/leave-request', icon: CalendarRange },
+    { label: 'Help & Queries', path: '/parent/help-queries', icon: HelpCircle },
   ]
 
   const handleLogout = () => {
@@ -260,8 +191,14 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
 
   return (
     <div className="parent-layout">
-      {/* Sidebar */}
+      {sidebarOpen && (
+        <div className="sidebar-backdrop" onClick={() => setSidebarOpen(false)}></div>
+      )}
       <aside className={`parent-sidebar ${sidebarOpen ? 'open' : 'collapsed'}`}>
+        {/* Mobile close button inside sidebar */}
+        <button className="sidebar-close-btn-mobile" onClick={() => setSidebarOpen(false)} title="Close Menu">
+          <X size={20} />
+        </button>
         {/* Logo Section */}
         <div className="sidebar-logo">
           <img src="/logo.png" alt="Logo" className="sidebar-logo-img" />
@@ -283,24 +220,14 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
               </button>
             )
           })}
-          
-          {/* Custom Modal Triggers acting as Nav Items */}
+
           <button
-            className="nav-item"
-            onClick={() => setShowTimetable(true)}
+            className={`nav-item ${isActive('/parent/timetable') ? 'active' : ''}`}
+            onClick={() => navigate('/parent/timetable')}
             title="View Time Table"
           >
             <span className="nav-icon"><CalendarDays size={20} /></span>
             {sidebarOpen && <span className="nav-label">View Time Table</span>}
-          </button>
-          
-          <button
-            className="nav-item"
-            onClick={() => setShowHelpCenter(true)}
-            title="Help & Queries"
-          >
-            <span className="nav-icon"><HelpCircle size={20} /></span>
-            {sidebarOpen && <span className="nav-label">Help & Queries</span>}
           </button>
         </nav>
 
@@ -645,60 +572,7 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
       )}
 
 
-      {/* Timetable Modal */}
-      {showTimetable && (
-        <div className="timetable-modal-overlay" onClick={() => setShowTimetable(false)}>
-          <div className="timetable-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="timetable-header">
-              <div className="timetable-title-section">
-                <h2 className="timetable-title">Weekly Timetable</h2>
-                <p className="timetable-subtitle">Class 10-A - 6 Periods/Day</p>
-              </div>
-              <button
-                className="timetable-close"
-                onClick={() => setShowTimetable(false)}
-              >
-                ✕
-              </button>
-            </div>
 
-            <div className="timetable-container">
-              <table className="timetable">
-                <thead>
-                  <tr>
-                    <th className="timetable-th">Day</th>
-                    {timePeriods.map((period, idx) => (
-                      <th key={idx} className="timetable-th">
-                        <div className="period-name">{period.period}</div>
-                        <div className="period-time">{period.time}</div>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {timetableData.map((dayData, dayIdx) => (
-                    <tr key={dayIdx}>
-                      <td className="timetable-day">{dayData.day}</td>
-                      {dayData.periods.map((period, periodIdx) => (
-                        <td key={periodIdx} className="timetable-cell">
-                          <span
-                            className="subject-badge"
-                            style={{ backgroundColor: period.color }}
-                          >
-                            {period.subject}
-                          </span>
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
-      {/* Help Center Drawer */}
-      <HelpCenter isOpen={showHelpCenter} onClose={() => setShowHelpCenter(false)} />
     </div>
   )
 }

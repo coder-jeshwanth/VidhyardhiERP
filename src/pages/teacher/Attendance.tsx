@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Calendar as CalendarIcon, Save, RotateCcw, Users, UserCheck, UserX, Clock, CheckCircle2, Search } from 'lucide-react'
+import { Calendar as CalendarIcon, Save, RotateCcw, Users, UserCheck, UserX, Clock, Search } from 'lucide-react'
 import '../../styles/teacher/Attendance.css'
 
 // Generate 32 realistic sounding dummy students

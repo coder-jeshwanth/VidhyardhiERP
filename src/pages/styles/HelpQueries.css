@@ -3,11 +3,11 @@
    Vidhyardhi ERP · Purple Theme (#5F3568)
    ============================================================ */
 
-/* ===== OVERLAY & DRAWER ===== */
+/* ===== FULL PAGE SUPPORT VIEW ===== */
 .help-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.45);
+  background: #f8f7fa;
   z-index: 9998;
   opacity: 0;
   visibility: hidden;
@@ -20,29 +20,63 @@
 
 .help-drawer {
   position: fixed;
-  top: 0;
-  right: 0;
-  width: 500px;
-  max-width: 100vw;
-  height: 100vh;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
   background: #ffffff;
   z-index: 9999;
   display: flex;
   flex-direction: column;
-  transform: translateX(100%);
-  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: -8px 0 30px rgba(0, 0, 0, 0.12);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(12px);
+  transition: opacity 0.25s ease, visibility 0.25s ease, transform 0.25s ease;
+  box-shadow: none;
 }
 .help-drawer.open {
-  transform: translateX(0);
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
 }
 
-/* ===== DRAWER HEADER ===== */
+.help-drawer.page {
+  position: static;
+  inset: auto;
+  width: 100%;
+  height: auto;
+  min-height: calc(100vh - 190px);
+  z-index: auto;
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.help-drawer.page .help-drawer-header {
+  border-radius: 16px 16px 0 0;
+}
+
+.help-drawer.page .help-drawer-body {
+  min-height: calc(100vh - 280px);
+  padding-top: 0;
+  background: #f8f7fa;
+}
+
+.help-drawer.page .help-menu-greeting {
+  display: none;
+}
+
+.help-drawer.page .help-menu-cards {
+  padding-top: 0;
+}
+
+/* ===== PAGE HEADER ===== */
 .help-drawer-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 18px 24px;
+  padding: 20px clamp(24px, 4vw, 56px);
   background: linear-gradient(135deg, #7a4a7f 0%, #5F3568 60%, #4a2850 100%);
   color: #ffffff;
   flex-shrink: 0;
@@ -72,13 +106,13 @@
 }
 
 .help-header-title {
-  font-size: 17px;
+  font-size: 20px;
   font-weight: 700;
-  letter-spacing: -0.3px;
+  letter-spacing: 0;
 }
 
 .help-header-subtitle {
-  font-size: 12px;
+  font-size: 13px;
   opacity: 0.8;
   margin-top: 2px;
 }
@@ -100,12 +134,18 @@
   background: rgba(255, 255, 255, 0.3);
 }
 
-/* ===== DRAWER BODY ===== */
+/* ===== PAGE BODY ===== */
 .help-drawer-body {
   flex: 1;
   overflow-y: auto;
-  padding: 24px;
+  padding: 30px clamp(24px, 5vw, 72px) 48px;
   background: #f8f7fa;
+}
+
+.help-drawer-body > * {
+  width: min(100%, 1180px);
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .help-drawer-body::-webkit-scrollbar {
@@ -122,33 +162,34 @@
 /* ===== MAIN MENU ===== */
 .help-menu-greeting {
   text-align: center;
-  margin-bottom: 28px;
+  margin-bottom: 30px;
 }
 
 .help-menu-greeting h2 {
-  font-size: 22px;
+  font-size: 28px;
   font-weight: 700;
   color: #1f2937;
   margin: 0 0 6px 0;
 }
 
 .help-menu-greeting p {
-  font-size: 14px;
+  font-size: 15px;
   color: #6b7280;
   margin: 0;
 }
 
 .help-menu-cards {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
 }
 
 .help-menu-card {
   background: #ffffff;
   border: 1px solid #e5e7eb;
   border-radius: 14px;
-  padding: 24px 18px;
+  min-height: 210px;
+  padding: 30px 22px;
   cursor: pointer;
   transition: all 0.25s ease;
   display: flex;
@@ -183,8 +224,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 52px;
-  height: 52px;
+  width: 58px;
+  height: 58px;
   border-radius: 14px;
   flex-shrink: 0;
 }
@@ -198,8 +239,8 @@
   color: #3b82f6;
 }
 .help-card-icon.leave {
-  background: linear-gradient(135deg, #dcfce7, #bbf7d0);
-  color: #22c55e;
+  background: linear-gradient(135deg, #f3e8ff, #e9d5ff);
+  color: #7a4a7f;
 }
 .help-card-icon.general {
   background: linear-gradient(135deg, #fef3c7, #fde68a);
@@ -207,14 +248,14 @@
 }
 
 .help-card-title {
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 700;
   color: #1f2937;
   margin: 0;
 }
 
 .help-card-desc {
-  font-size: 12px;
+  font-size: 13px;
   color: #6b7280;
   margin: 0;
   line-height: 1.4;
@@ -222,7 +263,7 @@
 
 /* Menu footer with History link */
 .help-menu-footer {
-  margin-top: 24px;
+  margin-top: 28px;
   text-align: center;
 }
 
@@ -239,7 +280,7 @@
   font-size: 14px;
   cursor: pointer;
   transition: all 0.2s ease;
-  width: 100%;
+  width: min(100%, 520px);
   justify-content: center;
 }
 .help-history-link:hover {
@@ -252,13 +293,14 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
+  max-width: 960px;
 }
 
 .help-form-section {
   background: #ffffff;
   border: 1px solid #e5e7eb;
   border-radius: 12px;
-  padding: 20px;
+  padding: 24px;
 }
 
 .help-form-section-title {
@@ -281,7 +323,7 @@
 .help-form-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 14px;
+  gap: 18px;
 }
 
 .help-form-group {
@@ -485,7 +527,7 @@
   width: 80px;
   height: 80px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #dcfce7, #bbf7d0);
+  background: linear-gradient(135deg, #f3e8ff, #e9d5ff);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -582,6 +624,7 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
+  max-width: 860px;
 }
 
 .help-leave-option-card {
@@ -613,6 +656,11 @@
   flex-shrink: 0;
 }
 
+.help-leave-option-icon.history {
+  background: linear-gradient(135deg, #f3e8ff, #e9d5ff);
+  color: #5F3568;
+}
+
 .help-leave-option-content {
   flex: 1;
 }
@@ -635,6 +683,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  max-width: 980px;
 }
 
 .help-leave-history-item {
@@ -690,6 +739,7 @@
   gap: 10px;
   margin-bottom: 16px;
   flex-wrap: wrap;
+  max-width: 1180px;
 }
 
 .help-ticket-search {
@@ -727,6 +777,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  max-width: 1180px;
 }
 
 .help-ticket-item {
@@ -825,16 +876,16 @@
   color: #db2777;
 }
 .help-status-badge.approved {
-  background: #dcfce7;
-  color: #16a34a;
+  background: #f3e8ff;
+  color: #6d2f78;
 }
 .help-status-badge.rejected {
   background: #fee2e2;
   color: #dc2626;
 }
 .help-status-badge.resolved {
-  background: #d1fae5;
-  color: #059669;
+  background: #f5eff7;
+  color: #5F3568;
 }
 .help-status-badge.closed {
   background: #f3f4f6;
@@ -850,6 +901,7 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
+  max-width: 1080px;
 }
 
 .help-ticket-detail-header {
@@ -880,7 +932,7 @@
 
 .help-ticket-detail-meta {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin-top: 14px;
   padding-top: 14px;
@@ -932,7 +984,7 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  max-height: 360px;
+  max-height: 420px;
   overflow-y: auto;
 }
 
@@ -1151,7 +1203,7 @@
 .help-survey-thank-you h3 {
   font-size: 18px;
   font-weight: 700;
-  color: #22c55e;
+  color: #5F3568;
   margin: 0 0 8px 0;
 }
 
@@ -1225,12 +1277,8 @@
 
 /* ===== RESPONSIVE ===== */
 @media (max-width: 768px) {
-  .help-drawer {
-    width: 100vw;
-  }
-
   .help-menu-cards {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .help-form-row {
@@ -1258,6 +1306,10 @@
 }
 
 @media (max-width: 480px) {
+  .help-menu-cards {
+    grid-template-columns: 1fr;
+  }
+
   .help-drawer-body {
     padding: 16px;
   }

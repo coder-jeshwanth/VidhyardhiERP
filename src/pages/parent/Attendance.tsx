@@ -1,17 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react'
+import React, { useState, useRef } from 'react'
 import { Calendar, Clock, ChevronLeft, ChevronRight, ChevronDown, X, User, BookOpen, MessageSquare, CheckCircle, BarChart2, } from 'lucide-react'
 import '../styles/Attendance.css'
 
-interface Subject {
-  id: number
-  name: string
-  tag: string
-  percentage: number
-  activities: Array<{ name: string; percentage: number }>
-  totalLectures: number
-  present: number
-  absent: number
-}
 
 interface WeekCellData {
   subject: string
@@ -217,11 +207,12 @@ const getDailyAttendance = (monthName: string, subjectName: string) => {
   // Default generator
   const daysCount = 10
   const list = []
+  const periodLength = subjectName === 'all' ? 8 : 6
   for (let i = 1; i <= daysCount; i++) {
     const dayStr = i < 10 ? `0${i}` : `${i}`
     const isAbsent = i % 7 === 0
     const isLate = i % 5 === 0
-    const periods = Array.from({ length: 6 }).map((_, pIdx) => {
+    const periods = Array.from({ length: periodLength }).map((_, pIdx) => {
       if (pIdx % 3 === 2) return 'NA'
       if (isAbsent) return '✗'
       if (isLate) return 'L'
@@ -252,46 +243,121 @@ const subjectFullNames: Record<string, string> = {
   'Chemistry': 'Chemistry'
 }
 
-const getDaysInMonthGrid = (month: number, year: number) => {
-  const firstDayOfMonth = new Date(year, month, 1).getDay()
-  const daysInMonth = new Date(year, month + 1, 0).getDate()
-  const daysInPrevMonth = new Date(year, month, 0).getDate()
+const periods = [
+  { id: 'p1', time: '08:00 AM - 08:45 AM', name: 'Period 1' },
+  { id: 'p2', time: '08:45 AM - 09:30 AM', name: 'Period 2' },
+  { id: 'break1', time: '09:30 AM - 09:45 AM', name: 'Break', isBreak: true },
+  { id: 'p3', time: '09:45 AM - 10:30 AM', name: 'Period 3' },
+  { id: 'p4', time: '10:30 AM - 11:15 AM', name: 'Period 4' },
+  { id: 'lunch', time: '11:15 AM - 12:00 PM', name: 'Lunch', isBreak: true },
+  { id: 'p5', time: '12:00 PM - 12:45 PM', name: 'Period 5' },
+  { id: 'p6', time: '12:45 PM - 01:30 PM', name: 'Period 6' }
+]
 
-  const grid = []
-
-  // Fill previous month days
-  for (let i = firstDayOfMonth - 1; i >= 0; i--) {
-    grid.push({
-      day: daysInPrevMonth - i,
-      month: month === 0 ? 11 : month - 1,
-      year: month === 0 ? year - 1 : year,
-      isCurrentMonth: false,
-    })
+const schedules: Record<string, Record<string, Record<string, { subject: string; teacher: string; theme: string } | null>>> = {
+  '5': {
+    'Monday': {
+      'p1': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
+      'p2': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
+      'p3': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
+      'p4': { subject: 'Social Studies', teacher: 'MR. RAJESH PILLAI', theme: 'theme-social' },
+      'p5': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
+      'p6': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' }
+    },
+    'Tuesday': {
+      'p1': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
+      'p2': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
+      'p3': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
+      'p4': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
+      'p5': { subject: 'Social Studies', teacher: 'MR. RAJESH PILLAI', theme: 'theme-social' },
+      'p6': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' }
+    },
+    'Wednesday': {
+      'p1': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
+      'p2': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
+      'p3': { subject: 'Social Studies', teacher: 'MR. RAJESH PILLAI', theme: 'theme-social' },
+      'p4': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
+      'p5': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
+      'p6': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' }
+    },
+    'Thursday': {
+      'p1': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
+      'p2': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
+      'p3': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
+      'p4': { subject: 'Social Studies', teacher: 'MR. RAJESH PILLAI', theme: 'theme-social' },
+      'p5': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
+      'p6': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' }
+    },
+    'Friday': {
+      'p1': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
+      'p2': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
+      'p3': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
+      'p4': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
+      'p5': { subject: 'Social Studies', teacher: 'MR. RAJESH PILLAI', theme: 'theme-social' },
+      'p6': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' }
+    },
+    'Saturday': {
+      'p1': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
+      'p2': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
+      'p3': { subject: 'Social Studies', teacher: 'MR. RAJESH PILLAI', theme: 'theme-social' },
+      'p4': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
+      'p5': null,
+      'p6': null
+    }
+  },
+  '4': {
+    'Monday': {
+      'p1': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
+      'p2': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
+      'p3': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
+      'p4': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
+      'p5': { subject: 'EVS', teacher: 'MRS. ANITA RAO', theme: 'theme-science' },
+      'p6': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' }
+    },
+    'Tuesday': {
+      'p1': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
+      'p2': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
+      'p3': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
+      'p4': { subject: 'EVS', teacher: 'MRS. ANITA RAO', theme: 'theme-science' },
+      'p5': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
+      'p6': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' }
+    },
+    'Wednesday': {
+      'p1': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
+      'p2': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
+      'p3': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
+      'p4': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
+      'p5': { subject: 'EVS', teacher: 'MRS. ANITA RAO', theme: 'theme-science' },
+      'p6': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' }
+    },
+    'Thursday': {
+      'p1': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
+      'p2': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
+      'p3': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
+      'p4': { subject: 'EVS', teacher: 'MRS. ANITA RAO', theme: 'theme-science' },
+      'p5': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
+      'p6': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' }
+    },
+    'Friday': {
+      'p1': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
+      'p2': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
+      'p3': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
+      'p4': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
+      'p5': { subject: 'EVS', teacher: 'MRS. ANITA RAO', theme: 'theme-science' },
+      'p6': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' }
+    },
+    'Saturday': {
+      'p1': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
+      'p2': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
+      'p3': { subject: 'EVS', teacher: 'MRS. ANITA RAO', theme: 'theme-science' },
+      'p4': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
+      'p5': null,
+      'p6': null
+    }
   }
-
-  // Fill current month days
-  for (let i = 1; i <= daysInMonth; i++) {
-    grid.push({
-      day: i,
-      month,
-      year,
-      isCurrentMonth: true,
-    })
-  }
-
-  // Fill next month days to complete grid of 42 cells
-  const remainingCells = 42 - grid.length
-  for (let i = 1; i <= remainingCells; i++) {
-    grid.push({
-      day: i,
-      month: month === 11 ? 0 : month + 1,
-      year: month === 11 ? year + 1 : year,
-      isCurrentMonth: false,
-    })
-  }
-
-  return grid
 }
+
+
 
 export default function ParentAttendance() {
   const [activeTab, setActiveTab] = useState<'period' | 'week' | 'month' | 'year'>('period')
@@ -303,6 +369,15 @@ export default function ParentAttendance() {
     return '5'
   })
   const [isDropdownOpen, setIsDropdownOpen] = useState(false)
+
+  // Week navigation states
+  const [weekStartDate, setWeekStartDate] = useState<Date>(() => {
+    const anchor = new Date('2026-02-11T00:00:00')
+    const day = anchor.getDay()
+    const sun = new Date(anchor)
+    sun.setDate(anchor.getDate() - day)
+    return sun
+  })
 
   // Date navigation states
   const [currentDate, setCurrentDate] = useState(() => {
@@ -371,36 +446,49 @@ export default function ParentAttendance() {
     }, 300)
   }
 
-  // Generate day-wise attendance data for any date
+  // Generate day-wise attendance data for any date matching standard schedule
   const getDayAttendanceForDate = (dateStr: string) => {
     const d = new Date(dateStr + 'T00:00:00')
     const seed = d.getDate() + d.getMonth() * 31
     const dayOfWeek = d.getDay()
     if (dayOfWeek === 0) return [] // Sunday - no classes
 
-    const subjects = [
-      { name: 'English', color: '#eab308', teacher: 'THOMAS ROBINSON L' },
-      { name: 'Mathematics', color: '#a855f7', teacher: 'SHANKAR R' },
-      { name: 'Physics', color: '#3b82f6', teacher: 'JIBIN JACOB MANI' },
-      { name: 'Chemistry', color: '#22c55e', teacher: 'ARATI MOHAPATRO' },
-      { name: 'Hindi', color: '#06b6d4', teacher: 'ANGELINE PRASANNA G' },
-      { name: 'Computer Science', color: '#f97316', teacher: 'VELMURUGAN R' },
-    ]
-    const times = ['8:00-8:45', '8:45-9:30', '9:45-10:30', '10:30-11:15', '11:30-12:15', '12:15-1:00']
+    const dayName = dayNames[dayOfWeek]
+    const standardSchedule = schedules[selectedStandard] || schedules['5']
+    const daySchedule = standardSchedule[dayName] || {}
 
-    // Saturday = half day (4 periods)
-    const periodCount = dayOfWeek === 6 ? 4 : 6
     const result: Array<{ period: number; time: string; subject: string; color: string; teacher: string; status: 'present' | 'absent' | 'not-marked' | 'not-conducted' }> = []
 
-    for (let i = 0; i < periodCount; i++) {
-      const subIdx = (seed + i) % subjects.length
-      const sub = subjects[subIdx]
-      // Deterministic status: most periods are present, ~1 absent per day based on seed
-      let status: 'present' | 'absent' | 'not-marked' | 'not-conducted' = 'present'
-      if ((seed + i) % 7 === 3) status = 'absent'
-      if (dateStr === todayStr && i >= 4) status = 'not-marked' // Today's afternoon not marked yet
-      result.push({ period: i + 1, time: times[i], subject: sub.name, color: sub.color, teacher: sub.teacher, status })
+    const subjectColors: Record<string, string> = {
+      'English': '#eab308',
+      'Mathematics': '#a855f7',
+      'Science': '#22c55e',
+      'EVS': '#22c55e',
+      'Hindi': '#06b6d4',
+      'Social Studies': '#f97316',
+      'Computer Science': '#f97316'
     }
+
+    const activePeriods = periods.filter(p => !p.isBreak)
+
+    activePeriods.forEach((p, idx) => {
+      const session = daySchedule[p.id]
+      if (session) {
+        let status: 'present' | 'absent' | 'not-marked' | 'not-conducted' = 'present'
+        if ((seed + idx) % 7 === 3) status = 'absent'
+        if (dateStr === todayStr && idx >= 4) status = 'not-marked' // Today's afternoon not marked yet
+
+        result.push({
+          period: idx + 1,
+          time: p.time,
+          subject: session.subject,
+          color: subjectColors[session.subject] || '#3b82f6',
+          teacher: session.teacher,
+          status
+        })
+      }
+    })
+
     return result
   }
 
@@ -409,16 +497,14 @@ export default function ParentAttendance() {
   const dayAbsentCount = dayAttendance.filter(p => p.status === 'absent').length
 
   const getFullDateString = (dayKey: string) => {
-    const dayNameMap: Record<string, string> = {
-      wed11: 'Wednesday, 11 Feb 2026',
-      thu12: 'Thursday, 12 Feb 2026',
-      fri13: 'Friday, 13 Feb 2026',
-      sat14: 'Saturday, 14 Feb 2026',
-      sun15: 'Sunday, 15 Feb 2026',
-      mon16: 'Monday, 16 Feb 2026',
-      tue17: 'Tuesday, 17 Feb 2026'
+    const foundDay = weekDays.find(d => d.key === dayKey)
+    if (foundDay) {
+      const d = new Date(foundDay.formattedDate + 'T00:00:00')
+      const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+      const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+      return `${dayNames[d.getDay()]}, ${d.getDate()} ${monthNames[d.getMonth()]} ${d.getFullYear()}`
     }
-    return dayNameMap[dayKey] || dayKey
+    return dayKey
   }
 
   const getCardTooltip = (cellData: WeekCellData) => {
@@ -484,89 +570,94 @@ export default function ParentAttendance() {
     }, 1500)
   }
 
-  // Detailed Weekly Schedule Data
-  const weekDays = [
-    { key: 'wed11', dateNum: '11', dayLabel: 'Wed', isToday: true },
-    { key: 'thu12', dateNum: '12', dayLabel: 'Thu' },
-    { key: 'fri13', dateNum: '13', dayLabel: 'Fri' },
-    { key: 'sat14', dateNum: '14', dayLabel: 'Sat' },
-    { key: 'sun15', dateNum: '15', dayLabel: 'Sun' },
-    { key: 'mon16', dateNum: '16', dayLabel: 'Mon' },
-    { key: 'tue17', dateNum: '17', dayLabel: 'Tue' },
-  ]
+  // Dynamic Weekly Schedule Generator
+  const getWeekScheduleDataForDate = (dateStr: string) => {
+    const d = new Date(dateStr + 'T00:00:00')
+    const dayOfWeek = d.getDay()
 
-  const weekScheduleData: Record<string, WeekCellData[]> = {
-    wed11: [
-      { subject: 'Mathematics', time: '08:00-08:45', teacher: 'Mrs. Priya Sharma', status: 'present' },
-      { subject: 'English', time: '08:45-09:30', teacher: 'Mrs. Anita Rao', status: 'present' },
-      { subject: 'Science', time: '09:45-10:30', teacher: 'Mr. Suresh Kumar', status: 'present' },
-      { subject: 'Hindi', time: '10:30-11:15', teacher: 'Mrs. Kavitha Nair', status: 'present' },
-      { subject: '', time: '', teacher: '', status: 'empty' },
-      { subject: 'Social Studies', time: '12:15-13:00', teacher: 'Mr. Rajesh Pillai', status: 'present' },
-      { subject: 'Computer Science', time: '13:00-13:45', teacher: 'Mr. Arun Thomas', status: 'present' },
-      { subject: 'Mathematics', time: '13:45-14:30', teacher: 'Mrs. Priya Sharma', status: 'present' },
-    ],
-    thu12: [
-      { subject: 'English', time: '08:00-08:45', teacher: 'Mrs. Anita Rao', status: 'present' },
-      { subject: 'Mathematics', time: '08:45-09:30', teacher: 'Mrs. Priya Sharma', status: 'absent' },
-      { subject: 'Social Studies', time: '09:45-10:30', teacher: 'Mr. Rajesh Pillai', status: 'present' },
-      { subject: 'Science', time: '10:30-11:15', teacher: 'Mr. Suresh Kumar', status: 'present' },
-      { subject: '', time: '', teacher: '', status: 'empty' },
-      { subject: 'Hindi', time: '12:15-13:00', teacher: 'Mrs. Kavitha Nair', status: 'not-marked' },
-      { subject: 'English', time: '13:00-13:45', teacher: 'Mrs. Anita Rao', status: 'not-marked' },
-      { subject: 'Mathematics', time: '13:45-14:30', teacher: 'Mrs. Priya Sharma', status: 'not-marked' },
-    ],
-    fri13: [
-      { subject: 'Science', time: '08:00-08:45', teacher: 'Mr. Suresh Kumar', status: 'present' },
-      { subject: 'Hindi', time: '08:45-09:30', teacher: 'Mrs. Kavitha Nair', status: 'present' },
-      { subject: 'Mathematics', time: '09:45-10:30', teacher: 'Mrs. Priya Sharma', status: 'present' },
-      { subject: 'English', time: '10:30-11:15', teacher: 'Mrs. Anita Rao', status: 'present' },
-      { subject: '', time: '', teacher: '', status: 'empty' },
-      { subject: 'Computer Science', time: '12:15-13:00', teacher: 'Mr. Arun Thomas', status: 'present' },
-      { subject: 'Social Studies', time: '13:00-13:45', teacher: 'Mr. Rajesh Pillai', status: 'present' },
-      { subject: 'Science', time: '13:45-14:30', teacher: 'Mr. Suresh Kumar', status: 'present' },
-    ],
-    sat14: [
-      { subject: '', time: '', teacher: '', status: 'empty' },
-      { subject: '', time: '', teacher: '', status: 'empty' },
-      { subject: '', time: '', teacher: '', status: 'empty' },
-      { subject: '', time: '', teacher: '', status: 'empty' },
-      { subject: '', time: '', teacher: '', status: 'empty' },
-      { subject: '', time: '', teacher: '', status: 'empty' },
-      { subject: '', time: '', teacher: '', status: 'empty' },
-      { subject: '', time: '', teacher: '', status: 'empty' },
-    ],
-    sun15: [
-      { subject: '', time: '', teacher: '', status: 'empty' },
-      { subject: '', time: '', teacher: '', status: 'empty' },
-      { subject: '', time: '', teacher: '', status: 'empty' },
-      { subject: '', time: '', teacher: '', status: 'empty' },
-      { subject: '', time: '', teacher: '', status: 'empty' },
-      { subject: '', time: '', teacher: '', status: 'empty' },
-      { subject: '', time: '', teacher: '', status: 'empty' },
-      { subject: '', time: '', teacher: '', status: 'empty' },
-    ],
-    mon16: [
-      { subject: 'Hindi', time: '08:00-08:45', teacher: 'Mrs. Kavitha Nair', status: 'not-marked' },
-      { subject: 'Science', time: '08:45-09:30', teacher: 'Mr. Suresh Kumar', status: 'absent' },
-      { subject: 'English', time: '09:45-10:30', teacher: 'Mrs. Anita Rao', status: 'not-conducted' },
-      { subject: 'Social Studies', time: '10:30-11:15', teacher: 'Mr. Rajesh Pillai', status: 'not-marked' },
-      { subject: '', time: '', teacher: '', status: 'empty' },
-      { subject: 'Mathematics', time: '12:15-13:00', teacher: 'Mrs. Priya Sharma', status: 'not-marked' },
-      { subject: 'Computer Science', time: '13:00-13:45', teacher: 'Mr. Arun Thomas', status: 'not-conducted' },
-      { subject: 'Hindi', time: '13:45-14:30', teacher: 'Mrs. Kavitha Nair', status: 'not-marked' },
-    ],
-    tue17: [
-      { subject: 'Social Studies', time: '08:00-08:45', teacher: 'Mr. Rajesh Pillai', status: 'not-marked' },
-      { subject: 'Mathematics', time: '08:45-09:30', teacher: 'Mrs. Priya Sharma', status: 'not-marked' },
-      { subject: 'Science', time: '09:45-10:30', teacher: 'Mr. Suresh Kumar', status: 'not-marked' },
-      { subject: 'English', time: '10:30-11:15', teacher: 'Mrs. Anita Rao', status: 'not-conducted' },
-      { subject: '', time: '', teacher: '', status: 'empty' },
-      { subject: 'Hindi', time: '12:15-13:00', teacher: 'Mrs. Kavitha Nair', status: 'not-marked' },
-      { subject: 'Computer Science', time: '13:00-13:45', teacher: 'Mr. Arun Thomas', status: 'not-marked' },
-      { subject: 'Mathematics', time: '13:45-14:30', teacher: 'Mrs. Priya Sharma', status: 'not-marked' },
-    ]
+    if (dayOfWeek === 0) { // Sunday - empty
+      return Array.from({ length: 8 }).map(() => ({
+        subject: '',
+        time: '',
+        teacher: '',
+        status: 'empty' as const
+      }))
+    }
+
+    const dayName = dayNames[dayOfWeek]
+    const standardSchedule = schedules[selectedStandard] || schedules['5']
+    const daySchedule = standardSchedule[dayName] || {}
+
+    const seed = d.getDate() + d.getMonth() * 31 + dayOfWeek
+
+    return periods.map((p, idx) => {
+      if (p.isBreak) {
+        return {
+          subject: '',
+          time: '',
+          teacher: '',
+          status: 'empty' as const
+        }
+      }
+
+      const session = daySchedule[p.id]
+      if (!session) {
+        return {
+          subject: '',
+          time: '',
+          teacher: '',
+          status: 'empty' as const
+        }
+      }
+
+      let status: WeekCellData['status'] = 'present'
+      if ((seed + idx) % 7 === 3) status = 'absent'
+      else if ((seed + idx) % 9 === 0) status = 'not-marked'
+      else if ((seed + idx) % 11 === 0) status = 'not-conducted'
+
+      return {
+        subject: session.subject,
+        time: p.time,
+        teacher: session.teacher,
+        status
+      }
+    })
   }
+
+  // Dynamic Week Range and Days (Mon-Sat, Sunday completely omitted)
+  const weekEndDate = new Date(weekStartDate)
+  weekEndDate.setDate(weekStartDate.getDate() + 6)
+
+  const formatDateForRange = (d: Date) => {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+    return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`
+  }
+
+  const weekRangeStr = `${formatDateForRange(weekStartDate)} - ${formatDateForRange(weekEndDate)}`
+
+  const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+  const weekDays = Array.from({ length: 6 }).map((_, i) => {
+    const d = new Date(weekStartDate)
+    // Start from Monday (i + 1)
+    d.setDate(weekStartDate.getDate() + i + 1)
+    const dateNum = String(d.getDate()).padStart(2, '0')
+    const dayLabel = dayLabels[i]
+    const formattedDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const isToday = formattedDate === todayStr
+
+    return {
+      key: `${dayLabel.toLowerCase()}${d.getDate()}`,
+      dateNum,
+      dayLabel,
+      isToday,
+      formattedDate
+    }
+  })
+
+  const weekScheduleData: Record<string, WeekCellData[]> = {}
+  weekDays.forEach((day) => {
+    weekScheduleData[day.key] = getWeekScheduleDataForDate(day.formattedDate)
+  })
 
   const renderStatusBadge = (status: WeekCellData['status']) => {
     switch (status) {
@@ -593,12 +684,7 @@ export default function ParentAttendance() {
   // Overall Statistics
   const overallStats = standardsData[selectedStandard].overall
 
-  // Get performance status
-  const getPerformanceStatus = (percentage: number) => {
-    if (percentage >= 85) return 'Good Standing'
-    if (percentage >= 75) return 'Average'
-    return 'Low'
-  }
+
 
   // Get performance color
   const getPerformanceColor = (percentage: number) => {
@@ -720,25 +806,25 @@ export default function ParentAttendance() {
               <>
 
                 <div className="period-table-section">
-                  <div className="period-table-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div className="date-controls-group" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                      <button className="date-nav-btn" onClick={() => navigateDate('prev')} style={{ background: 'rgba(255, 255, 255, 0.2)', border: 'none', cursor: 'pointer', color: '#fff', padding: '6px', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background 0.2s' }}><ChevronLeft size={18} /></button>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', fontWeight: '600', color: '#fff' }}>
+                  <div className="period-table-header">
+                    <div className="date-controls-group">
+                      <button className="date-nav-btn" onClick={() => navigateDate('prev')}><ChevronLeft size={18} /></button>
+                      <div className="date-display-label">
                         <span>{currentDateFormatted}</span>
                         <span>{currentDayName}</span>
-                        {isToday && <span style={{ background: 'rgba(255, 255, 255, 0.25)', padding: '2px 8px', borderRadius: '12px', fontSize: '12px' }}>Today</span>}
+                        {isToday && <span className="today-badge">Today</span>}
                       </div>
-                      <button className="date-nav-btn" onClick={() => navigateDate('next')} style={{ background: 'rgba(255, 255, 255, 0.2)', border: 'none', cursor: 'pointer', color: '#fff', padding: '6px', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background 0.2s' }}><ChevronRight size={18} /></button>
+                      <button className="date-nav-btn" onClick={() => navigateDate('next')}><ChevronRight size={18} /></button>
                     </div>
                     
-                    <div className="attendance-metrics-group" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                      <div style={{ display: 'flex', gap: '12px', fontWeight: '600', fontSize: '14px' }}>
-                        <span className="metric-present" style={{ color: '#fff', background: 'rgba(16, 185, 129, 0.9)', padding: '6px 12px', borderRadius: '20px', display: 'flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}><CheckCircle size={14} /> {dayPresentCount} Present</span>
-                        <span className="metric-absent" style={{ color: '#fff', background: 'rgba(239, 68, 68, 0.9)', padding: '6px 12px', borderRadius: '20px', display: 'flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}><X size={14} /> {dayAbsentCount} Absent</span>
+                    <div className="attendance-metrics-group">
+                      <div className="metrics-badges-row">
+                        <span className="metric-present"><CheckCircle size={14} /> {dayPresentCount} Present</span>
+                        <span className="metric-absent"><X size={14} /> {dayAbsentCount} Absent</span>
                       </div>
-                      <div style={{ position: 'relative', zIndex: 10 }}>
-                        <button className="pick-date-btn-new" onClick={() => datePickerRef.current?.showPicker()} style={{ background: 'rgba(255, 255, 255, 0.15)', border: '1px solid rgba(255, 255, 255, 0.3)', cursor: 'pointer', color: '#fff', padding: '8px 16px', borderRadius: '8px', fontWeight: '500', fontSize: '14px', display: 'flex', alignItems: 'center', gap: '8px', transition: 'all 0.2s' }}><Calendar size={16} /> Pick Date</button>
-                        <input type="date" ref={datePickerRef} onChange={handlePickDate} style={{ position: 'fixed', opacity: 0, width: 0, height: 0, pointerEvents: 'none' }} />
+                      <div className="pick-date-wrapper">
+                        <button className="pick-date-btn-new" onClick={() => datePickerRef.current?.showPicker()}><Calendar size={16} /> Pick Date</button>
+                        <input type="date" ref={datePickerRef} onChange={handlePickDate} className="hidden-date-input" />
                       </div>
                     </div>
                   </div>
@@ -934,13 +1020,27 @@ export default function ParentAttendance() {
           <div className="week-view">
             <div className="week-header">
               <div className="week-nav-section">
-                <button className="week-nav-btn"><ChevronLeft size={16} /></button>
+                <button className="week-nav-btn" onClick={() => {
+                  const prev = new Date(weekStartDate)
+                  prev.setDate(weekStartDate.getDate() - 7)
+                  setWeekStartDate(prev)
+                }}><ChevronLeft size={16} /></button>
                 <Calendar size={18} className="week-calendar-icon" />
                 <div className="week-date-range">
-                  <span>11 Feb 2026 - 17 Feb 2026</span>
+                  <span>{weekRangeStr}</span>
                 </div>
-                <button className="week-nav-btn"><ChevronRight size={16} /></button>
-                <button className="this-week-btn">This Week</button>
+                <button className="week-nav-btn" onClick={() => {
+                  const next = new Date(weekStartDate)
+                  next.setDate(weekStartDate.getDate() + 7)
+                  setWeekStartDate(next)
+                }}><ChevronRight size={16} /></button>
+                <button className="this-week-btn" onClick={() => {
+                  const anchor = new Date()
+                  const day = anchor.getDay()
+                  const sun = new Date(anchor)
+                  sun.setDate(anchor.getDate() - day)
+                  setWeekStartDate(sun)
+                }}>This Week</button>
               </div>
 
               <div className="week-legend">
@@ -992,39 +1092,47 @@ export default function ParentAttendance() {
                   </tr>
                 </thead>
                 <tbody>
-                  {Array.from({ length: 8 }).map((_, periodIdx) => (
-                    <tr key={periodIdx}>
+                  {periods.map((period, periodIdx) => (
+                    <tr key={period.id || periodIdx}>
                       <td className="period-row-header">
-                        <span className="period-label">Period {periodIdx + 1}</span>
+                        <span className="period-label">{period.isBreak ? period.name : `Period ${period.name.split(' ')[1]}`}</span>
                       </td>
-                      {weekDays.map((day) => {
-                        const cellData = weekScheduleData[day.key]?.[periodIdx]
-                        const isEmpty = !cellData || cellData.status === 'empty'
-                        const isNotConducted = cellData?.status === 'not-conducted'
+                      {period.isBreak ? (
+                        <td colSpan={weekDays.length} className="schedule-cell cell-empty" style={{ textAlign: 'center', background: '#f8fafc', verticalAlign: 'middle', padding: '12px' }}>
+                          <span style={{ fontSize: '12px', fontWeight: 700, color: '#94a3b8', letterSpacing: '2px', textTransform: 'uppercase' }}>
+                            {period.name}
+                          </span>
+                        </td>
+                      ) : (
+                        weekDays.map((day) => {
+                          const cellData = weekScheduleData[day.key]?.[periodIdx]
+                          const isEmpty = !cellData || cellData.status === 'empty'
+                          const isNotConducted = cellData?.status === 'not-conducted'
 
-                        return (
-                          <td
-                            key={day.key}
-                            className={`schedule-cell ${isEmpty ? 'cell-empty' : ''} ${isNotConducted ? 'cell-not-conducted' : ''}`}
-                          >
-                            {!isEmpty && (
-                              <div
-                                className="class-card"
-                                style={{ cursor: 'pointer' }}
-                                onClick={() => handleWeekWisePeriodClick(cellData, day, periodIdx)}
-                                title={getCardTooltip(cellData)}
-                              >
-                                <div className="class-subject">{cellData.subject}</div>
-                                <div className="class-time">{cellData.time}</div>
-                                <div className="class-teacher">{cellData.teacher}</div>
-                                <div className="class-status-container">
-                                  {renderStatusBadge(cellData.status)}
+                          return (
+                            <td
+                              key={day.key}
+                              className={`schedule-cell ${isEmpty ? 'cell-empty' : ''} ${isNotConducted ? 'cell-not-conducted' : ''}`}
+                            >
+                              {!isEmpty && (
+                                <div
+                                  className="class-card"
+                                  style={{ cursor: 'pointer' }}
+                                  onClick={() => handleWeekWisePeriodClick(cellData, day, periodIdx)}
+                                  title={getCardTooltip(cellData)}
+                                >
+                                  <div className="class-subject">{cellData.subject}</div>
+                                  <div className="class-time">{cellData.time}</div>
+                                  <div className="class-teacher">{cellData.teacher}</div>
+                                  <div className="class-status-container">
+                                    {renderStatusBadge(cellData.status)}
+                                  </div>
                                 </div>
-                              </div>
-                            )}
-                          </td>
-                        )
-                      })}
+                              )}
+                            </td>
+                          )
+                        })
+                      )}
                     </tr>
                   ))}
                 </tbody>

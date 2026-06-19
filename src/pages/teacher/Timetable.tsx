@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Calendar, Clock, MapPin, BookOpen, ChevronRight } from 'lucide-react'
+import { Clock, MapPin, ChevronRight } from 'lucide-react'
 import '../../styles/teacher/Timetable.css'
 
 const classColors: Record<string, string> = {

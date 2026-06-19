@@ -5,6 +5,8 @@ import Attendance from './parent/Attendance'
 import Assessment from './parent/Assessment'
 import LeaveRequest from './parent/LeaveRequest'
 import Assignments from './parent/Assignments'
+import Timetable from './parent/Timetable'
+import HelpQueries from './parent/HelpQueries'
 
 export default function ParentSide() {
   const username = 'John Doe' // This should come from auth context or props
@@ -33,6 +35,14 @@ export default function ParentSide() {
     {
       path: 'assignments',
       element: <ParentLayout username={username}><Assignments /></ParentLayout>
+    },
+    {
+      path: 'timetable',
+      element: <ParentLayout username={username}><Timetable /></ParentLayout>
+    },
+    {
+      path: 'help-queries',
+      element: <ParentLayout username={username}><HelpQueries /></ParentLayout>
     }
   ])
 

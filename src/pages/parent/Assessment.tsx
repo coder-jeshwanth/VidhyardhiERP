@@ -1,5 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { useState, useRef, useEffect } from 'react'
+import { ChevronDown, Download, X, FileText } from 'lucide-react'
 import '../styles/Assessment.css'
 
 interface Subject {
@@ -40,6 +40,19 @@ export default function ParentAssessment() {
     return '5'
   })
   const [isClassDropdownOpen, setIsClassDropdownOpen] = useState(false)
+  const [showPreviewModal, setShowPreviewModal] = useState(false)
+  const [studentName] = useState(() => {
+    const saved = localStorage.getItem('activeStudent')
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved)
+        return parsed.name
+      } catch (e) {
+        console.error(e)
+      }
+    }
+    return 'Rohan Kumar'
+  })
   const dropdownRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -136,6 +149,10 @@ export default function ParentAssessment() {
       'C': '#fee2e2'
     }
     return gradeColors[grade] || '#f3f4f6'
+  }
+
+  const handleDownloadMarksCard = (assessmentName: string) => {
+    alert(`Downloading Marks Card for ${assessmentName}...`)
   }
 
   return (
@@ -258,21 +275,133 @@ export default function ParentAssessment() {
         </div>
 
         {/* Grade Scale */}
-        <div className="grade-scale">
-          <span className="grade-scale-label">Grade Scale:</span>
-          <div className="grades-container">
-            {['A+', 'A', 'B+', 'B'].map((grade) => (
-              <div key={grade} className="grade-item">
-                <span
-                  className="grade-dot"
-                  style={{ backgroundColor: getGradeColor(grade) }}
-                ></span>
-                <span className="grade-name">{grade}</span>
-              </div>
-            ))}
+        <div className="grade-scale" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', flexWrap: 'wrap', gap: '20px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
+            <span className="grade-scale-label">Grade Scale:</span>
+            <div className="grades-container">
+              {['A+', 'A', 'B+', 'B'].map((grade) => (
+                <div key={grade} className="grade-item">
+                  <span
+                    className="grade-dot"
+                    style={{ backgroundColor: getGradeColor(grade) }}
+                  ></span>
+                  <span className="grade-name">{grade}</span>
+                </div>
+              ))}
+            </div>
           </div>
+          <button className="download-cert-btn" onClick={() => setShowPreviewModal(true)}>
+            <Download size={14} /> Download Marks Card
+          </button>
         </div>
       </div>
+
+      {/* Marks Card Preview Modal */}
+      {showPreviewModal && (
+        <div className="preview-modal-overlay" onClick={() => setShowPreviewModal(false)}>
+          <div className="preview-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="preview-modal-header">
+              <div className="header-left" style={{ display: 'flex', alignItems: 'center' }}>
+                <FileText className="preview-header-icon" size={20} style={{ color: '#5F3568', marginRight: '8px' }} />
+                <h3 style={{ margin: 0, fontSize: '1.25rem', color: '#1f2937', fontWeight: 700 }}>Marks Card Preview</h3>
+              </div>
+              <button className="preview-modal-close" onClick={() => setShowPreviewModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', display: 'flex', alignItems: 'center' }}>
+                <X size={18} />
+              </button>
+            </div>
+            
+            <div className="preview-modal-body">
+              <div className="report-card-container">
+                {/* School Branding */}
+                <div className="report-school-header">
+                  <img src="/logo.png" alt="Vidhyardhi School Logo" className="report-logo" />
+                  <div className="school-details">
+                    <h1>VIDHYARDHI SCHOOL</h1>
+                    <p className="school-sub">Affiliated to CBSE, New Delhi | Code: 2026-27</p>
+                  </div>
+                </div>
+                
+                <div className="report-divider"></div>
+                
+                {/* Report Card Title */}
+                <h2 className="report-title">ACADEMIC REPORT CARD</h2>
+                
+                {/* Student Info */}
+                <div className="report-student-info">
+                  <div className="info-col">
+                    <p><strong>Student Name:</strong> {studentName}</p>
+                    <p><strong>Standard/Grade:</strong> {standardsData[selectedStandard].label}</p>
+                  </div>
+                  <div className="info-col">
+                    <p><strong>Academic Year:</strong> {standardsData[selectedStandard].academicYear}</p>
+                    <p><strong>Assessment:</strong> {currentAssessment.name} ({currentAssessment.type})</p>
+                  </div>
+                </div>
+                
+                {/* Report Table */}
+                <table className="report-table">
+                  <thead>
+                    <tr>
+                      <th>Subject</th>
+                      <th>Marks Obtained</th>
+                      <th>Max Marks</th>
+                      <th>Percentage</th>
+                      <th>Grade</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {currentAssessment.subjects.map((sub, idx) => (
+                      <tr key={idx}>
+                        <td>{sub.name}</td>
+                        <td>{sub.marks}</td>
+                        <td>{sub.total}</td>
+                        <td>{sub.percentage}%</td>
+                        <td><span className={`report-grade-badge grade-${sub.grade.replace('+', 'plus')}`}>{sub.grade}</span></td>
+                      </tr>
+                    ))}
+                    <tr className="report-total-row">
+                      <td><strong>Total Marks</strong></td>
+                      <td><strong>{currentAssessment.totalObtained}</strong></td>
+                      <td><strong>{currentAssessment.totalMarks}</strong></td>
+                      <td><strong>{currentAssessment.percentage}%</strong></td>
+                      <td><strong>First Class</strong></td>
+                    </tr>
+                  </tbody>
+                </table>
+                
+                {/* Signatures */}
+                <div className="report-signatures">
+                  <div className="sig-block">
+                    <div className="sig-line"></div>
+                    <p>Class Teacher</p>
+                  </div>
+                  <div className="sig-block">
+                    <div className="sig-line-stamp">
+                      <span className="school-stamp">VIDHYARDHI SCHOOL</span>
+                    </div>
+                    <p>Principal Signature</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <div className="preview-modal-footer">
+              <button className="preview-btn-cancel" onClick={() => setShowPreviewModal(false)}>
+                Close Preview
+              </button>
+              <button 
+                className="preview-btn-download" 
+                onClick={() => {
+                  handleDownloadMarksCard(currentAssessment.name)
+                  setShowPreviewModal(false)
+                }}
+              >
+                <Download size={14} /> Download PDF
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

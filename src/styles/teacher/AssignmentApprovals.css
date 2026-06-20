@@ -202,8 +202,8 @@ textarea.form-input {
 .assignment-stats {
   display: flex;
   gap: 12px;
-  padding-top: 12px;
-  border-top: 1px solid #e5e7eb;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-color, #e5e7eb);
 }
 
 .stat-item {
@@ -211,37 +211,57 @@ textarea.form-input {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 8px;
-  border-radius: 8px;
+  justify-content: center;
+  gap: 6px;
+  padding: 16px 12px;
+  border-radius: 12px;
   background-color: #f9fafb;
+  border: 1px solid transparent;
+  transition: all 0.3s ease;
+}
+
+.stat-item:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
 }
 
 .stat-item.success {
-  color: #10b981;
-  background-color: rgba(16, 185, 129, 0.1);
+  color: #059669;
+  background-color: #ecfdf5;
+  border-color: rgba(16, 185, 129, 0.2);
 }
 
 .stat-item.warning {
-  color: #f59e0b;
-  background-color: rgba(245, 158, 11, 0.1);
+  color: #d97706;
+  background-color: #fffbeb;
+  border-color: rgba(245, 158, 11, 0.2);
 }
 
 .stat-item.danger {
-  color: #ef4444;
-  background-color: rgba(239, 68, 68, 0.1);
+  color: #dc2626;
+  background-color: #fef2f2;
+  border-color: rgba(239, 68, 68, 0.2);
+}
+
+.stat-item.neutral {
+  color: #4f46e5;
+  background-color: #eef2ff;
+  border-color: rgba(79, 70, 229, 0.2);
 }
 
 .stat-value {
-  font-size: 18px;
-  font-weight: 700;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1;
 }
 
 .stat-label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
+  letter-spacing: 0.5px;
   color: inherit;
+  opacity: 0.85;
 }
 
 /* Submissions View */
@@ -272,6 +292,52 @@ textarea.form-input {
 .submissions-title-area p {
   font-size: 14px;
   color: #6b7280;
+}
+
+.submissions-controls {
+  padding: 16px 24px;
+  background-color: var(--white);
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.search-bar {
+  display: flex;
+  align-items: center;
+  background-color: #f3f4f6;
+  border-radius: 8px;
+  padding: 8px 16px;
+  border: 1px solid transparent;
+  transition: all 0.2s;
+}
+
+.search-bar:focus-within {
+  background-color: var(--white);
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px rgba(95, 53, 104, 0.1);
+}
+
+.search-icon {
+  color: #9ca3af;
+  margin-right: 8px;
+}
+
+.search-bar input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  font-size: 14px;
+  color: var(--text-dark);
+  outline: none;
+}
+
+.search-bar input::placeholder {
+  color: #9ca3af;
+}
+
+.roll-no-col {
+  font-family: monospace;
+  color: #6b7280;
+  font-size: 13px;
 }
 
 .btn-back {

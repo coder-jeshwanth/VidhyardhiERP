@@ -99,21 +99,21 @@ export default function HelpQueries() {
             <tr>
               <td>ATD-1001</td>
               <td>Attendance</td>
-              <td className="pending">Pending</td>
+              <td><span className="status-pill pending">Pending</span></td>
               <td>18-06-2026</td>
             </tr>
 
             <tr>
               <td>ASM-1002</td>
               <td>Assessment</td>
-              <td className="review">In Review</td>
+              <td><span className="status-pill review">In Review</span></td>
               <td>16-06-2026</td>
             </tr>
 
             <tr>
               <td>GEN-1003</td>
               <td>General Support</td>
-              <td className="resolved">Resolved</td>
+              <td><span className="status-pill resolved">Resolved</span></td>
               <td>12-06-2026</td>
             </tr>
           </tbody>

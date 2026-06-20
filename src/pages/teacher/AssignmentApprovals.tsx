@@ -100,6 +100,7 @@ export default function AssignmentApprovals() {
 
   // Submissions State
   const [submissions, setSubmissions] = useState<Submission[]>([])
+  const [searchQuery, setSearchQuery] = useState('')
   
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value })
@@ -135,6 +136,7 @@ export default function AssignmentApprovals() {
   const viewSubmissions = (assignment: Assignment) => {
     setSelectedAssignment(assignment)
     setSubmissions(MOCK_SUBMISSIONS[assignment.id] || [])
+    setSearchQuery('')
   }
 
   const backToList = () => {
@@ -155,6 +157,11 @@ export default function AssignmentApprovals() {
     }))
   }
 
+  const filteredSubmissions = submissions.filter(sub => 
+    sub.studentName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    sub.rollNo.includes(searchQuery)
+  )
+
   return (
     <div className="assignment-approvals-container">
       {/* View Assignment Submissions Mode */}
@@ -168,10 +175,18 @@ export default function AssignmentApprovals() {
               <h2 style={{ marginTop: '12px' }}>{selectedAssignment.title}</h2>
               <p>{selectedAssignment.classSection} • {selectedAssignment.subject}</p>
             </div>
-            <div className="assignment-stats" style={{ border: 'none', paddingTop: 0 }}>
+            <div className="assignment-stats top-stats" style={{ border: 'none', padding: 0 }}>
+              <div className="stat-item neutral">
+                <span className="stat-value">{selectedAssignment.stats.submitted + selectedAssignment.stats.pending + selectedAssignment.stats.late}</span>
+                <span className="stat-label">Total</span>
+              </div>
               <div className="stat-item success">
                 <span className="stat-value">{selectedAssignment.stats.submitted}</span>
                 <span className="stat-label">Submitted</span>
+              </div>
+              <div className="stat-item warning">
+                <span className="stat-value">{selectedAssignment.stats.pending}</span>
+                <span className="stat-label">Pending</span>
               </div>
               <div className="stat-item danger">
                 <span className="stat-value">{selectedAssignment.stats.late}</span>
@@ -180,32 +195,43 @@ export default function AssignmentApprovals() {
             </div>
           </div>
 
+          <div className="submissions-controls">
+            <div className="search-bar">
+              <Search size={18} className="search-icon" />
+              <input 
+                type="text" 
+                placeholder="Search by student name or roll no..." 
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+          </div>
+
           <div className="submissions-table-container">
             <table className="submissions-table">
               <thead>
                 <tr>
-                  <th>Student</th>
-                  <th>Status</th>
+                  <th>Roll No</th>
+                  <th>Student Name</th>
                   <th>Submission Time</th>
+                  <th>Status</th>
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {submissions.length > 0 ? submissions.map((sub) => (
+                {filteredSubmissions.length > 0 ? filteredSubmissions.map((sub) => (
                   <tr key={sub.id}>
+                    <td className="roll-no-col">{sub.rollNo}</td>
                     <td>
-                      <div className="student-info">
-                        <span className="student-name">{sub.studentName}</span>
-                        <span className="student-roll">Roll No: {sub.rollNo}</span>
-                      </div>
+                      <span className="student-name" style={{ fontWeight: 600 }}>{sub.studentName}</span>
+                    </td>
+                    <td>
+                      {formatDateTime12Hour(sub.submittedAt)}
                     </td>
                     <td>
                       <span className={`status-pill ${sub.status}`}>
                         {sub.status.charAt(0).toUpperCase() + sub.status.slice(1)}
                       </span>
-                    </td>
-                    <td>
-                      {formatDateTime12Hour(sub.submittedAt)}
                     </td>
                     <td>
                       <div className="submission-actions">

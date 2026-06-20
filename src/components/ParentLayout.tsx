@@ -177,6 +177,7 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
   const menuItems = [
     { label: 'Dashboard', path: '/parent/dashboard', icon: LayoutDashboard },
     { label: 'Attendance', path: '/parent/attendance', icon: CalendarCheck },
+    { label: 'View Time Table', path: '/parent/timetable', icon: CalendarDays },
     { label: 'Assessment', path: '/parent/assessment', icon: FileEdit },
     { label: 'Assignments', path: '/parent/assignments', icon: ClipboardList },
     { label: 'Leave Request', path: '/parent/leave-request', icon: CalendarRange },
@@ -221,14 +222,7 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
             )
           })}
 
-          <button
-            className={`nav-item ${isActive('/parent/timetable') ? 'active' : ''}`}
-            onClick={() => navigate('/parent/timetable')}
-            title="View Time Table"
-          >
-            <span className="nav-icon"><CalendarDays size={20} /></span>
-            {sidebarOpen && <span className="nav-label">View Time Table</span>}
-          </button>
+
         </nav>
 
         {/* Logout Button */}

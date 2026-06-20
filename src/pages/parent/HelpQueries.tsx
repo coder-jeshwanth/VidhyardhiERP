@@ -1,124 +1,151 @@
-import {
-  CalendarCheck,
-  FileEdit,
-  HelpCircle,
-  CalendarRange,
-  Ticket
-} from 'lucide-react'
+import React, { useState } from 'react'
+import { HelpCircle, FileText, FileSpreadsheet, CheckCircle, Search, ClipboardList } from 'lucide-react'
+import { useSupport } from '../../hooks/useSupport'
+import type { SupportStatus, SupportRequest } from '../../types/support'
+
+import SupportFilters from '../../components/help/SupportFilters'
+import SupportRequestCard from '../../components/help/SupportRequestCard'
+import SupportConversation from '../../components/help/SupportConversation'
+import AttendanceSupportModal from '../../components/help/AttendanceSupportModal'
+import AssessmentSupportModal from '../../components/help/AssessmentSupportModal'
+import GeneralSupportModal from '../../components/help/GeneralSupportModal'
 
 import '../styles/HelpQueries.css'
 
 export default function HelpQueries() {
-  const cards = [
+  const { requests } = useSupport()
+  const [activeModal, setActiveModal] = useState<'Attendance' | 'Assessment' | 'General' | null>(null)
+  const [selectedRequest, setSelectedRequest] = useState<SupportRequest | null>(null)
+  const [filter, setFilter] = useState<SupportStatus | 'All'>('All')
+  const [searchQuery, setSearchQuery] = useState('')
+
+  const handleLeaveRequestClick = () => {
+    window.location.href = '/parent/leave-request'
+  }
+
+  const supportCategories = [
     {
-      icon: <CalendarCheck size={28} />,
-      title: 'Attendance Query',
-      desc: 'Report attendance discrepancies'
+      id: 'attendance',
+      icon: <CheckCircle size={32} />,
+      title: 'Attendance Support',
+      desc: 'Report attendance discrepancies and request corrections.',
+      status: 'Available',
+      onClick: () => setActiveModal('Attendance')
     },
     {
-      icon: <FileEdit size={28} />,
-      title: 'Assessment Query',
-      desc: 'Report marks or grading issues'
+      id: 'assessment',
+      icon: <FileText size={32} />,
+      title: 'Assessment Support',
+      desc: 'Report issues regarding marks, grading, or report cards.',
+      status: 'Available',
+      onClick: () => setActiveModal('Assessment')
     },
     {
-      icon: <CalendarRange size={28} />,
+      id: 'leave',
+      icon: <FileSpreadsheet size={32} />,
       title: 'Leave Request',
-      desc: 'Apply or track leave requests'
+      desc: 'Apply for or track student leave requests.',
+      status: 'Direct Link',
+      onClick: handleLeaveRequestClick
     },
     {
-      icon: <HelpCircle size={28} />,
+      id: 'general',
+      icon: <HelpCircle size={32} />,
       title: 'General Support',
-      desc: 'Ask any general question'
+      desc: 'Ask questions regarding transport, fees, or other matters.',
+      status: 'Available',
+      onClick: () => setActiveModal('General')
     }
   ]
 
+  // Filter requests
+  const filteredRequests = requests.filter(req => {
+    const matchesFilter = filter === 'All' || req.status === filter
+    const matchesSearch = req.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                          req.id.toLowerCase().includes(searchQuery.toLowerCase())
+    return matchesFilter && matchesSearch
+  }).sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+
   return (
-    <div className="help-page">
-      <div className="help-header">
-        <h1>Help & Queries</h1>
-        <p>Raise tickets, track requests and communicate with school staff.</p>
+    <div className="support-center-wrapper">
+      
+      {/* Top Header */}
+      <div className="support-header">
+        <div className="support-title-row">
+          <h1>Help & Support</h1>
+          <HelpCircle size={24} className="title-icon" />
+        </div>
+        <p className="support-subtitle">
+          Get assistance regarding attendance, assessments, leave requests, and school-related concerns.
+        </p>
       </div>
 
-      <div className="help-stats">
-        <div className="stat-card">
-          <h2>12</h2>
-          <span>Total Tickets</span>
-        </div>
-
-        <div className="stat-card">
-          <h2>3</h2>
-          <span>Pending</span>
-        </div>
-
-        <div className="stat-card">
-          <h2>7</h2>
-          <span>Resolved</span>
-        </div>
-
-        <div className="stat-card">
-          <h2>2</h2>
-          <span>In Review</span>
-        </div>
-      </div>
-
-      <div className="query-grid">
-        {cards.map((card, index) => (
-          <div className="query-card" key={index}>
-            <div className="query-icon">
-              {card.icon}
+      {/* Categories Grid */}
+      <div className="support-categories-grid">
+        {supportCategories.map(cat => (
+          <div key={cat.id} className="support-category-card" onClick={cat.onClick}>
+            <div className="support-card-icon">{cat.icon}</div>
+            <h3>{cat.title}</h3>
+            <p>{cat.desc}</p>
+            
+            <div className="support-card-footer">
+              <span className="support-card-status">{cat.status}</span>
+              <button className="support-card-action">Open</button>
             </div>
-
-            <h3>{card.title}</h3>
-
-            <p>{card.desc}</p>
-
-            <button className="query-btn">
-              Create Ticket
-            </button>
           </div>
         ))}
       </div>
 
-      <div className="ticket-history">
+      {/* History Section */}
+      <div className="support-history-section">
         <div className="history-header">
-          <Ticket size={20} />
-          <h2>Recent Tickets</h2>
+          <h2>My Requests</h2>
+          <div className="history-controls">
+            <div className="history-search">
+              <Search size={18} />
+              <input 
+                type="text" 
+                placeholder="Search requests..." 
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+          </div>
         </div>
 
-        <table>
-          <thead>
-            <tr>
-              <th>Ticket ID</th>
-              <th>Category</th>
-              <th>Status</th>
-              <th>Date</th>
-            </tr>
-          </thead>
+        <SupportFilters currentFilter={filter} onFilterChange={setFilter} />
 
-          <tbody>
-            <tr>
-              <td>ATD-1001</td>
-              <td>Attendance</td>
-              <td><span className="status-pill pending">Pending</span></td>
-              <td>18-06-2026</td>
-            </tr>
-
-            <tr>
-              <td>ASM-1002</td>
-              <td>Assessment</td>
-              <td><span className="status-pill review">In Review</span></td>
-              <td>16-06-2026</td>
-            </tr>
-
-            <tr>
-              <td>GEN-1003</td>
-              <td>General Support</td>
-              <td><span className="status-pill resolved">Resolved</span></td>
-              <td>12-06-2026</td>
-            </tr>
-          </tbody>
-        </table>
+        <div className="support-requests-list">
+          {filteredRequests.length === 0 ? (
+            <div className="support-empty-state">
+              <ClipboardList size={64} className="empty-icon" />
+              <h3>No support requests yet</h3>
+              <p>When you create a support request, it will appear here.</p>
+            </div>
+          ) : (
+            filteredRequests.map(req => (
+              <SupportRequestCard 
+                key={req.id} 
+                request={req} 
+                onClick={(request) => setSelectedRequest(request)} 
+              />
+            ))
+          )}
+        </div>
       </div>
+
+      {/* Drawers */}
+      {activeModal === 'Attendance' && <AttendanceSupportModal onClose={() => setActiveModal(null)} />}
+      {activeModal === 'Assessment' && <AssessmentSupportModal onClose={() => setActiveModal(null)} />}
+      {activeModal === 'General' && <GeneralSupportModal onClose={() => setActiveModal(null)} />}
+
+      {selectedRequest && (
+        <SupportConversation 
+          request={selectedRequest} 
+          onClose={() => setSelectedRequest(null)} 
+        />
+      )}
+
     </div>
   )
 }

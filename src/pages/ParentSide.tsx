@@ -7,6 +7,7 @@ import LeaveRequest from './parent/LeaveRequest'
 import Assignments from './parent/Assignments'
 import Timetable from './parent/Timetable'
 import HelpQueries from './parent/HelpQueries'
+import Events from './parent/Events'
 
 export default function ParentSide() {
   const username = 'John Doe' // This should come from auth context or props
@@ -14,11 +15,11 @@ export default function ParentSide() {
   const routes = useRoutes([
     {
       path: '/',
-      element: <ParentLayout username={username}><Dashboard /></ParentLayout>
+      element: <ParentLayout username={username}><Dashboard username={username} /></ParentLayout>
     },
     {
       path: 'dashboard',
-      element: <ParentLayout username={username}><Dashboard /></ParentLayout>
+      element: <ParentLayout username={username}><Dashboard username={username} /></ParentLayout>
     },
     {
       path: 'attendance',
@@ -43,6 +44,10 @@ export default function ParentSide() {
     {
       path: 'help-queries',
       element: <ParentLayout username={username}><HelpQueries /></ParentLayout>
+    },
+    {
+      path: 'events',
+      element: <ParentLayout username={username}><Events /></ParentLayout>
     }
   ])
 

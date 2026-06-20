@@ -14,7 +14,8 @@ import {
   KeyRound,
   ChevronDown,
   Bell,
-  X
+  X,
+  PartyPopper
 } from 'lucide-react'
 import '../styles/ParentLayout.css'
 
@@ -182,6 +183,7 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
     { label: 'Assignments', path: '/parent/assignments', icon: ClipboardList },
     { label: 'Leave Request', path: '/parent/leave-request', icon: CalendarRange },
     { label: 'Help & Queries', path: '/parent/help-queries', icon: HelpCircle },
+    { label: 'Events', path: '/parent/events', icon: PartyPopper },
   ]
 
   const handleLogout = () => {
@@ -373,10 +375,14 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
         </nav>
 
         {/* Page Content */}
-        <div className="page-content">
-          <div className="content-card">
-            {children}
-          </div>
+        <div className={`page-content ${location.pathname.includes('/help-queries') || location.pathname.includes('/events') || location.pathname.includes('/dashboard') ? 'full-page-no-padding' : ''}`}>
+          {location.pathname.includes('/help-queries') || location.pathname.includes('/events') || location.pathname.includes('/dashboard') ? (
+            children
+          ) : (
+            <div className="content-card">
+              {children}
+            </div>
+          )}
         </div>
       </div>
 

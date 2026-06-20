@@ -584,6 +584,10 @@
   background-color: var(--background-light);
 }
 
+.page-content.full-page-no-padding {
+  padding: 0;
+}
+
 .content-card {
   background-color: var(--white);
   border-radius: 12px;

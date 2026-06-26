@@ -1,0 +1,213 @@
+/* Admin Timetable Styles */
+
+.manage-timetable-container {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.manage-timetable-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.manage-timetable-title {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--text-dark);
+  margin: 0;
+  letter-spacing: -0.5px;
+}
+
+.manage-timetable-controls {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.class-selector-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.custom-select {
+  padding: 8px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background-color: var(--white);
+  color: var(--text-dark);
+  font-size: 14px;
+  font-weight: 500;
+  outline: none;
+  cursor: pointer;
+  min-width: 150px;
+  transition: all 0.2s ease;
+}
+
+.custom-select:focus {
+  border-color: var(--primary-light);
+  box-shadow: 0 0 0 3px rgba(95, 53, 104, 0.1);
+}
+
+.edit-mode-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background-color: var(--white);
+  color: var(--text-dark);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.edit-mode-btn:hover {
+  background-color: var(--background-light);
+}
+
+.edit-mode-btn.active {
+  background-color: var(--primary-color);
+  color: var(--white);
+  border-color: var(--primary-color);
+}
+
+/* Timetable Grid */
+.timetable-grid-wrapper {
+  background-color: var(--white);
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+  overflow-x: auto;
+  border: 1px solid var(--border-color);
+}
+
+.timetable-grid {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: center;
+  min-width: 900px;
+}
+
+.timetable-grid th {
+  padding: 16px;
+  background-color: #fafafa;
+  color: var(--text-dark);
+  font-weight: 600;
+  font-size: 14px;
+  border-bottom: 1px solid var(--border-color);
+  border-right: 1px solid var(--border-color);
+}
+
+.timetable-grid th:last-child {
+  border-right: none;
+}
+
+.timetable-grid td {
+  padding: 12px;
+  border-bottom: 1px solid var(--border-color);
+  border-right: 1px solid var(--border-color);
+  height: 80px;
+  vertical-align: middle;
+}
+
+.timetable-grid td:last-child {
+  border-right: none;
+}
+
+.timetable-grid tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.time-col-content {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.period-name {
+  font-weight: 600;
+  color: var(--text-dark);
+  font-size: 14px;
+}
+
+.period-time {
+  font-size: 12px;
+  color: var(--text-light);
+}
+
+.break-cell {
+  background-color: #f8f9fa;
+  color: var(--text-light);
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  font-size: 14px;
+}
+
+.session-cell {
+  background-color: #fdfafc;
+  border-radius: 6px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 1px solid rgba(95, 53, 104, 0.1);
+  transition: all 0.2s ease;
+}
+
+.session-cell.edit-mode {
+  cursor: pointer;
+}
+
+.session-cell.edit-mode:hover {
+  background-color: #f5f0f6;
+  border-color: var(--primary-light);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+}
+
+.session-subject {
+  font-weight: 700;
+  color: var(--primary-color);
+  font-size: 13px;
+}
+
+.session-teacher {
+  font-size: 12px;
+  color: var(--text-dark);
+}
+
+.empty-session-cell {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #d1d5db;
+  font-size: 24px;
+  transition: all 0.2s ease;
+  border-radius: 6px;
+}
+
+.empty-session-cell.edit-mode {
+  cursor: pointer;
+}
+
+.empty-session-cell.edit-mode:hover {
+  background-color: #f0fdf4;
+  color: #22c55e;
+  border: 1px dashed #86efac;
+}
+
+@media (max-width: 768px) {
+  .manage-timetable-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

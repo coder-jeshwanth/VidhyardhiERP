@@ -12,7 +12,7 @@ function App() {
         <Route path="/login" element={<Login />} />
         
         {/* Dashboard Routes */}
-        <Route path="/admin" element={<AdminDashboard />} />
+        <Route path="/admin/*" element={<AdminDashboard />} />
         <Route path="/teacher/*" element={<TeacherDashboard />} />
         <Route path="/parent/*" element={<ParentSide />} />
 

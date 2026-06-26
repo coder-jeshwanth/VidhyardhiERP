@@ -1,0 +1,328 @@
+import { useState } from 'react'
+import { useNavigate, useLocation } from 'react-router-dom'
+import { 
+  LayoutDashboard, 
+  Users,
+  BookOpen,
+  CalendarCheck,
+  FileEdit,
+  CalendarDays,
+  ClipboardCheck,
+  CalendarRange,
+  HelpCircle,
+  PartyPopper,
+  LogOut, 
+  Menu,
+  User,
+  KeyRound,
+  ChevronDown,
+  Bell,
+  X
+} from 'lucide-react'
+import '../styles/AdminLayout.css'
+
+interface AdminLayoutProps {
+  children: React.ReactNode
+  username: string
+}
+
+export default function AdminLayout({ children, username }: AdminLayoutProps) {
+  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const navigate = useNavigate()
+  const location = useLocation()
+
+  // Modals state
+  const [showProfileModal, setShowProfileModal] = useState(false)
+  const [showPasswordModal, setShowPasswordModal] = useState(false)
+
+  // Change Password Form State
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [passwordError, setPasswordError] = useState('')
+  const [passwordSuccess, setPasswordSuccess] = useState(false)
+
+  const handleChangePasswordSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    setPasswordError('')
+    setPasswordSuccess(false)
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      setPasswordError('All fields are required.')
+      return
+    }
+    if (newPassword.length < 6) {
+      setPasswordError('New password must be at least 6 characters long.')
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError('New passwords do not match.')
+      return
+    }
+
+    // Simulate successful password change
+    setPasswordSuccess(true)
+    setTimeout(() => {
+      setShowPasswordModal(false)
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+      setPasswordSuccess(false)
+    }, 2000)
+  }
+
+  const menuItems = [
+    { label: 'Dashboard', path: '/admin/dashboard', icon: LayoutDashboard },
+    { label: 'Manage Users', path: '/admin/users', icon: Users },
+    { label: 'Classes/Subjects', path: '/admin/classes', icon: BookOpen },
+    { label: 'Timetable', path: '/admin/timetable', icon: CalendarDays },
+    { label: 'Attendance', path: '/admin/attendance', icon: CalendarCheck },
+    { label: 'Assessment/Marks', path: '/admin/assessments', icon: FileEdit },
+    { label: 'Assignments', path: '/admin/assignments', icon: ClipboardCheck },
+    { label: 'Leave Approvals', path: '/admin/leave-approvals', icon: CalendarRange },
+    { label: 'Events', path: '/admin/events', icon: PartyPopper },
+    { label: 'Help & Queries', path: '/admin/help-queries', icon: HelpCircle },
+  ]
+
+  const handleLogout = () => {
+    navigate('/login')
+  }
+
+  const isActive = (path: string) => location.pathname === path || (path === '/admin/dashboard' && location.pathname === '/admin')
+
+  return (
+    <div className="admin-layout">
+      {/* Sidebar */}
+      <aside className={`admin-sidebar ${sidebarOpen ? 'open' : 'collapsed'}`}>
+        {/* Logo Section */}
+        <div className="sidebar-logo">
+          <img src="/logo.png" alt="Logo" className="sidebar-logo-img" />
+        </div>
+
+        {/* Navigation Menu */}
+        <nav className="sidebar-nav">
+          {menuItems.map((item) => {
+            const Icon = item.icon
+            return (
+              <button
+                key={item.path}
+                className={`nav-item ${isActive(item.path) ? 'active' : ''}`}
+                onClick={() => navigate(item.path)}
+                title={item.label}
+              >
+                <span className="nav-icon"><Icon size={20} /></span>
+                {sidebarOpen && <span className="nav-label">{item.label}</span>}
+              </button>
+            )
+          })}
+        </nav>
+
+        {/* Logout Button */}
+        <button
+          className="logout-btn"
+          onClick={handleLogout}
+          title="Logout"
+        >
+          <span className="logout-icon"><LogOut size={20} /></span>
+          {sidebarOpen && <span className="logout-label">Logout</span>}
+        </button>
+      </aside>
+
+      {/* Main Content */}
+      <div className="admin-main">
+        {/* Navbar */}
+        <nav className="admin-navbar">
+          <div className="navbar-left">
+            <button
+              className="sidebar-toggle"
+              onClick={() => setSidebarOpen(!sidebarOpen)}
+              title="Toggle Sidebar"
+            >
+              <Menu size={24} />
+            </button>
+            <h1 className="page-heading">
+              {menuItems.find(item => isActive(item.path))?.label || 'Admin Portal'}
+            </h1>
+          </div>
+          <div className="navbar-right">
+            {/* Notifications */}
+            <div className="notification-wrapper">
+              <button className="notification-btn" title="Notifications">
+                <Bell size={20} />
+                <span className="notification-badge">2</span>
+              </button>
+              
+              <div className="notification-dropdown">
+                <div className="notification-header">
+                  <span className="notification-title">Notifications</span>
+                  <span className="notification-count">2 new</span>
+                </div>
+                <div className="notification-list">
+                  <div className="notification-item unread">
+                    <div className="notification-dot"></div>
+                    <div className="notification-content">
+                      <p className="notification-text">New teacher registration pending approval.</p>
+                      <span className="notification-time">5 mins ago</span>
+                    </div>
+                  </div>
+                  <div className="notification-item unread">
+                    <div className="notification-dot"></div>
+                    <div className="notification-content">
+                      <p className="notification-text">System backup completed successfully.</p>
+                      <span className="notification-time">1 hour ago</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="notification-footer">
+                  <button className="mark-read-btn">Mark all as read</button>
+                </div>
+              </div>
+            </div>
+
+            <div className="user-profile-wrapper">
+              <div className="user-profile">
+                <div className="user-avatar">{username.charAt(0)}</div>
+                <span className="username">{username}</span>
+                <ChevronDown size={16} className="user-dropdown-icon" />
+              </div>
+              
+              <div className="user-dropdown-menu">
+                <div className="dropdown-header">
+                  <span className="dropdown-name">{username}</span>
+                  <span className="dropdown-role">Administrator</span>
+                </div>
+                <div className="dropdown-divider"></div>
+                <button className="dropdown-item" onClick={() => setShowProfileModal(true)}>
+                  <User size={16} />
+                  <span>My Profile</span>
+                </button>
+                <button className="dropdown-item" onClick={() => setShowPasswordModal(true)}>
+                  <KeyRound size={16} />
+                  <span>Change Password</span>
+                </button>
+                <div className="dropdown-divider"></div>
+                <button className="dropdown-item logout-text" onClick={handleLogout}>
+                  <LogOut size={16} />
+                  <span>Logout</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </nav>
+
+        {/* Page Content */}
+        <div className="page-content">
+          <div className="content-card">
+            {children}
+          </div>
+        </div>
+      </div>
+
+      {/* ===== MY PROFILE MODAL ===== */}
+      {showProfileModal && (
+        <div className="layout-modal-overlay" onClick={() => setShowProfileModal(false)}>
+          <div className="layout-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="layout-modal-header">
+              <h3>Admin Profile</h3>
+              <button className="layout-modal-close" onClick={() => setShowProfileModal(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <div className="layout-modal-body">
+              <div className="profile-detail-grid">
+                <div className="profile-detail-item">
+                  <span className="detail-label">Name</span>
+                  <span className="detail-value">{username}</span>
+                </div>
+                <div className="profile-detail-item">
+                  <span className="detail-label">Role</span>
+                  <span className="detail-value">System Administrator</span>
+                </div>
+                <div className="profile-detail-item">
+                  <span className="detail-label">Contact Number</span>
+                  <span className="detail-value">+91 98765 00000</span>
+                </div>
+                <div className="profile-detail-item">
+                  <span className="detail-label">Email Address</span>
+                  <span className="detail-value">admin@vidhyardhi.edu</span>
+                </div>
+              </div>
+            </div>
+            <div className="layout-modal-footer">
+              <button className="modal-close-btn" onClick={() => setShowProfileModal(false)}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===== CHANGE PASSWORD MODAL ===== */}
+      {showPasswordModal && (
+        <div className="layout-modal-overlay" onClick={() => setShowPasswordModal(false)}>
+          <div className="layout-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="layout-modal-header">
+              <h3>Change Password</h3>
+              <button className="layout-modal-close" onClick={() => setShowPasswordModal(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={handleChangePasswordSubmit}>
+              <div className="layout-modal-body">
+                {passwordError && (
+                  <div className="password-error-message">
+                    {passwordError}
+                  </div>
+                )}
+                {passwordSuccess && (
+                  <div className="password-success-message">
+                    Password changed successfully! Closing...
+                  </div>
+                )}
+                <div className="modal-form-group">
+                  <label>Current Password</label>
+                  <input
+                    type="password"
+                    placeholder="Enter current password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="modal-form-group">
+                  <label>New Password</label>
+                  <input
+                    type="password"
+                    placeholder="Enter new password (min. 6 chars)"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="modal-form-group">
+                  <label>Confirm New Password</label>
+                  <input
+                    type="password"
+                    placeholder="Re-enter new password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+              <div className="layout-modal-footer">
+                <button type="button" className="modal-cancel-btn" onClick={() => setShowPasswordModal(false)}>
+                  Cancel
+                </button>
+                <button type="submit" className="modal-submit-btn" disabled={passwordSuccess}>
+                  Update Password
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+    </div>
+  )
+}

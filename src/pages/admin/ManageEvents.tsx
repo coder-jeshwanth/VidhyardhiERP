@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { Plus, Calendar as CalendarIcon, MapPin, Users, X } from 'lucide-react'
 import '../../styles/admin/Events.css'
 
@@ -47,7 +47,7 @@ const mockEvents: EventData[] = [
 ]
 
 export default function ManageEvents() {
-  const [events, setEvents] = useState(mockEvents)
+  const [events] = useState(mockEvents)
   const [showModal, setShowModal] = useState(false)
 
   return (

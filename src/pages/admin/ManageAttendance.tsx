@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { Users, UserCheck, UserX, Search } from 'lucide-react'
 import '../../styles/admin/Attendance.css'
 

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Calendar as CalendarIcon, Clock, BookOpen, Users, FileText, CheckCircle, Download, ChevronLeft, Search, PlusCircle } from 'lucide-react'
+import { Clock, BookOpen, FileText, CheckCircle, Download, ChevronLeft, Search, PlusCircle } from 'lucide-react'
 import '../../styles/teacher/AssignmentApprovals.css'
 
 // Types

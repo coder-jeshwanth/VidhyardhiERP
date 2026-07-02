@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { HelpCircle, FileText, FileSpreadsheet, CheckCircle, Search, ClipboardList } from 'lucide-react'
 import { useSupport } from '../../hooks/useSupport'
 import type { SupportStatus, SupportRequest } from '../../types/support'

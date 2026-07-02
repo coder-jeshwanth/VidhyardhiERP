@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { MapPin, Clock, Download, Image as ImageIcon, Users, X, Info, Search, Filter, Calendar as CalendarIcon } from 'lucide-react';
+import { Download, Image as Users, X, Search, Filter, Calendar as CalendarIcon } from 'lucide-react';
 import '../../styles/Events.css';
 
 interface EventData {
@@ -126,7 +126,6 @@ const mockEvents: EventData[] = [
   }
 ];
 
-const monthsList = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const categoriesList = ['All Categories', 'Sports', 'Cultural', 'Academic', 'Festival', 'Holiday'];
 
 export default function Events() {
@@ -147,16 +146,6 @@ export default function Events() {
     }).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
   }, [searchQuery, searchDate, searchCategory]);
 
-  const getTypeColor = (type: string) => {
-    switch (type) {
-      case 'Sports': return 'var(--color-sports, #8b5cf6)';
-      case 'Cultural': return 'var(--color-cultural, #f97316)';
-      case 'Academic': return 'var(--color-academic, #3b82f6)';
-      case 'Festival': return 'var(--color-festival, #eab308)';
-      case 'Holiday': return 'var(--color-holiday, #10b981)';
-      default: return '#6b7280';
-    }
-  };
 
   return (
     <div className="events-container minimalistic-theme">

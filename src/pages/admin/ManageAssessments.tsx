@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { Calendar, Plus, Save, Search } from 'lucide-react'
 import '../../styles/admin/Assessments.css'
 

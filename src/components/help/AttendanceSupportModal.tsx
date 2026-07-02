@@ -1,5 +1,4 @@
-import React, { useState } from 'react'
-import type { SupportRequest } from '../../types/support'
+import { useState } from 'react'
 import { X, UploadCloud } from 'lucide-react'
 import { useSupport } from '../../hooks/useSupport'
 

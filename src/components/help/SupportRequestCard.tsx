@@ -1,4 +1,3 @@
-import React from 'react'
 import type { SupportRequest } from '../../types/support'
 import { CalendarCheck, FileEdit, HelpCircle, CalendarRange, Clock } from 'lucide-react'
 

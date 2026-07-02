@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { Edit3, Check, X } from 'lucide-react'
 import '../../styles/admin/Timetable.css'
 

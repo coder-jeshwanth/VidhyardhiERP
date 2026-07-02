@@ -1,6 +1,6 @@
-import React, { useState } from 'react'
-import type { SupportRequest, SupportComment } from '../../types/support'
-import { X, Send, User, Paperclip } from 'lucide-react'
+import { useState } from 'react'
+import type { SupportRequest } from '../../types/support'
+import { X, Send, Paperclip } from 'lucide-react'
 import { useSupport } from '../../hooks/useSupport'
 
 interface SupportConversationProps {

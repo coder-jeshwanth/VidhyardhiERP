@@ -73,7 +73,9 @@ export default function AdminLayout({ children, username }: AdminLayoutProps) {
 
   const menuItems = [
     { label: 'Dashboard', path: '/admin/dashboard', icon: LayoutDashboard },
-    { label: 'Manage Users', path: '/admin/users', icon: Users },
+    { label: 'Manage Student', path: '/admin/students', icon: Users },
+    { label: 'Manage Teacher', path: '/admin/teachers', icon: Users },
+    { label: 'Manage Admin', path: '/admin/admins', icon: Users },
     { label: 'Classes/Subjects', path: '/admin/classes', icon: BookOpen },
     { label: 'Timetable', path: '/admin/timetable', icon: CalendarDays },
     { label: 'Attendance', path: '/admin/attendance', icon: CalendarCheck },

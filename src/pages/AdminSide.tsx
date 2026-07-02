@@ -1,7 +1,9 @@
 import { useRoutes } from 'react-router-dom'
 import AdminLayout from '../components/AdminLayout'
 import Dashboard from './admin/Dashboard'
-import ManageUsers from './admin/ManageUsers'
+import ManageStudents from './admin/ManageStudents'
+import ManageTeachers from './admin/ManageTeachers'
+import ManageAdmins from './admin/ManageAdmins'
 import ManageClasses from './admin/ManageClasses'
 import ManageTimetable from './admin/ManageTimetable'
 import ManageAttendance from './admin/ManageAttendance'
@@ -26,8 +28,16 @@ export default function AdminSide() {
       element: <AdminLayout username={username}><Dashboard /></AdminLayout>
     },
     {
-      path: 'users',
-      element: <AdminLayout username={username}><ManageUsers /></AdminLayout>
+      path: 'students',
+      element: <AdminLayout username={username}><ManageStudents /></AdminLayout>
+    },
+    {
+      path: 'teachers',
+      element: <AdminLayout username={username}><ManageTeachers /></AdminLayout>
+    },
+    {
+      path: 'admins',
+      element: <AdminLayout username={username}><ManageAdmins /></AdminLayout>
     },
     {
       path: 'classes',

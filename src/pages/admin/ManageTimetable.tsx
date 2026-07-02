@@ -6,14 +6,14 @@ const classesList = ['1st Standard', '5th Standard', '8th Standard']
 const sectionsList = ['Section A', 'Section B', 'Section C']
 const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const periods = [
-  { id: 'p1', time: '08:00 - 08:45 AM', name: 'Period 1' },
-  { id: 'p2', time: '08:45 - 09:30 AM', name: 'Period 2' },
-  { id: 'break1', time: '09:30 - 09:45 AM', name: 'Break', isBreak: true },
-  { id: 'p3', time: '09:45 - 10:30 AM', name: 'Period 3' },
-  { id: 'p4', time: '10:30 - 11:15 AM', name: 'Period 4' },
-  { id: 'lunch', time: '11:15 - 12:00 PM', name: 'Lunch', isBreak: true },
-  { id: 'p5', time: '12:00 - 12:45 PM', name: 'Period 5' },
-  { id: 'p6', time: '12:45 - 01:30 PM', name: 'Period 6' }
+  { id: 'p1', time: '08:00 AM - 08:45 AM', name: 'Period 1' },
+  { id: 'p2', time: '08:45 AM - 09:30 AM', name: 'Period 2' },
+  { id: 'break1', time: '09:30 AM - 09:45 AM', name: 'Break', isBreak: true },
+  { id: 'p3', time: '09:45 AM - 10:30 AM', name: 'Period 3' },
+  { id: 'p4', time: '10:30 AM - 11:15 AM', name: 'Period 4' },
+  { id: 'lunch', time: '11:15 AM - 12:00 PM', name: 'Lunch', isBreak: true },
+  { id: 'p5', time: '12:00 PM - 12:45 PM', name: 'Period 5' },
+  { id: 'p6', time: '12:45 PM - 01:30 PM', name: 'Period 6' }
 ]
 
 // Mock data: class -> section -> day -> period -> session data
@@ -35,6 +35,16 @@ const initialSchedule: any = {
       }
     }
   }
+}
+
+const getSubjectColors = (subject: string) => {
+  const normalized = subject.toLowerCase()
+  if (normalized.includes('math')) return { bg: '#e0f2fe', text: '#0369a1', border: '#7dd3fc' } // Light Blue
+  if (normalized.includes('english')) return { bg: '#fae8ff', text: '#a21caf', border: '#f0abfc' } // Light Purple
+  if (normalized.includes('science')) return { bg: '#dcfce7', text: '#15803d', border: '#86efac' } // Light Green
+  if (normalized.includes('social')) return { bg: '#fef3c7', text: '#b45309', border: '#fcd34d' } // Light Yellow/Amber
+  if (normalized.includes('hindi')) return { bg: '#ffe4e6', text: '#be123c', border: '#fda4af' } // Light Rose/Pink
+  return { bg: '#f3f4f6', text: '#374151', border: '#cbd5e1' } // Default Gray
 }
 
 export default function ManageTimetable() {
@@ -86,7 +96,7 @@ export default function ManageTimetable() {
         <table className="timetable-grid">
           <thead>
             <tr>
-              <th style={{ width: '120px' }}>Time</th>
+              <th style={{ width: '200px' }}>Time</th>
               {days.map(day => <th key={day}>{day}</th>)}
             </tr>
           </thead>
@@ -109,16 +119,24 @@ export default function ManageTimetable() {
                     const session = currentSchedule[day]?.[period.id]
                     return (
                       <td key={`${day}-${period.id}`} style={{ padding: '8px' }}>
-                        {session ? (
-                          <div 
-                            className={`session-cell ${isEditMode ? 'edit-mode' : ''}`}
-                            onClick={() => handleCellClick(day, period.id)}
-                            title={isEditMode ? "Click to edit" : ""}
-                          >
-                            <span className="session-subject">{session.subject}</span>
-                            <span className="session-teacher">{session.teacher}</span>
-                          </div>
-                        ) : (
+                        {session ? (() => {
+                          const colors = getSubjectColors(session.subject)
+                          return (
+                            <div 
+                              className={`session-cell ${isEditMode ? 'edit-mode' : ''}`}
+                              onClick={() => handleCellClick(day, period.id)}
+                              title={isEditMode ? "Click to edit" : ""}
+                              style={{ 
+                                backgroundColor: colors.bg, 
+                                borderLeft: `4px solid ${colors.border}`,
+                                borderColor: isEditMode ? 'var(--primary-light)' : colors.border
+                              }}
+                            >
+                              <span className="session-subject" style={{ color: colors.text }}>{session.subject}</span>
+                              <span className="session-teacher">{session.teacher}</span>
+                            </div>
+                          )
+                        })() : (
                           <div 
                             className={`empty-session-cell ${isEditMode ? 'edit-mode' : ''}`}
                             onClick={() => handleCellClick(day, period.id)}
@@ -155,6 +173,7 @@ export default function ManageTimetable() {
                   <option>English</option>
                   <option>Science</option>
                   <option>Social Studies</option>
+                  <option>Hindi</option>
                 </select>
               </div>
               <div className="modal-form-group" style={{ marginTop: '16px' }}>
@@ -163,6 +182,8 @@ export default function ManageTimetable() {
                   <option>Jane Smith</option>
                   <option>Mary Johnson</option>
                   <option>Robert Lee</option>
+                  <option>Alice Brown</option>
+                  <option>Kavitha Nair</option>
                 </select>
               </div>
             </div>

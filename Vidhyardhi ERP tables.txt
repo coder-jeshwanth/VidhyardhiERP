@@ -1,0 +1,64 @@
+Vidhyardhi ERP tables
+
+User
+id
+first_name
+last_name
+email
+phone_number
+role enum(Student,Parent,Teacher,Admin)
+is_active
+
+academic_year
+id
+from_timestamp
+to_timestamp
+is_active
+
+class
+id
+academic_year_id (foreign key)
+name
+is_active
+
+class_sections
+id
+academic_year_id (foreign key)
+section_name
+class_id
+is_active
+
+class_sections_subjects
+id
+class_sections_id (foreign key)
+academic_year_id (foreign key)
+section_subject_name
+teacher_id (foreign key)
+is_active
+
+Parent
+id
+parent_type Enum(father,mother)
+parent_name
+email
+phone_number
+is_active
+
+Student
+id
+parent_id (foreign key)
+User_id (foreign key)
+class_id (foreign key)
+class_section_id (foreign key)
+roll_no
+is_active
+
+Teacher
+id
+User_id (foreign key)
+id_no
+academic_year_id (foreign key)
+is_active
+
+
+

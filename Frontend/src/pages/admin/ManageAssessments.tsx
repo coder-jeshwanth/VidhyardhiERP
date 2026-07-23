@@ -1,228 +1,1622 @@
 import { useState } from 'react'
-import { Calendar, Plus, Save, Search } from 'lucide-react'
+import { 
+  Calendar, 
+  Plus, 
+  Save, 
+  Search, 
+  Edit3, 
+  Trash2, 
+  X, 
+  Award, 
+  CheckSquare, 
+  Sliders, 
+  Filter, 
+  Layers, 
+  BookOpen, 
+  Clock, 
+  CheckCircle2, 
+  GripVertical,
+  ArrowRight,
+  ArrowLeft,
+  RefreshCw,
+  Sparkles,
+  ChevronRight,
+  Lock
+} from 'lucide-react'
 import '../../styles/admin/Assessments.css'
 
+interface GradeRule {
+  id: string
+  grade: string
+  fromMarks: number
+  toMarks: number
+  description?: string
+}
+
+interface ExamSlot {
+  id: string
+  subject: string
+  date: string
+  day: string
+  session: 'Morning' | 'Afternoon' | 'Holiday'
+  timeSlot: string
+  maxMarks: number
+  roomNo?: string
+}
+
+interface ClassTimetableMap {
+  [className: string]: {
+    subjectsPool: string[]
+    scheduledSlots: ExamSlot[]
+  }
+}
+
+interface AssessmentDef {
+  id: string
+  name: string
+  academicYear: string
+  classes: string[]
+  maxMarks: number
+  startDate: string
+  endDate: string
+  status: 'upcoming' | 'ongoing' | 'completed'
+  grades: GradeRule[]
+  classTimetables: ClassTimetableMap
+}
+
+// Pre-defined available classes
+const AVAILABLE_CLASSES = [
+  '1st Standard',
+  '2nd Standard',
+  '3rd Standard',
+  '4th Standard',
+  '5th Standard',
+  '6th Standard',
+  '7th Standard',
+  '8th Standard',
+  '9th Standard',
+  '10th Standard',
+  '11th Standard',
+  '12th Standard'
+]
+
+// Default subjects pool for class setup
+const DEFAULT_CLASS_SUBJECTS: { [cls: string]: string[] } = {
+  '1st Standard': ['English', 'Mathematics', 'Environmental Studies', 'General Knowledge'],
+  '2nd Standard': ['English', 'Mathematics', 'Environmental Studies', 'General Knowledge'],
+  '3rd Standard': ['English', 'Mathematics', 'Science', 'Social Studies', 'Regional Language'],
+  '4th Standard': ['English', 'Mathematics', 'Science', 'Social Studies', 'Regional Language'],
+  '5th Standard': ['Mathematics', 'General Science', 'English Language', 'Social Studies', 'Hindi / Regional'],
+  '6th Standard': ['Mathematics', 'General Science', 'English', 'Social Studies', 'Second Language', 'Third Language'],
+  '7th Standard': ['Mathematics', 'General Science', 'English', 'Social Studies', 'Second Language', 'Third Language'],
+  '8th Standard': ['Mathematics', 'Physical Science', 'Biological Science', 'English', 'Social Studies', 'Computer Science'],
+  '9th Standard': ['Mathematics', 'Physics', 'Chemistry', 'Biology', 'English Literature', 'Social Science'],
+  '10th Standard': ['Mathematics', 'Physics', 'Chemistry', 'Biology', 'English Literature', 'Social Science'],
+  '11th Standard': ['Mathematics', 'Physics', 'Chemistry', 'Computer Science', 'English Core'],
+  '12th Standard': ['Mathematics', 'Physics', 'Chemistry', 'Computer Science', 'English Core']
+}
+
 // Mock Data
-const assessmentDefinitions = [
+const INITIAL_ASSESSMENTS: AssessmentDef[] = [
   {
     id: 'A1',
-    name: 'Term 1 Midterms',
-    startDate: '2026-09-15',
-    endDate: '2026-09-25',
+    name: 'FA1 - Formative Assessment 1',
+    academicYear: '2026 - 2027',
+    classes: ['5th Standard', '6th Standard', '7th Standard', '8th Standard'],
+    maxMarks: 50,
+    startDate: '2026-08-10',
+    endDate: '2026-08-15',
     status: 'completed',
-    classes: ['1st Standard', '5th Standard', '8th Standard', '10th Standard']
+    grades: [
+      { id: 'g1', grade: 'A+', fromMarks: 45, toMarks: 50, description: 'Outstanding' },
+      { id: 'g2', grade: 'A', fromMarks: 40, toMarks: 44, description: 'Excellent' },
+      { id: 'g3', grade: 'B+', fromMarks: 35, toMarks: 39, description: 'Very Good' },
+      { id: 'g4', grade: 'B', fromMarks: 30, toMarks: 34, description: 'Good' },
+      { id: 'g5', grade: 'C+', fromMarks: 25, toMarks: 29, description: 'Above Average' },
+      { id: 'g6', grade: 'C', fromMarks: 20, toMarks: 24, description: 'Average' },
+      { id: 'g7', grade: 'F', fromMarks: 0, toMarks: 19, description: 'Needs Improvement' },
+    ],
+    classTimetables: {
+      '5th Standard': {
+        subjectsPool: ['Hindi / Regional'],
+        scheduledSlots: [
+          { id: 's5-1', subject: 'Mathematics', date: '2026-08-10', day: 'Monday', session: 'Morning', timeSlot: '09:00 AM - 12:00 PM', maxMarks: 50 },
+          { id: 's5-1b', subject: 'General Science', date: '2026-08-10', day: 'Monday', session: 'Afternoon', timeSlot: '02:00 PM - 05:00 PM', maxMarks: 50 },
+          { id: 's5-2', subject: 'English Language', date: '2026-08-11', day: 'Tuesday', session: 'Morning', timeSlot: '09:00 AM - 12:00 PM', maxMarks: 50 },
+          { id: 's5-3', subject: 'Social Studies', date: '2026-08-11', day: 'Tuesday', session: 'Afternoon', timeSlot: '02:00 PM - 05:00 PM', maxMarks: 50 }
+        ]
+      },
+      '6th Standard': {
+        subjectsPool: ['Third Language'],
+        scheduledSlots: [
+          { id: 's6-1', subject: 'Mathematics', date: '2026-08-10', day: 'Monday', session: 'Morning', timeSlot: '09:00 AM - 12:00 PM', maxMarks: 50 },
+          { id: 's6-2', subject: 'General Science', date: '2026-08-10', day: 'Monday', session: 'Afternoon', timeSlot: '02:00 PM - 05:00 PM', maxMarks: 50 },
+          { id: 's6-3', subject: 'English', date: '2026-08-11', day: 'Tuesday', session: 'Morning', timeSlot: '09:00 AM - 12:00 PM', maxMarks: 50 },
+          { id: 's6-4', subject: 'Social Studies', date: '2026-08-11', day: 'Tuesday', session: 'Afternoon', timeSlot: '02:00 PM - 05:00 PM', maxMarks: 50 }
+        ]
+      }
+    }
   },
   {
     id: 'A2',
-    name: 'Unit Test 2',
-    startDate: '2026-11-10',
-    endDate: '2026-11-15',
+    name: 'SA1 - Summative Assessment 1',
+    academicYear: '2026 - 2027',
+    classes: ['1st Standard', '5th Standard', '8th Standard', '10th Standard'],
+    maxMarks: 100,
+    startDate: '2026-09-15',
+    endDate: '2026-09-25',
     status: 'ongoing',
-    classes: ['5th Standard', '8th Standard']
-  },
-  {
-    id: 'A3',
-    name: 'Final Exams',
-    startDate: '2027-03-01',
-    endDate: '2027-03-15',
-    status: 'upcoming',
-    classes: ['1st Standard', '5th Standard', '8th Standard', '10th Standard']
+    grades: [
+      { id: 'g1', grade: 'A+', fromMarks: 90, toMarks: 100, description: 'Outstanding' },
+      { id: 'g2', grade: 'A', fromMarks: 80, toMarks: 89, description: 'Excellent' },
+      { id: 'g3', grade: 'B+', fromMarks: 70, toMarks: 79, description: 'Very Good' },
+      { id: 'g4', grade: 'B', fromMarks: 60, toMarks: 69, description: 'Good' },
+      { id: 'g5', grade: 'C+', fromMarks: 50, toMarks: 59, description: 'Satisfactory' },
+      { id: 'g6', grade: 'C', fromMarks: 35, toMarks: 49, description: 'Pass' },
+      { id: 'g7', grade: 'F', fromMarks: 0, toMarks: 34, description: 'Fail' },
+    ],
+    classTimetables: {
+      '5th Standard': {
+        subjectsPool: ['Hindi / Regional'],
+        scheduledSlots: [
+          { id: 'sa1-5-1', subject: 'Mathematics', date: '2026-09-15', day: 'Tuesday', session: 'Morning', timeSlot: '09:00 AM - 12:00 PM', maxMarks: 100 },
+          { id: 'sa1-5-1b', subject: 'General Science', date: '2026-09-15', day: 'Tuesday', session: 'Afternoon', timeSlot: '02:00 PM - 05:00 PM', maxMarks: 100 },
+          { id: 'sa1-5-2', subject: 'English Language', date: '2026-09-17', day: 'Thursday', session: 'Morning', timeSlot: '09:00 AM - 12:00 PM', maxMarks: 100 },
+          { id: 'sa1-5-3', subject: 'Social Studies', date: '2026-09-17', day: 'Thursday', session: 'Afternoon', timeSlot: '02:00 PM - 05:00 PM', maxMarks: 100 }
+        ]
+      },
+      '10th Standard': {
+        subjectsPool: [],
+        scheduledSlots: [
+          { id: 'sa1-10-1', subject: 'Mathematics', date: '2026-09-15', day: 'Tuesday', session: 'Morning', timeSlot: '09:00 AM - 12:00 PM', maxMarks: 100 },
+          { id: 'sa1-10-2', subject: 'Physics', date: '2026-09-15', day: 'Tuesday', session: 'Afternoon', timeSlot: '02:00 PM - 05:00 PM', maxMarks: 100 },
+          { id: 'sa1-10-3', subject: 'Chemistry', date: '2026-09-17', day: 'Thursday', session: 'Morning', timeSlot: '09:00 AM - 12:00 PM', maxMarks: 100 },
+          { id: 'sa1-10-4', subject: 'Biology', date: '2026-09-17', day: 'Thursday', session: 'Afternoon', timeSlot: '02:00 PM - 05:00 PM', maxMarks: 100 }
+        ]
+      }
+    }
   }
-]
-
-const subjectsList = ['Mathematics', 'Science', 'English', 'Social Studies']
-
-const mockMarksData = [
-  { id: 'S1', roll: '101', name: 'Arjun Kumar', marks: { 'Mathematics': 85, 'Science': 92, 'English': 78, 'Social Studies': 88 } },
-  { id: 'S2', roll: '102', name: 'Priya Sharma', marks: { 'Mathematics': 42, 'Science': 55, 'English': 81, 'Social Studies': 70 } },
-  { id: 'S3', roll: '103', name: 'Rohan Desai', marks: { 'Mathematics': 95, 'Science': 89, 'English': 90, 'Social Studies': 92 } },
 ]
 
 export default function ManageAssessments() {
-  const [activeTab, setActiveTab] = useState<'definitions' | 'marks'>('definitions')
-  
-  // Marks Filter State
-  const [selectedAssessment, setSelectedAssessment] = useState('Term 1 Midterms')
-  const [selectedClass, setSelectedClass] = useState('5th Standard')
-  const [selectedSection, setSelectedSection] = useState('Section A')
-  const [isDataLoaded, setIsDataLoaded] = useState(false)
-  const [isEditMode, setIsEditMode] = useState(false)
+  const [assessments, setAssessments] = useState<AssessmentDef[]>(INITIAL_ASSESSMENTS)
+  const [activeTab, setActiveTab] = useState<'definitions' | 'schedule'>('definitions')
 
-  const handleLoadData = () => {
-    setIsDataLoaded(true)
+  // Filter & Search State
+  const [searchQuery, setSearchQuery] = useState('')
+  const [filterAcademicYear, setFilterAcademicYear] = useState('ALL')
+  const [filterAssessmentId, setFilterAssessmentId] = useState('A2')
+  const [selectedClassTab, setSelectedClassTab] = useState<string>('')
+
+  // Modal State for New/Edit Assessment
+  const [showModal, setShowModal] = useState(false)
+  const [editingAssessmentId, setEditingAssessmentId] = useState<string | null>(null)
+  const [newAcademicYear, setNewAcademicYear] = useState('2026 - 2027')
+  const [newName, setNewName] = useState('')
+  const [selectedClasses, setSelectedClasses] = useState<string[]>([])
+  const [maxMarks, setMaxMarks] = useState<number>(100)
+  const [startDate, setStartDate] = useState<string>('2026-07-27')
+  const [endDate, setEndDate] = useState<string>('2026-07-31')
+
+  // Date/Status helper to check if assessment is completed
+  const isAssessmentCompleted = (assessment: AssessmentDef) => {
+    if (assessment.status === 'completed') return true
+    if (assessment.endDate) {
+      const today = new Date().toISOString().split('T')[0]
+      return assessment.endDate < today
+    }
+    return false
   }
 
-  // Passing threshold
-  const PASS_MARK = 50
+  // Filtered assessment list for Tab 1
+  const filteredAssessments = assessments.filter(ass => {
+    const matchesSearch = ass.name.toLowerCase().includes(searchQuery.toLowerCase())
+    const matchesYear = filterAcademicYear === 'ALL' || ass.academicYear === filterAcademicYear
+    return matchesSearch && matchesYear
+  })
+
+  // KPI Calculations
+  const totalAssessments = assessments.length
+  const upcomingAssessments = assessments.filter(a => !isAssessmentCompleted(a) && a.status === 'upcoming').length
+  const completedAssessments = assessments.filter(a => isAssessmentCompleted(a)).length  
+  
+  // Custom Grade details preset list inside Modal
+  const [gradeRules, setGradeRules] = useState<GradeRule[]>([
+    { id: '1', grade: 'A+', operator: '>=', value: 90, description: 'Outstanding' },
+    { id: '2', grade: 'A', operator: '>=', value: 80, description: 'Excellent' },
+    { id: '3', grade: 'B+', operator: '>=', value: 70, description: 'Very Good' },
+    { id: '4', grade: 'B', operator: '>=', value: 60, description: 'Good' },
+    { id: '5', grade: 'C+', operator: '>=', value: 50, description: 'Above Average' },
+    { id: '6', grade: 'C', operator: '>=', value: 35, description: 'Average' },
+    { id: '7', grade: 'F', operator: '<', value: 35, description: 'Fail' }
+  ])
+
+  // Drag and Drop State
+  const [draggedSubject, setDraggedSubject] = useState<{ subject: string; fromPool: boolean; fromSlotId?: string } | null>(null)
+  
+  // Edit Slot Modal state
+  const [editingSlot, setEditingSlot] = useState<{ className: string; slot: ExamSlot } | null>(null)
+  const [addAfternoonInModal, setAddAfternoonInModal] = useState<boolean>(false)
+
+  // Current active assessment object
+  const activeAssessment = assessments.find(a => a.id === filterAssessmentId) || assessments[0]
+  const isCurrentCompleted = isAssessmentCompleted(activeAssessment)
+
+  // Ensure active class tab is valid when activeAssessment changes
+  const activeClass = (selectedClassTab && activeAssessment.classes.includes(selectedClassTab))
+    ? selectedClassTab
+    : activeAssessment.classes[0] || ''
+
+  // Current Class Timetable object
+  const currentClassTimetable = activeAssessment.classTimetables[activeClass] || {
+    subjectsPool: DEFAULT_CLASS_SUBJECTS[activeClass] || ['Subject 1', 'Subject 2'],
+    scheduledSlots: []
+  }
+
+  // Navigate to Schedule Tab directly for a specific assessment
+  const handleOpenScheduleForAssessment = (assessmentId: string, className?: string) => {
+    setFilterAssessmentId(assessmentId)
+    const targetAss = assessments.find(a => a.id === assessmentId)
+    if (targetAss && targetAss.classes.length > 0) {
+      setSelectedClassTab(className || targetAss.classes[0])
+    }
+    setActiveTab('schedule')
+  }
+
+  // Multi-select toggle helper for New Assessment
+  const toggleClassSelection = (cls: string) => {
+    if (selectedClasses.includes(cls)) {
+      setSelectedClasses(selectedClasses.filter(c => c !== cls))
+    } else {
+      setSelectedClasses([...selectedClasses, cls])
+    }
+  }
+
+  const handleSelectAllClasses = () => {
+    if (selectedClasses.length === AVAILABLE_CLASSES.length) {
+      setSelectedClasses([])
+    } else {
+      setSelectedClasses([...AVAILABLE_CLASSES])
+    }
+  }
+
+  // Grade Rule Handlers
+  const handleAddGradeRule = () => {
+    const newId = (gradeRules.length + 1).toString()
+    setGradeRules([...gradeRules, { id: newId, grade: 'D', fromMarks: 30, toMarks: 34, description: 'Pass' }])
+  }
+
+  const handleRemoveGradeRule = (id: string) => {
+    setGradeRules(gradeRules.filter(g => g.id !== id))
+  }
+
+  const handleUpdateGradeRule = (id: string, field: keyof GradeRule, val: any) => {
+    setGradeRules(gradeRules.map(g => g.id === id ? { ...g, [field]: val } : g))
+  }
+
+  // Open Modal for Creating New Assessment
+  const handleOpenNewModal = () => {
+    setEditingAssessmentId(null)
+    setNewName('')
+    setNewAcademicYear('2026 - 2027')
+    setSelectedClasses([])
+    setMaxMarks(100)
+    setStartDate('2026-07-27')
+    setEndDate('2026-07-31')
+    setGradeRules([
+      { id: '1', grade: 'A+', fromMarks: 90, toMarks: 100, description: 'Outstanding' },
+      { id: '2', grade: 'A', fromMarks: 80, toMarks: 89, description: 'Excellent' },
+      { id: '3', grade: 'B+', fromMarks: 70, toMarks: 79, description: 'Very Good' },
+      { id: '4', grade: 'B', fromMarks: 60, toMarks: 69, description: 'Good' },
+      { id: '5', grade: 'C+', fromMarks: 50, toMarks: 59, description: 'Above Average' },
+      { id: '6', grade: 'C', fromMarks: 35, toMarks: 49, description: 'Average' },
+      { id: '7', grade: 'F', fromMarks: 0, toMarks: 34, description: 'Fail' }
+    ])
+    setShowModal(true)
+  }
+
+  // Open Modal for Editing Existing Assessment
+  const handleOpenEditAssessment = (assessment: AssessmentDef) => {
+    setEditingAssessmentId(assessment.id)
+    setNewName(assessment.name)
+    setNewAcademicYear(assessment.academicYear)
+    setSelectedClasses([...assessment.classes])
+    setMaxMarks(assessment.maxMarks)
+    setStartDate(assessment.startDate)
+    setEndDate(assessment.endDate)
+    setGradeRules([...assessment.grades])
+    setShowModal(true)
+  }
+
+  // Save New or Edited Assessment
+  const handleSaveAssessment = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newName.trim()) {
+      alert('Please enter assessment name')
+      return
+    }
+    if (selectedClasses.length === 0) {
+      alert('Please select at least one class')
+      return
+    }
+
+    if (editingAssessmentId) {
+      // UPDATE EXISTING ASSESSMENT
+      setAssessments(prev => prev.map(ass => {
+        if (ass.id !== editingAssessmentId) return ass
+
+        // Retain existing class timetables, add empty timetables for newly added classes
+        const updatedClassTimetables: ClassTimetableMap = { ...ass.classTimetables }
+        selectedClasses.forEach(cls => {
+          if (!updatedClassTimetables[cls]) {
+            updatedClassTimetables[cls] = {
+              subjectsPool: DEFAULT_CLASS_SUBJECTS[cls] ? [...DEFAULT_CLASS_SUBJECTS[cls]] : ['Mathematics', 'Science', 'English'],
+              scheduledSlots: []
+            }
+          }
+        })
+
+        return {
+          ...ass,
+          name: newName,
+          academicYear: newAcademicYear,
+          classes: selectedClasses,
+          maxMarks: maxMarks,
+          startDate: startDate,
+          endDate: endDate,
+          grades: [...gradeRules],
+          classTimetables: updatedClassTimetables
+        }
+      }))
+      setShowModal(false)
+      setEditingAssessmentId(null)
+      return
+    }
+
+    // CREATE NEW ASSESSMENT
+    const generatedSlots: ExamSlot[] = []
+    const start = new Date(startDate)
+    const end = new Date(endDate)
+
+    if (!isNaN(start.getTime()) && !isNaN(end.getTime()) && start <= end) {
+      let curr = new Date(start)
+      let count = 0
+      while (curr <= end && count < 30) {
+        const dateStr = curr.toISOString().split('T')[0]
+        const dayStr = curr.toLocaleDateString('en-US', { weekday: 'long' })
+
+        // Morning Session row by default
+        generatedSlots.push({
+          id: `slot-${Date.now()}-${count}-fn`,
+          subject: '',
+          date: dateStr,
+          day: dayStr,
+          session: 'Morning',
+          timeSlot: '09:00 AM - 12:00 PM',
+          maxMarks: maxMarks
+        })
+
+        curr.setDate(curr.getDate() + 1)
+        count++
+      }
+    }
+
+    // Build initial per-class timetable map with generated rows
+    const newClassTimetables: ClassTimetableMap = {}
+    selectedClasses.forEach(cls => {
+      newClassTimetables[cls] = {
+        subjectsPool: DEFAULT_CLASS_SUBJECTS[cls] ? [...DEFAULT_CLASS_SUBJECTS[cls]] : ['Mathematics', 'Science', 'English'],
+        scheduledSlots: generatedSlots.map(s => ({ ...s, id: `${cls}-${s.id}` }))
+      }
+    })
+
+    const createdItem: AssessmentDef = {
+      id: `A${Date.now()}`,
+      name: newName,
+      academicYear: newAcademicYear,
+      classes: selectedClasses,
+      maxMarks: maxMarks,
+      startDate: startDate,
+      endDate: endDate,
+      status: 'upcoming',
+      grades: [...gradeRules],
+      classTimetables: newClassTimetables
+    }
+
+    setAssessments([createdItem, ...assessments])
+    setFilterAssessmentId(createdItem.id)
+    setSelectedClassTab(selectedClasses[0])
+    setShowModal(false)
+    setNewName('')
+    setSelectedClasses([])
+  }
+
+  // ============================================================
+  // DRAG & DROP / SLOT ACTIONS
+  // ============================================================
+  const handleDragStart = (subject: string, fromPool: boolean, fromSlotId?: string) => {
+    setDraggedSubject({ subject, fromPool, fromSlotId })
+  }
+
+  const handleDropToSlot = (targetSlotId: string) => {
+    if (!draggedSubject) return
+
+    setAssessments(prevAssessments => {
+      return prevAssessments.map(ass => {
+        if (ass.id !== activeAssessment.id) return ass
+
+        const classData = ass.classTimetables[activeClass]
+        if (!classData) return ass
+
+        let updatedPool = [...classData.subjectsPool]
+        let updatedSlots = [...classData.scheduledSlots]
+
+        const targetSlot = updatedSlots.find(s => s.id === targetSlotId)
+        if (!targetSlot) return ass
+
+        const oldSubjectInTarget = targetSlot.subject
+
+        if (draggedSubject.fromPool) {
+          updatedPool = updatedPool.filter(s => s !== draggedSubject.subject)
+          if (oldSubjectInTarget && oldSubjectInTarget !== 'Holiday') {
+            updatedPool.push(oldSubjectInTarget)
+          }
+          updatedSlots = updatedSlots.map(s => s.id === targetSlotId ? { ...s, subject: draggedSubject.subject } : s)
+        } else if (draggedSubject.fromSlotId) {
+          const sourceSlot = updatedSlots.find(s => s.id === draggedSubject.fromSlotId)
+          if (sourceSlot) {
+            updatedSlots = updatedSlots.map(s => {
+              if (s.id === targetSlotId) return { ...s, subject: draggedSubject.subject }
+              if (s.id === draggedSubject.fromSlotId) return { ...s, subject: oldSubjectInTarget }
+              return s
+            })
+          }
+        }
+
+        return {
+          ...ass,
+          classTimetables: {
+            ...ass.classTimetables,
+            [activeClass]: {
+              subjectsPool: updatedPool,
+              scheduledSlots: updatedSlots
+            }
+          }
+        }
+      })
+    })
+
+    setDraggedSubject(null)
+  }
+
+  const handleDropToPool = () => {
+    if (!draggedSubject || draggedSubject.fromPool || !draggedSubject.fromSlotId) return
+
+    setAssessments(prevAssessments => {
+      return prevAssessments.map(ass => {
+        if (ass.id !== activeAssessment.id) return ass
+        const classData = ass.classTimetables[activeClass]
+        if (!classData) return ass
+
+        const sourceSlot = classData.scheduledSlots.find(s => s.id === draggedSubject.fromSlotId)
+        if (!sourceSlot || !sourceSlot.subject || sourceSlot.subject === 'Holiday') return ass
+
+        const subjectReturned = sourceSlot.subject
+
+        return {
+          ...ass,
+          classTimetables: {
+            ...ass.classTimetables,
+            [activeClass]: {
+              subjectsPool: Array.from(new Set([...classData.subjectsPool, subjectReturned])),
+              scheduledSlots: classData.scheduledSlots.map(s => s.id === draggedSubject.fromSlotId ? { ...s, subject: '' } : s)
+            }
+          }
+        }
+      })
+    })
+
+    setDraggedSubject(null)
+  }
+
+  // Quick click assign subject from pool to first empty slot or add row
+  const handleAssignSubjectToSlot = (subject: string) => {
+    const currentSlots = currentClassTimetable.scheduledSlots
+    const emptySlot = currentSlots.find(s => !s.subject)
+
+    if (emptySlot) {
+      setAssessments(prev => prev.map(ass => {
+        if (ass.id !== activeAssessment.id) return ass
+        const classData = ass.classTimetables[activeClass]
+        return {
+          ...ass,
+          classTimetables: {
+            ...ass.classTimetables,
+            [activeClass]: {
+              subjectsPool: classData.subjectsPool.filter(s => s !== subject),
+              scheduledSlots: classData.scheduledSlots.map(s => s.id === emptySlot.id ? { ...s, subject } : s)
+            }
+          }
+        }
+      }))
+    } else {
+      let lastDate = new Date()
+      if (currentSlots.length > 0 && currentSlots[currentSlots.length - 1].date) {
+        lastDate = new Date(currentSlots[currentSlots.length - 1].date)
+        lastDate.setDate(lastDate.getDate() + 1)
+      }
+      const formattedDate = lastDate.toISOString().split('T')[0]
+      const dayName = lastDate.toLocaleDateString('en-US', { weekday: 'long' })
+
+      const newSlot: ExamSlot = {
+        id: `slot-${Date.now()}`,
+        subject: subject,
+        date: formattedDate,
+        day: dayName,
+        session: 'Morning',
+        timeSlot: '09:00 AM - 12:00 PM',
+        maxMarks: activeAssessment.maxMarks
+      }
+
+      setAssessments(prev => prev.map(ass => {
+        if (ass.id !== activeAssessment.id) return ass
+        const classData = ass.classTimetables[activeClass] || { subjectsPool: [], scheduledSlots: [] }
+        return {
+          ...ass,
+          classTimetables: {
+            ...ass.classTimetables,
+            [activeClass]: {
+              subjectsPool: classData.subjectsPool.filter(s => s !== subject),
+              scheduledSlots: [...classData.scheduledSlots, newSlot]
+            }
+          }
+        }
+      }))
+    }
+  }
+
+  // Add new empty slot row
+  const handleAddNewSlotColumn = () => {
+    const currentSlots = currentClassTimetable.scheduledSlots
+    let lastDate = new Date()
+    if (currentSlots.length > 0 && currentSlots[currentSlots.length - 1].date) {
+      lastDate = new Date(currentSlots[currentSlots.length - 1].date)
+      lastDate.setDate(lastDate.getDate() + 1)
+    }
+
+    const formattedDate = lastDate.toISOString().split('T')[0]
+    const dayName = lastDate.toLocaleDateString('en-US', { weekday: 'long' })
+
+    const newSlot: ExamSlot = {
+      id: `slot-${Date.now()}`,
+      subject: '',
+      date: formattedDate,
+      day: dayName,
+      session: 'Morning',
+      timeSlot: '09:00 AM - 12:00 PM',
+      maxMarks: activeAssessment.maxMarks
+    }
+
+    setAssessments(prev => prev.map(ass => {
+      if (ass.id !== activeAssessment.id) return ass
+      const classData = ass.classTimetables[activeClass] || { subjectsPool: [], scheduledSlots: [] }
+      return {
+        ...ass,
+        classTimetables: {
+          ...ass.classTimetables,
+          [activeClass]: {
+            ...classData,
+            scheduledSlots: [...classData.scheduledSlots, newSlot]
+          }
+        }
+      }
+    }))
+  }
+
+  // Add a 2nd Session (Afternoon Exam) for an existing Date row!
+  const handleAddSecondSessionRow = (baseSlot: ExamSlot) => {
+    const secondSessionSlot: ExamSlot = {
+      id: `slot-${Date.now()}-afternoon`,
+      subject: '',
+      date: baseSlot.date,
+      day: baseSlot.day,
+      session: 'Afternoon',
+      timeSlot: '02:00 PM - 05:00 PM',
+      maxMarks: baseSlot.maxMarks
+    }
+
+    setAssessments(prev => prev.map(ass => {
+      if (ass.id !== activeAssessment.id) return ass
+      const classData = ass.classTimetables[activeClass] || { subjectsPool: [], scheduledSlots: [] }
+
+      const index = classData.scheduledSlots.findIndex(s => s.id === baseSlot.id)
+      const updated = [...classData.scheduledSlots]
+      if (index >= 0) {
+        updated.splice(index + 1, 0, secondSessionSlot)
+      } else {
+        updated.push(secondSessionSlot)
+      }
+
+      return {
+        ...ass,
+        classTimetables: {
+          ...ass.classTimetables,
+          [activeClass]: {
+            ...classData,
+            scheduledSlots: updated
+          }
+        }
+      }
+    }))
+  }
+
+  // Handle inline session dropdown change (Morning / Afternoon / Holiday)
+  const handleSessionChange = (slotId: string, newSession: 'Morning' | 'Afternoon' | 'Holiday') => {
+    setAssessments(prev => prev.map(ass => {
+      if (ass.id !== activeAssessment.id) return ass
+      const classData = ass.classTimetables[activeClass]
+      if (!classData) return ass
+
+      let updatedPool = [...classData.subjectsPool]
+
+      const updatedSlots = classData.scheduledSlots.map(s => {
+        if (s.id !== slotId) return s
+
+        if (newSession === 'Holiday') {
+          if (s.subject && s.subject !== 'Holiday') {
+            updatedPool = Array.from(new Set([...updatedPool, s.subject]))
+          }
+          return {
+            ...s,
+            session: 'Holiday' as const,
+            subject: 'Holiday',
+            timeSlot: 'Holiday (No Exam)'
+          }
+        }
+
+        const defaultTime = newSession === 'Afternoon' 
+          ? '02:00 PM - 05:00 PM' 
+          : '09:00 AM - 12:00 PM'
+
+        const cleanSubject = s.subject === 'Holiday' ? '' : s.subject
+        const cleanTime = (s.timeSlot === 'Holiday (No Exam)' || !s.timeSlot) ? defaultTime : s.timeSlot
+
+        return {
+          ...s,
+          session: newSession,
+          subject: cleanSubject,
+          timeSlot: cleanTime
+        }
+      })
+
+      return {
+        ...ass,
+        classTimetables: {
+          ...ass.classTimetables,
+          [activeClass]: {
+            subjectsPool: updatedPool,
+            scheduledSlots: updatedSlots
+          }
+        }
+      }
+    }))
+  }
+
+  // Save edited slot parameters (plus optional 2nd afternoon row creation!)
+  const handleSaveSlotEdits = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editingSlot) return
+
+    const { className, slot } = editingSlot
+
+    setAssessments(prev => prev.map(ass => {
+      if (ass.id !== activeAssessment.id) return ass
+      const classData = ass.classTimetables[className]
+      if (!classData) return ass
+
+      return {
+        ...ass,
+        classTimetables: {
+          ...ass.classTimetables,
+          [className]: {
+            ...classData,
+            scheduledSlots: classData.scheduledSlots.map(s => s.id === slot.id ? slot : s)
+          }
+        }
+      }
+    }))
+
+    // If checkbox was checked in modal, add the 2nd session row
+    if (addAfternoonInModal) {
+      handleAddSecondSessionRow(slot)
+    }
+
+    setEditingSlot(null)
+    setAddAfternoonInModal(false)
+  }
+
+  // Remove a slot entirely
+  const handleDeleteSlot = (className: string, slotId: string) => {
+    setAssessments(prev => prev.map(ass => {
+      if (ass.id !== activeAssessment.id) return ass
+      const classData = ass.classTimetables[className]
+      if (!classData) return ass
+
+      const slot = classData.scheduledSlots.find(s => s.id === slotId)
+      const returnSubject = slot?.subject
+
+      return {
+        ...ass,
+        classTimetables: {
+          ...ass.classTimetables,
+          [className]: {
+            subjectsPool: returnSubject ? Array.from(new Set([...classData.subjectsPool, returnSubject])) : classData.subjectsPool,
+            scheduledSlots: classData.scheduledSlots.filter(s => s.id !== slotId)
+          }
+        }
+      }
+    }))
+  }
 
   return (
     <div className="manage-assessments-container">
-      <div className="manage-assessments-header">
-        {activeTab === 'definitions' && (
-          <button className="primary-action-btn">
-            <Plus size={18} />
+      {/* ===== KPI CARDS SECTION (3 CARDS WITH NEW ASSESSMENT BUTTON INSIDE CARD 1) ===== */}
+      <div className="assessment-kpi-grid three-cards">
+        
+        {/* CARD 1: TOTAL ASSESSMENTS WITH EMBEDDED NEW ASSESSMENT BUTTON */}
+        <div className="kpi-card purple total-card-embedded">
+          <div className="kpi-left-group">
+            <div className="kpi-icon-wrapper">
+              <Award size={24} />
+            </div>
+            <div className="kpi-content">
+              <span className="kpi-label">Total Assessments</span>
+              <h3 className="kpi-value">{totalAssessments}</h3>
+              <span className="kpi-subtext">Active Academic Records</span>
+            </div>
+          </div>
+          <button className="embedded-new-btn" onClick={handleOpenNewModal}>
+            <Plus size={16} />
             <span>New Assessment</span>
           </button>
-        )}
+        </div>
+
+        {/* CARD 2: UPCOMING EXAMS */}
+        <div className="kpi-card blue">
+          <div className="kpi-icon-wrapper">
+            <Clock size={24} />
+          </div>
+          <div className="kpi-content">
+            <span className="kpi-label">Upcoming Exams</span>
+            <h3 className="kpi-value">{upcomingAssessments}</h3>
+            <span className="kpi-subtext">Scheduled & Active</span>
+          </div>
+        </div>
+
+        {/* CARD 3: COMPLETED EXAMS */}
+        <div className="kpi-card green">
+          <div className="kpi-icon-wrapper">
+            <CheckCircle2 size={24} />
+          </div>
+          <div className="kpi-content">
+            <span className="kpi-label">Completed Exams</span>
+            <h3 className="kpi-value">{completedAssessments}</h3>
+            <span className="kpi-subtext">Evaluation Done</span>
+          </div>
+        </div>
+
       </div>
 
-      <div className="assessments-tabs">
-        <button 
-          className={`assessments-tab ${activeTab === 'definitions' ? 'active' : ''}`}
-          onClick={() => setActiveTab('definitions')}
-        >
-          Assessment Definitions
-        </button>
-        <button 
-          className={`assessments-tab ${activeTab === 'marks' ? 'active' : ''}`}
-          onClick={() => { setActiveTab('marks'); setIsDataLoaded(false); }}
-        >
-          Marks Entry
-        </button>
+      {/* ===== SEARCH & ACADEMIC YEAR FILTER BAR ===== */}
+      <div className="assessment-search-filter-bar">
+        <div className="search-input-wrapper">
+          <Search size={16} className="search-icon" />
+          <input 
+            type="text" 
+            className="search-input-field"
+            placeholder="Search assessment by name (e.g. FA1, SA1)..."
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+          />
+          {searchQuery && (
+            <button className="clear-search-btn" onClick={() => setSearchQuery('')} title="Clear search">
+              <X size={14} />
+            </button>
+          )}
+          <button className="search-submit-btn">
+            <Search size={14} />
+            <span>Search</span>
+          </button>
+        </div>
+
+        <div className="year-filter-wrapper">
+          <Filter size={15} className="filter-icon" />
+          <span className="filter-title">Academic Year:</span>
+          <select 
+            className="year-filter-dropdown"
+            value={filterAcademicYear}
+            onChange={e => setFilterAcademicYear(e.target.value)}
+          >
+            <option value="ALL">All Academic Years</option>
+            <option value="2026 - 2027">2026 - 2027</option>
+            <option value="2025 - 2026">2025 - 2026</option>
+            <option value="2024 - 2025">2024 - 2025</option>
+          </select>
+        </div>
       </div>
 
-      {activeTab === 'definitions' ? (
+      {/* ===== OVERVIEW CARDS & DEFINITIONS (MAIN VIEW) ===== */}
+      {activeTab === 'definitions' && (
         <div className="assessments-grid">
-          {assessmentDefinitions.map(assessment => (
-            <div key={assessment.id} className="assessment-card">
-              <div className="assessment-card-header">
-                <h3 className="assessment-name">{assessment.name}</h3>
-                <span className={`assessment-status ${assessment.status}`}>
-                  {assessment.status}
-                </span>
-              </div>
-              
-              <div className="assessment-details">
-                <div className="detail-row">
-                  <Calendar size={14} />
-                  <span>{new Date(assessment.startDate).toLocaleDateString()} - {new Date(assessment.endDate).toLocaleDateString()}</span>
-                </div>
-                <div style={{ marginTop: '8px' }}>
-                  <span style={{ fontSize: '12px', fontWeight: 600, color: '#6b7280' }}>APPLICABLE CLASSES:</span>
-                  <div className="assessment-classes">
-                    {assessment.classes.map(cls => (
-                      <span key={cls} className="class-pill">{cls}</span>
-                    ))}
+          {filteredAssessments.length > 0 ? (
+            filteredAssessments.map(assessment => {
+              const isCompleted = isAssessmentCompleted(assessment)
+              const displayStatus = isCompleted ? 'completed' : assessment.status
+
+              return (
+                <div key={assessment.id} className={`assessment-card ${isCompleted ? 'completed-card' : ''}`}>
+                  <div className="assessment-card-header">
+                    <div>
+                      <h3 className="assessment-name">{assessment.name}</h3>
+                    </div>
+                    <span className={`assessment-status ${displayStatus}`}>
+                      {displayStatus.charAt(0).toUpperCase() + displayStatus.slice(1)}
+                    </span>
+                  </div>
+
+                  <div className="assessment-classes-wrapper">
+                    <span className="classes-title">Applicable Classes ({assessment.classes.length}):</span>
+                    <div className="assessment-classes-pills">
+                      {assessment.classes.map(cls => (
+                        <button 
+                          key={cls} 
+                          className={`class-pill ${isCompleted ? 'disabled' : 'clickable'}`}
+                          onClick={() => !isCompleted && handleOpenScheduleForAssessment(assessment.id, cls)}
+                          disabled={isCompleted}
+                          title={isCompleted ? 'Assessment completed. Timetable is locked.' : `Configure ${cls} Timetable`}
+                        >
+                          <span>{cls}</span>
+                          {!isCompleted && <ChevronRight size={12} />}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Grade rules summary preview */}
+                  <div className="grade-rules-preview">
+                    <span className="preview-title">Grading Matrix ({assessment.grades.length} Levels):</span>
+                    <div className="grade-badges">
+                      {assessment.grades.map(g => (
+                        <span key={g.id} className="grade-chip" title={`${g.grade}: ${g.fromMarks}-${g.toMarks}`}>
+                          <strong>{g.grade}</strong> ({g.fromMarks}-{g.toMarks})
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="card-actions">
+                    <button 
+                      className={`card-action-btn ${isCompleted ? 'disabled-btn' : 'primary-action'}`}
+                      onClick={() => !isCompleted && handleOpenScheduleForAssessment(assessment.id)}
+                      disabled={isCompleted}
+                      title={isCompleted ? 'Assessment completed. Timetable is locked and read-only.' : 'Open Timetable Editor'}
+                    >
+                      {isCompleted ? <Lock size={14} /> : <Calendar size={15} />}
+                      <span>{isCompleted ? 'Timetable Locked (Completed)' : 'Manage Timetable'}</span>
+                    </button>
+                    <button 
+                      className="card-action-btn edit" 
+                      disabled={isCompleted}
+                      onClick={() => !isCompleted && handleOpenEditAssessment(assessment)}
+                      title={isCompleted ? 'Completed assessment cannot be edited.' : 'Edit Assessment'}
+                    >
+                      <Edit3 size={15} /> Edit
+                    </button>
                   </div>
                 </div>
-              </div>
+              )
+            })
+          ) : (
+            <div className="no-assessments-found-box">
+              <Search size={32} className="no-results-icon" />
+              <h4>No assessments found</h4>
+              <p>Try searching with another name or selecting "All Academic Years".</p>
             </div>
-          ))}
+          )}
         </div>
-      ) : (
-        <>
-          <div className="filters-bar">
-            <div className="filter-group">
-              <span className="filter-label">Assessment</span>
-              <select 
-                className="filter-select"
-                value={selectedAssessment}
-                onChange={e => setSelectedAssessment(e.target.value)}
-              >
-                {assessmentDefinitions.map(a => (
-                  <option key={a.id} value={a.name}>{a.name}</option>
-                ))}
-              </select>
-            </div>
-            <div className="filter-group">
-              <span className="filter-label">Class</span>
-              <select 
-                className="filter-select"
-                value={selectedClass}
-                onChange={e => setSelectedClass(e.target.value)}
-              >
-                <option>1st Standard</option>
-                <option>5th Standard</option>
-                <option>8th Standard</option>
-              </select>
-            </div>
-            <div className="filter-group">
-              <span className="filter-label">Section</span>
-              <select 
-                className="filter-select"
-                value={selectedSection}
-                onChange={e => setSelectedSection(e.target.value)}
-              >
-                <option>Section A</option>
-                <option>Section B</option>
-              </select>
-            </div>
-            <button className="load-btn" onClick={handleLoadData}>
-              Load Students
+      )}
+
+      {/* ============================================================ */}
+      {/* ===== TIMETABLE SCHEDULER VIEW ===== */}
+      {/* ============================================================ */}
+      {activeTab === 'schedule' && (
+        <div className="schedule-view-section">
+          
+          {/* BACK TO OVERVIEW NAVIGATION BUTTON */}
+          <div className="back-navigation-bar">
+            <button className="back-to-overview-btn" onClick={() => setActiveTab('definitions')}>
+              <ArrowLeft size={16} />
+              <span>Back to Assessment Overview</span>
             </button>
           </div>
-
-          {isDataLoaded && (
-            <div className="marks-table-wrapper">
-              <div style={{ padding: '16px', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div className="search-wrapper" style={{ position: 'relative', width: '250px' }}>
-                  <Search size={18} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af' }} />
-                  <input 
-                    type="text" 
-                    placeholder="Search student..." 
-                    style={{ width: '100%', padding: '8px 12px 8px 36px', borderRadius: '8px', border: '1px solid #e5e7eb', outline: 'none' }}
-                  />
+          
+          {/* TOP CONTROLS & CLASS TABS */}
+          <div className="assessment-hero-filters-card">
+            <div className="filters-hero-top">
+              <div className="assessment-dropdown-hero">
+                <div className="dropdown-label-group">
+                  <Award size={18} className="dropdown-hero-icon" />
+                  <label className="hero-filter-label">Selected Assessment:</label>
                 </div>
-                
-                <div className="edit-toggle-wrapper">
-                  <span className="toggle-label">Edit Marks</span>
-                  <label className="switch">
-                    <input type="checkbox" checked={isEditMode} onChange={() => setIsEditMode(!isEditMode)} />
-                    <span className="slider"></span>
-                  </label>
-                  {isEditMode && (
-                    <button className="primary-action-btn" style={{ marginLeft: '12px', padding: '6px 12px' }} onClick={() => setIsEditMode(false)}>
-                      <Save size={16} /> Save Changes
+                <select 
+                  className="hero-assessment-select"
+                  value={filterAssessmentId}
+                  onChange={e => {
+                    setFilterAssessmentId(e.target.value)
+                    const ass = assessments.find(a => a.id === e.target.value)
+                    if (ass && ass.classes.length > 0) {
+                      setSelectedClassTab(ass.classes[0])
+                    }
+                  }}
+                >
+                  {assessments.map(a => (
+                    <option key={a.id} value={a.id}>
+                      {a.name} ({a.academicYear})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* CLASS/STANDARD SELECTION TABS */}
+            <div className="class-tabs-section">
+              <span className="class-tabs-label">Target Class / Standard:</span>
+              <div className="class-tabs-segmented-control">
+                {activeAssessment.classes.map(cls => {
+                  const isActive = cls === activeClass
+                  return (
+                    <button 
+                      key={cls}
+                      className={`segmented-tab-btn ${isActive ? 'active' : ''}`}
+                      onClick={() => setSelectedClassTab(cls)}
+                    >
+                      <span className="tab-name">{cls}</span>
                     </button>
+                  )
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* READ-ONLY BANNER FOR COMPLETED ASSESSMENTS */}
+          {isCurrentCompleted && (
+            <div className="completed-lock-banner">
+              <Lock size={18} />
+              <div>
+                <strong>Assessment Completed & Locked</strong>
+                <span>The end date for {activeAssessment.name} has passed. This timetable is locked and read-only.</span>
+              </div>
+            </div>
+          )}
+
+          {/* ===== TIMETABLE TEMPLATE GRID WORKSPACE ===== */}
+          <div className={`timetable-template-container ${isCurrentCompleted ? 'read-only-board' : ''}`}>
+            <div className="timetable-template-header">
+              <div className="template-title-group">
+                <div>
+                  <h3>{activeClass} — Examination Timetable Schedule</h3>
+                  {isCurrentCompleted && (
+                    <span className="subtext">Read-only timetable view for completed assessment</span>
                   )}
                 </div>
               </div>
 
-              <table className="marks-table">
+              {!isCurrentCompleted && (
+                <div className="header-action-group">
+                  <button className="secondary-action-btn" onClick={handleAddNewSlotColumn}>
+                    <Plus size={16} /> Add Timetable Row
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* TOP HORIZONTAL SUBJECT REPOSITORY BAR */}
+            {currentClassTimetable.subjectsPool.length > 0 && (
+              <div 
+                className="horizontal-subjects-pool-bar"
+                onDragOver={e => e.preventDefault()}
+                onDrop={handleDropToPool}
+              >
+                <div className="pool-bar-header">
+                  <div className="pool-bar-title">
+                    <BookOpen size={16} />
+                    <span>Available Class Subjects</span>
+                  </div>
+                </div>
+
+                <div className="pool-chips-row">
+                  {currentClassTimetable.subjectsPool.map(subject => (
+                    <div 
+                      key={subject}
+                      className="pool-subject-chip"
+                      draggable
+                      onDragStart={() => handleDragStart(subject, true)}
+                    >
+                      <GripVertical size={15} className="grip-icon" />
+                      <span className="subject-chip-text">{subject}</span>
+                      <button 
+                        className="quick-assign-chip-btn" 
+                        onClick={() => handleAssignSubjectToSlot(subject)}
+                        title="Auto-assign to next empty row"
+                      >
+                        <Plus size={13} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* FULL-WIDTH TIMETABLE TABLE GRID */}
+            <div className="timetable-grid-table-wrapper">
+              <table className="timetable-grid-table">
                 <thead>
                   <tr>
-                    <th style={{ width: '80px' }}>Roll No</th>
-                    <th>Student Name</th>
-                    {subjectsList.map(sub => (
-                      <th key={sub} className="subject-header">{sub} (100)</th>
-                    ))}
+                    <th style={{ width: '130px' }}>Date</th>
+                    <th style={{ width: '110px' }}>Day</th>
+                    <th style={{ width: '150px' }}>Session</th>
+                    <th>Subject Assigned</th>
+                    <th style={{ width: '110px' }}>Grade</th>
+                    <th style={{ width: '170px' }}>Exam Duration</th>
+                    <th style={{ width: '180px', textAlign: 'center' }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {mockMarksData.map(student => (
-                    <tr key={student.id}>
-                      <td style={{ fontWeight: 500 }}>{student.roll}</td>
-                      <td style={{ fontWeight: 600 }}>{student.name}</td>
-                      {subjectsList.map(sub => {
-                        const mark = student.marks[sub as keyof typeof student.marks]
-                        const isFail = mark < PASS_MARK
-                        
-                        return (
-                          <td key={sub} style={{ textAlign: 'center' }}>
-                            {isEditMode ? (
-                              <input 
-                                type="number" 
-                                className={`marks-input ${isFail ? 'fail' : ''}`} 
-                                defaultValue={mark} 
-                                min="0" 
-                                max="100" 
-                              />
+                  {currentClassTimetable.scheduledSlots.length > 0 ? (
+                    currentClassTimetable.scheduledSlots.map((slot) => {
+                      const d = new Date(slot.date)
+                      const formattedDateStr = !isNaN(d.getTime()) ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Set Date'
+                      const isAfternoon = slot.session === 'Afternoon' || slot.timeSlot.includes('02:') || slot.timeSlot.includes('01:') || slot.timeSlot.includes('2:')
+                      
+                      return (
+                        <tr key={slot.id} className={`template-row ${isAfternoon ? 'afternoon-session-row' : ''}`}>
+                          
+                          {/* 1. DATE */}
+                          <td className="cell-date">
+                            <div className="date-display-box">
+                              <Calendar size={14} className="cell-icon" />
+                              <span>{formattedDateStr}</span>
+                            </div>
+                          </td>
+
+                          {/* 2. DAY */}
+                          <td className="cell-day">
+                            <span className="day-badge">{slot.day || 'Monday'}</span>
+                          </td>
+
+                          {/* 3. INTERACTIVE SESSION DROPDOWN (MORNING / AFTERNOON / HOLIDAY) */}
+                          <td className="cell-session">
+                            <select 
+                              className={`session-select-pill ${slot.session === 'Holiday' ? 'holiday' : isAfternoon ? 'afternoon' : 'morning'}`}
+                              value={slot.session || (isAfternoon ? 'Afternoon' : 'Morning')}
+                              onChange={(e) => !isCurrentCompleted && handleSessionChange(slot.id, e.target.value as 'Morning' | 'Afternoon' | 'Holiday')}
+                              disabled={isCurrentCompleted}
+                              title={isCurrentCompleted ? 'Timetable is locked.' : 'Select Session'}
+                            >
+                              <option value="Morning">Morning Session</option>
+                              <option value="Afternoon">Afternoon Session</option>
+                              <option value="Holiday">Holiday</option>
+                            </select>
+                          </td>
+
+                          {/* 4. SUBJECT (DRAG & DROP TARGET) */}
+                          <td 
+                            className={`cell-subject ${!slot.subject ? 'empty-dropzone' : ''}`}
+                            onDragOver={e => !isCurrentCompleted && slot.session !== 'Holiday' && e.preventDefault()}
+                            onDrop={() => !isCurrentCompleted && slot.session !== 'Holiday' && handleDropToSlot(slot.id)}
+                          >
+                            {slot.session === 'Holiday' || slot.subject === 'Holiday' ? (
+                              <div className="mapped-subject-chip holiday-chip">
+                                <span className="subject-title">🎉 Holiday</span>
+                              </div>
+                            ) : slot.subject ? (
+                              <div 
+                                className="mapped-subject-chip"
+                                draggable={!isCurrentCompleted}
+                                onDragStart={() => !isCurrentCompleted && handleDragStart(slot.subject, false, slot.id)}
+                              >
+                                {!isCurrentCompleted && <GripVertical size={15} className="grip-icon" />}
+                                <span className="subject-title">{slot.subject}</span>
+                                <span className="marks-pill">{slot.maxMarks} Marks</span>
+                              </div>
                             ) : (
-                              <span className={`marks-display ${isFail ? 'fail' : ''}`}>
-                                {mark}
-                              </span>
+                              <div className="empty-slot-placeholder">
+                                {!isCurrentCompleted && <Plus size={14} />}
+                                <span>{isCurrentCompleted ? 'Unassigned' : 'Drag subject here or click Edit'}</span>
+                              </div>
                             )}
                           </td>
-                        )
-                      })}
+
+                          {/* 5. GRADE */}
+                          <td className="cell-grade">
+                            <span className="grade-badge">{slot.session === 'Holiday' ? '—' : activeClass}</span>
+                          </td>
+
+                          {/* 6. EXAM DURATION */}
+                          <td className="cell-duration">
+                            <div className="duration-display-box">
+                              <Clock size={14} className="cell-icon" />
+                              <span>{slot.session === 'Holiday' ? 'Holiday (No Exam)' : (slot.timeSlot || (isAfternoon ? '02:00 PM - 05:00 PM' : '09:00 AM - 12:00 PM'))}</span>
+                            </div>
+                          </td>
+
+                          {/* 7. ACTIONS */}
+                          <td className="cell-actions" style={{ textAlign: 'center' }}>
+                            <div className="row-action-buttons">
+                              {!isCurrentCompleted ? (
+                                <>
+                                  {!isAfternoon && slot.session !== 'Holiday' && (
+                                    <button 
+                                      className="action-icon-btn add-session" 
+                                      onClick={() => handleAddSecondSessionRow(slot)}
+                                      title={`Add 2nd Exam Session (Afternoon) on ${slot.day}`}
+                                    >
+                                      <Plus size={13} /> + Afternoon Exam
+                                    </button>
+                                  )}
+                                  <button 
+                                    className="action-icon-btn edit" 
+                                    onClick={() => setEditingSlot({ className: activeClass, slot: { ...slot } })}
+                                    title="Edit Row Parameters"
+                                  >
+                                    <Edit3 size={14} />
+                                  </button>
+                                  <button 
+                                    className="action-icon-btn delete" 
+                                    onClick={() => handleDeleteSlot(activeClass, slot.id)}
+                                    title="Delete Row"
+                                  >
+                                    <Trash2 size={14} />
+                                  </button>
+                                </>
+                              ) : (
+                                <span style={{ fontSize: '11px', color: '#94a3b8', fontStyle: 'italic' }}>
+                                  <Lock size={12} style={{ display: 'inline', marginRight: '4px' }} />
+                                  Locked
+                                </span>
+                              )}
+                            </div>
+                          </td>
+
+                        </tr>
+                      )
+                    })
+                  ) : (
+                    <tr>
+                      <td colSpan={7} className="no-rows-msg">
+                        No timetable rows added yet. Click <strong>"+ Add Timetable Row"</strong> to start scheduling.
+                      </td>
                     </tr>
-                  ))}
+                  )}
                 </tbody>
               </table>
             </div>
-          )}
-        </>
+
+            {/* GRADING MATRIX FOOTER */}
+            <div className="grading-matrix-footer">
+              <div className="matrix-title">
+                <Sliders size={16} />
+                <span>Grading Scale & Evaluation Rules</span>
+              </div>
+              <div className="matrix-chips-row">
+                {activeAssessment.grades.map(g => (
+                  <div key={g.id} className="matrix-rule-chip">
+                    <span className="rule-grade">{g.grade}</span>
+                    <span className="rule-cond">{g.fromMarks} - {g.toMarks} Marks</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+          </div>
+
+        </div>
       )}
+
+      {/* ============================================================ */}
+      {/* ===== EDIT EXAM SLOT PARAMETERS MODAL ===== */}
+      {/* ============================================================ */}
+      {editingSlot && (
+        <div className="modal-overlay" onClick={() => setEditingSlot(null)}>
+          <div className="assessment-modal-card small-modal" onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <div className="modal-title-wrapper">
+                <Calendar size={20} className="header-icon" />
+                <div>
+                  <h2>Edit Exam Day Parameters</h2>
+                  <p>{editingSlot.className} — {editingSlot.slot.subject || 'Empty Slot'}</p>
+                </div>
+              </div>
+              <button className="modal-close-btn" onClick={() => setEditingSlot(null)}>
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveSlotEdits} className="modal-form">
+              <div className="modal-body-scroll">
+                <div className="form-grid-2">
+                  <div className="form-field">
+                    <label className="field-label">Exam Date <span className="req">*</span></label>
+                    <input 
+                      type="date" 
+                      className="form-input"
+                      value={editingSlot.slot.date}
+                      onChange={e => {
+                        const d = new Date(e.target.value)
+                        const dayName = isNaN(d.getTime()) ? 'Monday' : d.toLocaleDateString('en-US', { weekday: 'long' })
+                        setEditingSlot({
+                          ...editingSlot,
+                          slot: { ...editingSlot.slot, date: e.target.value, day: dayName }
+                        })
+                      }}
+                      required
+                    />
+                  </div>
+
+                  <div className="form-field">
+                    <label className="field-label">Day of Week</label>
+                    <input 
+                      type="text" 
+                      className="form-input"
+                      value={editingSlot.slot.day}
+                      onChange={e => setEditingSlot({ ...editingSlot, slot: { ...editingSlot.slot, day: e.target.value } })}
+                      placeholder="e.g. Monday"
+                    />
+                  </div>
+                </div>
+
+                <div className="form-grid-2" style={{ marginTop: '12px' }}>
+                  <div className="form-field">
+                    <label className="field-label">Session</label>
+                    <select 
+                      className="form-input"
+                      value={editingSlot.slot.session || 'Morning'}
+                      onChange={e => {
+                        const sess = e.target.value as 'Morning' | 'Afternoon' | 'Holiday'
+                        let defaultTime = sess === 'Afternoon' ? '02:00 PM - 05:00 PM' : '09:00 AM - 12:00 PM'
+                        if (sess === 'Holiday') defaultTime = 'Holiday (No Exam)'
+                        setEditingSlot({
+                          ...editingSlot,
+                          slot: { 
+                            ...editingSlot.slot, 
+                            session: sess, 
+                            timeSlot: defaultTime,
+                            subject: sess === 'Holiday' ? 'Holiday' : (editingSlot.slot.subject === 'Holiday' ? '' : editingSlot.slot.subject)
+                          }
+                        })
+                      }}
+                    >
+                      <option value="Morning">Morning Session</option>
+                      <option value="Afternoon">Afternoon Session</option>
+                      <option value="Holiday">Holiday</option>
+                    </select>
+                  </div>
+
+                  <div className="form-field">
+                    <label className="field-label">Assigned Subject</label>
+                    <select 
+                      className="form-input"
+                      value={editingSlot.slot.subject}
+                      onChange={e => setEditingSlot({ ...editingSlot, slot: { ...editingSlot.slot, subject: e.target.value } })}
+                      disabled={editingSlot.slot.session === 'Holiday'}
+                    >
+                      <option value="">-- Select / Unassigned --</option>
+                      {Array.from(new Set([
+                        ...currentClassTimetable.subjectsPool,
+                        ...(DEFAULT_CLASS_SUBJECTS[editingSlot.className] || []),
+                        ...(editingSlot.slot.subject ? [editingSlot.slot.subject] : [])
+                      ])).map(sub => (
+                        <option key={sub} value={sub}>{sub}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="form-grid-2" style={{ marginTop: '12px' }}>
+                  <div className="form-field">
+                    <label className="field-label">Time Slot <span className="req">*</span></label>
+                    <input 
+                      type="text" 
+                      className="form-input"
+                      value={editingSlot.slot.timeSlot}
+                      onChange={e => setEditingSlot({ ...editingSlot, slot: { ...editingSlot.slot, timeSlot: e.target.value } })}
+                      placeholder="e.g. 09:00 AM - 12:00 PM"
+                      required
+                    />
+                  </div>
+
+                  <div className="form-field">
+                    <label className="field-label">Max Marks</label>
+                    <input 
+                      type="number" 
+                      className="form-input"
+                      value={editingSlot.slot.maxMarks}
+                      onChange={e => setEditingSlot({ ...editingSlot, slot: { ...editingSlot.slot, maxMarks: Number(e.target.value) } })}
+                    />
+                  </div>
+                </div>
+
+                {/* OPTIONAL TOGGLE: CREATE 2nd AFTERNOON SESSION ROW FOR THIS DAY */}
+                {editingSlot.slot.session !== 'Afternoon' && editingSlot.slot.session !== 'Holiday' && (
+                  <div className="form-field" style={{ marginTop: '14px', background: '#fff7ed', padding: '12px 14px', borderRadius: '10px', border: '1px solid #fed7aa' }}>
+                    <label className="checkbox-pill-label" style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
+                      <input 
+                        type="checkbox" 
+                        checked={addAfternoonInModal}
+                        onChange={e => setAddAfternoonInModal(e.target.checked)}
+                        style={{ width: '16px', height: '16px', accentColor: '#ea580c' }}
+                      />
+                      <div>
+                        <strong style={{ fontSize: '13px', color: '#c2410c', display: 'block' }}>
+                          + Add 2nd Exam Session (Afternoon) on {editingSlot.slot.day || 'this Day'}
+                        </strong>
+                        <span style={{ fontSize: '11.5px', color: '#7c2d12' }}>
+                          Creates an additional afternoon row (02:00 PM - 05:00 PM) for this date
+                        </span>
+                      </div>
+                    </label>
+                  </div>
+                )}
+              </div>
+
+              <div className="modal-footer">
+                <button type="button" className="cancel-btn" onClick={() => setEditingSlot(null)}>
+                  Cancel
+                </button>
+                <button type="submit" className="submit-btn">
+                  <Save size={16} /> Save Slot
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================ */}
+      {/* ===== NEW / EDIT ASSESSMENT MODAL DIALOG ===== */}
+      {/* ============================================================ */}
+      {showModal && (
+        <div className="modal-overlay" onClick={() => setShowModal(false)}>
+          <div className="assessment-modal-card" onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <div className="modal-title-wrapper">
+                <Award size={22} className="header-icon" />
+                <div>
+                  <h2>{editingAssessmentId ? 'Edit Assessment Parameters' : 'Create New Assessment'}</h2>
+                  <p>Configure exam details, applicable standards, max marks, and grade range presets</p>
+                </div>
+              </div>
+              <button className="modal-close-btn" onClick={() => setShowModal(false)}>
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveAssessment} className="modal-form">
+              <div className="modal-body-scroll">
+                
+                {/* SECTION 1: BASIC INFORMATION */}
+                <div className="form-section">
+                  <h4 className="section-title">
+                    <BookOpen size={16} />
+                    <span>1. General Assessment Details</span>
+                  </h4>
+
+                  <div className="form-grid-2">
+                    <div className="form-field">
+                      <label className="field-label">Academic Year <span className="req">*</span></label>
+                      <select 
+                        className="form-input" 
+                        value={newAcademicYear}
+                        onChange={e => setNewAcademicYear(e.target.value)}
+                      >
+                        <option>2026 - 2027</option>
+                        <option>2025 - 2026</option>
+                        <option>2024 - 2025</option>
+                      </select>
+                    </div>
+
+                    <div className="form-field">
+                      <label className="field-label">Assessment Name <span className="req">*</span></label>
+                      <input 
+                        type="text" 
+                        className="form-input" 
+                        placeholder="e.g. FA1, SA1, Mid-Term Exam"
+                        value={newName}
+                        onChange={e => setNewName(e.target.value)}
+                        required 
+                      />
+                    </div>
+                  </div>
+
+                  <div className="form-grid-3" style={{ marginTop: '14px' }}>
+                    <div className="form-field">
+                      <label className="field-label">Max Marks / Subject <span className="req">*</span></label>
+                      <input 
+                        type="number" 
+                        className="form-input" 
+                        placeholder="e.g. 100"
+                        value={maxMarks}
+                        onChange={e => setMaxMarks(Number(e.target.value))}
+                        min="1"
+                        required 
+                      />
+                    </div>
+
+                    <div className="form-field">
+                      <label className="field-label">Start Date <span className="req">*</span></label>
+                      <input 
+                        type="date" 
+                        className="form-input" 
+                        value={startDate}
+                        onChange={e => setStartDate(e.target.value)}
+                        required 
+                      />
+                    </div>
+
+                    <div className="form-field">
+                      <label className="field-label">End Date <span className="req">*</span></label>
+                      <input 
+                        type="date" 
+                        className="form-input" 
+                        value={endDate}
+                        onChange={e => setEndDate(e.target.value)}
+                        required 
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* SECTION 2: MULTI-SELECT CLASSES */}
+                <div className="form-section">
+                  <div className="section-title-row">
+                    <h4 className="section-title">
+                      <CheckSquare size={16} />
+                      <span>2. Applicable Classes (Standards / Grades)</span>
+                    </h4>
+                    <button 
+                      type="button" 
+                      className="select-all-btn" 
+                      onClick={handleSelectAllClasses}
+                    >
+                      {selectedClasses.length === AVAILABLE_CLASSES.length ? 'Deselect All' : 'Select All'}
+                    </button>
+                  </div>
+
+                  <div className="classes-multiselect-grid" style={{ marginTop: '10px' }}>
+                    {AVAILABLE_CLASSES.map(cls => {
+                      const isSelected = selectedClasses.includes(cls)
+                      return (
+                        <div 
+                          key={cls} 
+                          className={`class-checkbox-pill ${isSelected ? 'selected' : ''}`}
+                          onClick={() => toggleClassSelection(cls)}
+                        >
+                          <input 
+                            type="checkbox" 
+                            checked={isSelected}
+                            onChange={() => {}}
+                          />
+                          <span>{cls}</span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                {/* SECTION 3: GRADE DETAILS / RANGE PRESETS */}
+                <div className="form-section">
+                  <div className="section-title-row">
+                    <h4 className="section-title">
+                      <Sliders size={16} />
+                      <span>3. Grade Details & Range Presets</span>
+                    </h4>
+                    <button 
+                      type="button" 
+                      className="add-grade-btn"
+                      onClick={handleAddGradeRule}
+                    >
+                      <Plus size={14} /> Add Grade Level
+                    </button>
+                  </div>
+
+                  <div className="grade-rules-table-wrapper">
+                    <table className="grade-rules-table">
+                      <thead>
+                        <tr>
+                          <th style={{ width: '110px' }}>Grade</th>
+                          <th style={{ width: '120px' }}>From (Min)</th>
+                          <th style={{ width: '120px' }}>To (Max)</th>
+                          <th>Description / Remarks</th>
+                          <th style={{ width: '50px' }}></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {gradeRules.map((rule) => (
+                          <tr key={rule.id}>
+                            <td>
+                              <input 
+                                type="text" 
+                                className="rule-input grade-code"
+                                value={rule.grade}
+                                onChange={e => handleUpdateGradeRule(rule.id, 'grade', e.target.value)}
+                                placeholder="A+"
+                              />
+                            </td>
+                            <td>
+                              <input 
+                                type="number" 
+                                className="rule-input num"
+                                value={rule.fromMarks}
+                                onChange={e => handleUpdateGradeRule(rule.id, 'fromMarks', Number(e.target.value))}
+                                placeholder="0"
+                              />
+                            </td>
+                            <td>
+                              <input 
+                                type="number" 
+                                className="rule-input num"
+                                value={rule.toMarks}
+                                onChange={e => handleUpdateGradeRule(rule.id, 'toMarks', Number(e.target.value))}
+                                placeholder="100"
+                              />
+                            </td>
+                            <td>
+                              <input 
+                                type="text" 
+                                className="rule-input desc"
+                                value={rule.description || ''}
+                                onChange={e => handleUpdateGradeRule(rule.id, 'description', e.target.value)}
+                                placeholder="e.g. Outstanding Performance"
+                              />
+                            </td>
+                            <td>
+                              <button 
+                                type="button"
+                                className="rule-delete-btn"
+                                onClick={() => handleRemoveGradeRule(rule.id)}
+                                title="Remove Grade"
+                              >
+                                <X size={14} />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+              </div>
+
+              {/* MODAL FOOTER */}
+              <div className="modal-footer">
+                <button 
+                  type="button" 
+                  className="cancel-btn" 
+                  onClick={() => setShowModal(false)}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="submit-btn">
+                  <Save size={16} /> {editingAssessmentId ? 'Save Assessment Changes' : 'Create Assessment'}
+                </button>
+              </div>
+            </form>
+
+          </div>
+        </div>
+      )}
+
     </div>
   )
 }

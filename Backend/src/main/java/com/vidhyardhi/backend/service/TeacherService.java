@@ -8,9 +8,11 @@ import com.vidhyardhi.backend.entity.ClassSectionSubject;
 import com.vidhyardhi.backend.entity.Teacher;
 import com.vidhyardhi.backend.entity.User;
 import com.vidhyardhi.backend.enums.Role;
+import com.vidhyardhi.backend.entity.TeacherSubjectMapping;
 import com.vidhyardhi.backend.repository.AcademicYearRepository;
 import com.vidhyardhi.backend.repository.ClassSectionSubjectRepository;
 import com.vidhyardhi.backend.repository.TeacherRepository;
+import com.vidhyardhi.backend.repository.TeacherSubjectMappingRepository;
 import com.vidhyardhi.backend.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -35,6 +37,9 @@ public class TeacherService {
 
     @Autowired
     private ClassSectionSubjectRepository classSectionSubjectRepository;
+
+    @Autowired
+    private TeacherSubjectMappingRepository teacherSubjectMappingRepository;
 
     @Transactional
     public ApiResponse createTeacher(TeacherRequest request) {
@@ -63,6 +68,9 @@ public class TeacherService {
             for (ClassSectionSubject sub : subjects) {
                 sub.setTeacher(teacher);
                 classSectionSubjectRepository.save(sub);
+
+                TeacherSubjectMapping mapping = new TeacherSubjectMapping(teacher, sub);
+                teacherSubjectMappingRepository.save(mapping);
             }
         }
 
@@ -111,6 +119,9 @@ public class TeacherService {
                 }
             }
 
+            // Sync teacher_subject_mapping table
+            teacherSubjectMappingRepository.deleteByTeacherId(teacher.getId());
+
             // Assign new subjects
             List<ClassSectionSubject> incomingSubjects = classSectionSubjectRepository.findAllById(request.getClassSectionSubjectId());
             for (ClassSectionSubject sub : incomingSubjects) {
@@ -118,6 +129,8 @@ public class TeacherService {
                     sub.setTeacher(teacher);
                     classSectionSubjectRepository.save(sub);
                 }
+                TeacherSubjectMapping mapping = new TeacherSubjectMapping(teacher, sub);
+                teacherSubjectMappingRepository.save(mapping);
             }
         }
 
@@ -130,10 +143,17 @@ public class TeacherService {
 
         for (Teacher teacher : teachers) {
             User user = teacher.getUser();
-            List<Long> assignedSubjects = classSectionSubjectRepository.findByTeacherId(teacher.getId())
+            List<Long> assignedSubjects = teacherSubjectMappingRepository.findByTeacherId(teacher.getId())
                     .stream()
-                    .map(ClassSectionSubject::getId)
+                    .map(m -> m.getClassSectionSubject().getId())
                     .collect(Collectors.toList());
+
+            if (assignedSubjects.isEmpty()) {
+                assignedSubjects = classSectionSubjectRepository.findByTeacherId(teacher.getId())
+                        .stream()
+                        .map(ClassSectionSubject::getId)
+                        .collect(Collectors.toList());
+            }
 
             dtos.add(new TeacherResponseDto(
                     user != null ? user.getId() : null,

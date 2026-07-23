@@ -4,14 +4,19 @@ import com.vidhyardhi.backend.dto.ApiResponse;
 import com.vidhyardhi.backend.dto.SchoolClassRequest;
 import com.vidhyardhi.backend.dto.SchoolClassResponseDto;
 import com.vidhyardhi.backend.dto.SectionDetailDto;
+import com.vidhyardhi.backend.dto.SubjectDetailDto;
 import com.vidhyardhi.backend.entity.AcademicYear;
 import com.vidhyardhi.backend.entity.SchoolClass;
 import com.vidhyardhi.backend.entity.ClassSection;
 import com.vidhyardhi.backend.entity.ClassSectionSubject;
+import com.vidhyardhi.backend.entity.Subject;
+import com.vidhyardhi.backend.entity.Teacher;
 import com.vidhyardhi.backend.repository.AcademicYearRepository;
 import com.vidhyardhi.backend.repository.SchoolClassRepository;
 import com.vidhyardhi.backend.repository.ClassSectionRepository;
 import com.vidhyardhi.backend.repository.ClassSectionSubjectRepository;
+import com.vidhyardhi.backend.repository.SubjectRepository;
+import com.vidhyardhi.backend.repository.TeacherRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +41,52 @@ public class SchoolClassService {
     @Autowired
     private ClassSectionSubjectRepository classSectionSubjectRepository;
 
+    @Autowired
+    private TeacherRepository teacherRepository;
+
+    @Autowired
+    private SubjectRepository subjectRepository;
+
+    private Teacher resolveTeacher(Long teacherId) {
+        if (teacherId == null) return null;
+        return teacherRepository.findByUserIdOrId(teacherId).orElse(null);
+    }
+
+    private Subject resolveSubject(Object input) {
+        if (input == null) return null;
+        if (input instanceof Subject) return (Subject) input;
+        if (input instanceof Number) {
+            return subjectRepository.findById(((Number) input).longValue()).orElse(null);
+        }
+        if (input instanceof String) {
+            String str = ((String) input).trim();
+            try {
+                Long id = Long.parseLong(str);
+                Optional<Subject> byId = subjectRepository.findById(id);
+                if (byId.isPresent()) return byId.get();
+            } catch (NumberFormatException ignored) {}
+            return subjectRepository.findBySubjectName(str).orElse(null);
+        }
+        return null;
+    }
+
+    private List<Subject> extractSubjects(List<Long> subjectIds, List<Object> subjects) {
+        List<Subject> result = new ArrayList<>();
+        if (subjectIds != null) {
+            for (Long id : subjectIds) {
+                Subject s = resolveSubject(id);
+                if (s != null && !result.contains(s)) result.add(s);
+            }
+        }
+        if (subjects != null) {
+            for (Object item : subjects) {
+                Subject s = resolveSubject(item);
+                if (s != null && !result.contains(s)) result.add(s);
+            }
+        }
+        return result;
+    }
+
     @Transactional
     public ApiResponse createSchoolClass(SchoolClassRequest request) {
         Optional<AcademicYear> academicYearOpt = academicYearRepository.findById(request.getAcademicYearId());
@@ -55,43 +106,83 @@ public class SchoolClassService {
                           (request.getSections() != null && !request.getSections().isEmpty());
         }
 
-        SchoolClass schoolClass = new SchoolClass(academicYear, request.getName(), request.getIsActive(), request.getIsSame(), hasSections);
+        Teacher classTeacher = resolveTeacher(request.getTeacherId());
+        SchoolClass schoolClass = new SchoolClass(academicYear, request.getName(), request.getIsActive(), request.getIsSame(), hasSections, classTeacher);
         schoolClass = schoolClassRepository.save(schoolClass);
 
         if (Boolean.FALSE.equals(hasSections)) {
-            // No sections: attach subjects directly to schoolClass with null classSection
-            if (request.getSubjects() != null) {
-                for (String subjectName : request.getSubjects()) {
-                    ClassSectionSubject classSectionSubject = new ClassSectionSubject(null, schoolClass, academicYear, subjectName, null, true);
-                    classSectionSubjectRepository.save(classSectionSubject);
+            // No sections: attach subjects directly to schoolClass
+            List<Subject> targetSubjects = extractSubjects(request.getSubjectIds(), request.getSubjects());
+            if (request.getSubjectDetails() != null && !request.getSubjectDetails().isEmpty()) {
+                for (SubjectDetailDto subDto : request.getSubjectDetails()) {
+                    Subject subject = subDto.getSubjectId() != null ? resolveSubject(subDto.getSubjectId()) : resolveSubject(subDto.getSubjectName());
+                    Teacher teacher = resolveTeacher(subDto.getTeacherId());
+                    if (subject != null) {
+                        ClassSectionSubject css = new ClassSectionSubject(null, schoolClass, academicYear, subject, teacher, true);
+                        classSectionSubjectRepository.save(css);
+                    }
+                }
+            } else {
+                for (Subject subject : targetSubjects) {
+                    ClassSectionSubject css = new ClassSectionSubject(null, schoolClass, academicYear, subject, null, true);
+                    classSectionSubjectRepository.save(css);
                 }
             }
         } else if (Boolean.TRUE.equals(request.getIsSame())) {
-            // is_same = true logic
+            // is_same = true
             if (request.getSectionNames() != null) {
+                List<Subject> targetSubjects = extractSubjects(request.getSubjectIds(), request.getSubjects());
                 for (String sectionName : request.getSectionNames()) {
                     ClassSection classSection = new ClassSection(academicYear, schoolClass, sectionName, true);
                     classSection = classSectionRepository.save(classSection);
 
-                    if (request.getSubjects() != null) {
-                        for (String subjectName : request.getSubjects()) {
-                            ClassSectionSubject classSectionSubject = new ClassSectionSubject(classSection, schoolClass, academicYear, subjectName, null, true);
-                            classSectionSubjectRepository.save(classSectionSubject);
+                    SectionDetailDto matchedSec = (request.getSections() != null)
+                            ? request.getSections().stream().filter(s -> s.getSectionName().equals(sectionName)).findFirst().orElse(null)
+                            : null;
+
+                    if (request.getSubjectDetails() != null && !request.getSubjectDetails().isEmpty()) {
+                        for (SubjectDetailDto subDto : request.getSubjectDetails()) {
+                            Subject subject = subDto.getSubjectId() != null ? resolveSubject(subDto.getSubjectId()) : resolveSubject(subDto.getSubjectName());
+                            Teacher teacher = resolveTeacher(subDto.getTeacherId());
+                            if (subject != null) {
+                                ClassSectionSubject css = new ClassSectionSubject(classSection, schoolClass, academicYear, subject, teacher, true);
+                                classSectionSubjectRepository.save(css);
+                            }
+                        }
+                    } else {
+                        for (Subject subject : targetSubjects) {
+                            Long teacherId = matchedSec != null ? matchedSec.getTeacherId() : null;
+                            Teacher teacher = resolveTeacher(teacherId);
+                            ClassSectionSubject css = new ClassSectionSubject(classSection, schoolClass, academicYear, subject, teacher, true);
+                            classSectionSubjectRepository.save(css);
                         }
                     }
                 }
             }
         } else {
-            // is_same = false logic
+            // is_same = false
             if (request.getSections() != null) {
                 for (SectionDetailDto secDto : request.getSections()) {
                     ClassSection classSection = new ClassSection(academicYear, schoolClass, secDto.getSectionName(), true);
                     classSection = classSectionRepository.save(classSection);
 
-                    if (secDto.getSubjects() != null) {
-                        for (String subjectName : secDto.getSubjects()) {
-                            ClassSectionSubject classSectionSubject = new ClassSectionSubject(classSection, schoolClass, academicYear, subjectName, null, true);
-                            classSectionSubjectRepository.save(classSectionSubject);
+                    Teacher secTeacher = resolveTeacher(secDto.getTeacherId());
+                    List<Subject> secSubjects = extractSubjects(secDto.getSubjectIds(), secDto.getSubjects());
+
+                    if (secDto.getSubjectDetails() != null && !secDto.getSubjectDetails().isEmpty()) {
+                        for (SubjectDetailDto subDto : secDto.getSubjectDetails()) {
+                            Subject subject = subDto.getSubjectId() != null ? resolveSubject(subDto.getSubjectId()) : resolveSubject(subDto.getSubjectName());
+                            Long tId = subDto.getTeacherId() != null ? subDto.getTeacherId() : secDto.getTeacherId();
+                            Teacher teacher = resolveTeacher(tId);
+                            if (subject != null) {
+                                ClassSectionSubject css = new ClassSectionSubject(classSection, schoolClass, academicYear, subject, teacher, true);
+                                classSectionSubjectRepository.save(css);
+                            }
+                        }
+                    } else {
+                        for (Subject subject : secSubjects) {
+                            ClassSectionSubject css = new ClassSectionSubject(classSection, schoolClass, academicYear, subject, secTeacher, true);
+                            classSectionSubjectRepository.save(css);
                         }
                     }
                 }
@@ -114,6 +205,7 @@ public class SchoolClassService {
         if (request.getIsActive() != null) schoolClass.setIsActive(request.getIsActive());
         if (request.getIsSame() != null) schoolClass.setIsSame(request.getIsSame());
         if (request.getHasSections() != null) schoolClass.setHasSections(request.getHasSections());
+        if (request.getTeacherId() != null) schoolClass.setClassTeacher(resolveTeacher(request.getTeacherId()));
 
         if (request.getAcademicYearId() != null && !request.getAcademicYearId().equals(schoolClass.getAcademicYear().getId())) {
             Optional<AcademicYear> academicYearOpt = academicYearRepository.findById(request.getAcademicYearId());
@@ -123,48 +215,45 @@ public class SchoolClassService {
 
         schoolClassRepository.save(schoolClass);
 
-        // Smart sync sections & subjects based on hasSections and isSame
         List<ClassSection> existingSections = classSectionRepository.findBySchoolClassId(schoolClass.getId());
 
         if (Boolean.FALSE.equals(schoolClass.getHasSections())) {
-            // Deactivate all sections for this class
             for (ClassSection existing : existingSections) {
                 existing.setIsActive(false);
                 classSectionRepository.save(existing);
             }
 
-            if (request.getSubjects() != null) {
-                List<ClassSectionSubject> existingSubjects = classSectionSubjectRepository.findBySchoolClassId(schoolClass.getId());
-                for (ClassSectionSubject sub : existingSubjects) {
-                    if (!request.getSubjects().contains(sub.getSectionSubjectName())) {
-                        sub.setIsActive(false);
+            List<Subject> incomingSubjects = extractSubjects(request.getSubjectIds(), request.getSubjects());
+            List<ClassSectionSubject> existingSubjects = classSectionSubjectRepository.findBySchoolClassId(schoolClass.getId());
+
+            for (ClassSectionSubject sub : existingSubjects) {
+                if (sub.getSubject() != null && !incomingSubjects.contains(sub.getSubject())) {
+                    sub.setIsActive(false);
+                    classSectionSubjectRepository.save(sub);
+                }
+            }
+
+            for (Subject newSubEntity : incomingSubjects) {
+                ClassSectionSubject sub = existingSubjects.stream()
+                        .filter(s -> s.getSubject() != null && s.getSubject().getId().equals(newSubEntity.getId())).findFirst().orElse(null);
+                if (sub != null) {
+                    if (!sub.getIsActive()) {
+                        sub.setIsActive(true);
                         classSectionSubjectRepository.save(sub);
                     }
-                }
-                for (String newSubjectName : request.getSubjects()) {
-                    ClassSectionSubject sub = existingSubjects.stream()
-                            .filter(s -> s.getSectionSubjectName().equals(newSubjectName)).findFirst().orElse(null);
-                    if (sub != null) {
-                        if (!sub.getIsActive()) {
-                            sub.setIsActive(true);
-                            classSectionSubjectRepository.save(sub);
-                        }
-                    } else {
-                        ClassSectionSubject newSub = new ClassSectionSubject(null, schoolClass, schoolClass.getAcademicYear(), newSubjectName, null, true);
-                        classSectionSubjectRepository.save(newSub);
-                    }
+                } else {
+                    ClassSectionSubject newCss = new ClassSectionSubject(null, schoolClass, schoolClass.getAcademicYear(), newSubEntity, null, true);
+                    classSectionSubjectRepository.save(newCss);
                 }
             }
         } else if (Boolean.TRUE.equals(request.getIsSame())) {
             if (request.getSectionNames() != null) {
-                // Deactivate omitted sections
                 for (ClassSection existing : existingSections) {
                     if (!request.getSectionNames().contains(existing.getSectionName())) {
                         existing.setIsActive(false);
                         classSectionRepository.save(existing);
                     }
                 }
-                // Add or reactivate sections
                 for (String newSectionName : request.getSectionNames()) {
                     ClassSection sec = existingSections.stream()
                             .filter(s -> s.getSectionName().equals(newSectionName)).findFirst().orElse(null);
@@ -179,45 +268,47 @@ public class SchoolClassService {
                     }
                 }
 
-                // Sync subjects uniformly
-                if (request.getSubjects() != null) {
-                    List<ClassSection> activeSections = classSectionRepository.findBySchoolClassIdAndIsActiveTrue(schoolClass.getId());
-                    List<ClassSectionSubject> existingSubjects = classSectionSubjectRepository.findByClassSectionIn(activeSections);
+                List<Subject> incomingSubjects = extractSubjects(request.getSubjectIds(), request.getSubjects());
+                List<ClassSection> activeSections = classSectionRepository.findBySchoolClassIdAndIsActiveTrue(schoolClass.getId());
+                List<ClassSectionSubject> existingSubjects = classSectionSubjectRepository.findByClassSectionIn(activeSections);
 
-                    for (ClassSection activeSec : activeSections) {
-                        List<ClassSectionSubject> subjectsForSec = existingSubjects.stream()
-                                .filter(s -> s.getClassSection() != null && s.getClassSection().getId().equals(activeSec.getId())).collect(Collectors.toList());
-                        
-                        for (ClassSectionSubject existingSub : subjectsForSec) {
-                            if (!request.getSubjects().contains(existingSub.getSectionSubjectName())) {
-                                existingSub.setIsActive(false);
-                                classSectionSubjectRepository.save(existingSub);
-                            }
+                for (ClassSection activeSec : activeSections) {
+                    List<ClassSectionSubject> subjectsForSec = existingSubjects.stream()
+                            .filter(s -> s.getClassSection() != null && s.getClassSection().getId().equals(activeSec.getId())).collect(Collectors.toList());
+
+                    for (ClassSectionSubject existingSub : subjectsForSec) {
+                        if (existingSub.getSubject() != null && !incomingSubjects.contains(existingSub.getSubject())) {
+                            existingSub.setIsActive(false);
+                            classSectionSubjectRepository.save(existingSub);
                         }
+                    }
 
-                        for (String newSubjectName : request.getSubjects()) {
-                            ClassSectionSubject sub = subjectsForSec.stream()
-                                    .filter(s -> s.getSectionSubjectName().equals(newSubjectName)).findFirst().orElse(null);
-                            if (sub != null) {
-                                if (!sub.getIsActive()) {
-                                    sub.setIsActive(true);
-                                    classSectionSubjectRepository.save(sub);
-                                }
-                            } else {
-                                ClassSectionSubject newSub = new ClassSectionSubject(activeSec, schoolClass, schoolClass.getAcademicYear(), newSubjectName, null, true);
-                                classSectionSubjectRepository.save(newSub);
+                    SectionDetailDto matchedSec = (request.getSections() != null)
+                            ? request.getSections().stream().filter(s -> s.getSectionName().equals(activeSec.getSectionName())).findFirst().orElse(null)
+                            : null;
+
+                    for (Subject newSubEntity : incomingSubjects) {
+                        Teacher teacher = matchedSec != null ? resolveTeacher(matchedSec.getTeacherId()) : null;
+                        ClassSectionSubject sub = subjectsForSec.stream()
+                                .filter(s -> s.getSubject() != null && s.getSubject().getId().equals(newSubEntity.getId())).findFirst().orElse(null);
+                        if (sub != null) {
+                            if (!sub.getIsActive() || teacher != null) {
+                                sub.setIsActive(true);
+                                if (teacher != null) sub.setTeacher(teacher);
+                                classSectionSubjectRepository.save(sub);
                             }
+                        } else {
+                            ClassSectionSubject newCss = new ClassSectionSubject(activeSec, schoolClass, schoolClass.getAcademicYear(), newSubEntity, teacher, true);
+                            classSectionSubjectRepository.save(newCss);
                         }
                     }
                 }
             }
         } else {
-            // is_same = false
             if (request.getSections() != null) {
                 List<String> incomingSectionNames = request.getSections().stream()
                         .map(SectionDetailDto::getSectionName).collect(Collectors.toList());
 
-                // Deactivate omitted sections
                 for (ClassSection existing : existingSections) {
                     if (!incomingSectionNames.contains(existing.getSectionName())) {
                         existing.setIsActive(false);
@@ -225,7 +316,6 @@ public class SchoolClassService {
                     }
                 }
 
-                // Add or reactivate sections, and sync their specific subjects
                 List<ClassSectionSubject> existingSubjects = classSectionSubjectRepository.findByClassSectionIn(existingSections);
 
                 for (SectionDetailDto secDto : request.getSections()) {
@@ -241,31 +331,32 @@ public class SchoolClassService {
                         sec = classSectionRepository.save(sec);
                     }
 
-                    // Sync subjects for this specific section
-                    if (secDto.getSubjects() != null) {
-                        final Long currentSecId = sec.getId();
-                        List<ClassSectionSubject> subjectsForSec = existingSubjects.stream()
-                                .filter(s -> s.getClassSection() != null && s.getClassSection().getId().equals(currentSecId)).collect(Collectors.toList());
+                    Teacher secTeacher = resolveTeacher(secDto.getTeacherId());
+                    List<Subject> incomingSecSubjects = extractSubjects(secDto.getSubjectIds(), secDto.getSubjects());
 
-                        for (ClassSectionSubject existingSub : subjectsForSec) {
-                            if (!secDto.getSubjects().contains(existingSub.getSectionSubjectName())) {
-                                existingSub.setIsActive(false);
-                                classSectionSubjectRepository.save(existingSub);
-                            }
+                    final Long currentSecId = sec.getId();
+                    List<ClassSectionSubject> subjectsForSec = existingSubjects.stream()
+                            .filter(s -> s.getClassSection() != null && s.getClassSection().getId().equals(currentSecId)).collect(Collectors.toList());
+
+                    for (ClassSectionSubject existingSub : subjectsForSec) {
+                        if (existingSub.getSubject() != null && !incomingSecSubjects.contains(existingSub.getSubject())) {
+                            existingSub.setIsActive(false);
+                            classSectionSubjectRepository.save(existingSub);
                         }
+                    }
 
-                        for (String newSubjectName : secDto.getSubjects()) {
-                            ClassSectionSubject sub = subjectsForSec.stream()
-                                    .filter(s -> s.getSectionSubjectName().equals(newSubjectName)).findFirst().orElse(null);
-                            if (sub != null) {
-                                if (!sub.getIsActive()) {
-                                    sub.setIsActive(true);
-                                    classSectionSubjectRepository.save(sub);
-                                }
-                            } else {
-                                ClassSectionSubject newSub = new ClassSectionSubject(sec, schoolClass, schoolClass.getAcademicYear(), newSubjectName, null, true);
-                                classSectionSubjectRepository.save(newSub);
+                    for (Subject newSubEntity : incomingSecSubjects) {
+                        ClassSectionSubject sub = subjectsForSec.stream()
+                                .filter(s -> s.getSubject() != null && s.getSubject().getId().equals(newSubEntity.getId())).findFirst().orElse(null);
+                        if (sub != null) {
+                            if (!sub.getIsActive() || secTeacher != null) {
+                                sub.setIsActive(true);
+                                if (secTeacher != null) sub.setTeacher(secTeacher);
+                                classSectionSubjectRepository.save(sub);
                             }
+                        } else {
+                            ClassSectionSubject newCss = new ClassSectionSubject(sec, schoolClass, schoolClass.getAcademicYear(), newSubEntity, secTeacher, true);
+                            classSectionSubjectRepository.save(newCss);
                         }
                     }
                 }
@@ -289,23 +380,68 @@ public class SchoolClassService {
 
             List<String> flatSectionNames = null;
             List<String> flatSubjects = null;
+            List<SubjectDetailDto> flatSubjectDetails = null;
             List<SectionDetailDto> nestedSections = null;
 
             if (Boolean.FALSE.equals(sc.getHasSections())) {
-                flatSubjects = activeSubjects.stream().map(ClassSectionSubject::getSectionSubjectName).distinct().collect(Collectors.toList());
+                flatSubjects = activeSubjects.stream()
+                        .filter(sub -> sub.getSubject() != null)
+                        .map(sub -> sub.getSubject().getSubjectName())
+                        .distinct().collect(Collectors.toList());
+
+                flatSubjectDetails = activeSubjects.stream()
+                        .filter(sub -> sub.getSubject() != null)
+                        .map(sub -> new SubjectDetailDto(
+                                sub.getSubject().getId(),
+                                sub.getSubject().getSubjectName(),
+                                sub.getTeacher() != null ? (sub.getTeacher().getUser() != null ? sub.getTeacher().getUser().getId() : sub.getTeacher().getId()) : null,
+                                sub.getTeacher() != null && sub.getTeacher().getUser() != null ? sub.getTeacher().getUser().getFirstName() + " " + sub.getTeacher().getUser().getLastName() : null
+                        )).collect(Collectors.toList());
             } else if (Boolean.TRUE.equals(sc.getIsSame())) {
                 flatSectionNames = activeSections.stream().map(ClassSection::getSectionName).collect(Collectors.toList());
-                flatSubjects = activeSubjects.stream().map(ClassSectionSubject::getSectionSubjectName).distinct().collect(Collectors.toList());
+                flatSubjects = activeSubjects.stream()
+                        .filter(sub -> sub.getSubject() != null)
+                        .map(sub -> sub.getSubject().getSubjectName())
+                        .distinct().collect(Collectors.toList());
+
+                flatSubjectDetails = activeSubjects.stream()
+                        .filter(sub -> sub.getSubject() != null)
+                        .map(sub -> new SubjectDetailDto(
+                                sub.getSubject().getId(),
+                                sub.getSubject().getSubjectName(),
+                                sub.getTeacher() != null ? (sub.getTeacher().getUser() != null ? sub.getTeacher().getUser().getId() : sub.getTeacher().getId()) : null,
+                                sub.getTeacher() != null && sub.getTeacher().getUser() != null ? sub.getTeacher().getUser().getFirstName() + " " + sub.getTeacher().getUser().getLastName() : null
+                        )).distinct().collect(Collectors.toList());
             } else {
                 nestedSections = new ArrayList<>();
                 for (ClassSection sec : activeSections) {
-                    List<String> secSubs = activeSubjects.stream()
+                    List<ClassSectionSubject> secSubjectEntities = activeSubjects.stream()
                             .filter(sub -> sub.getClassSection() != null && sub.getClassSection().getId().equals(sec.getId()))
-                            .map(ClassSectionSubject::getSectionSubjectName)
                             .collect(Collectors.toList());
-                    nestedSections.add(new SectionDetailDto(sec.getSectionName(), secSubs));
+
+                    List<Object> secSubs = secSubjectEntities.stream()
+                            .filter(sub -> sub.getSubject() != null)
+                            .map(sub -> (Object) sub.getSubject().getId())
+                            .collect(Collectors.toList());
+
+                    List<SubjectDetailDto> secSubDetails = secSubjectEntities.stream()
+                            .filter(sub -> sub.getSubject() != null)
+                            .map(sub -> new SubjectDetailDto(
+                                    sub.getSubject().getId(),
+                                    sub.getSubject().getSubjectName(),
+                                    sub.getTeacher() != null ? (sub.getTeacher().getUser() != null ? sub.getTeacher().getUser().getId() : sub.getTeacher().getId()) : null,
+                                    sub.getTeacher() != null && sub.getTeacher().getUser() != null ? sub.getTeacher().getUser().getFirstName() + " " + sub.getTeacher().getUser().getLastName() : null
+                            )).collect(Collectors.toList());
+
+                    Teacher secTeacher = secSubjectEntities.stream().map(ClassSectionSubject::getTeacher).filter(t -> t != null).findFirst().orElse(null);
+                    Long secTeacherId = secTeacher != null ? (secTeacher.getUser() != null ? secTeacher.getUser().getId() : secTeacher.getId()) : null;
+
+                    nestedSections.add(new SectionDetailDto(sec.getSectionName(), secTeacherId, secSubs, secSubDetails));
                 }
             }
+
+            Long teacherId = sc.getClassTeacher() != null ? (sc.getClassTeacher().getUser() != null ? sc.getClassTeacher().getUser().getId() : sc.getClassTeacher().getId()) : null;
+            String teacherName = sc.getClassTeacher() != null && sc.getClassTeacher().getUser() != null ? sc.getClassTeacher().getUser().getFirstName() + " " + sc.getClassTeacher().getUser().getLastName() : null;
 
             return new SchoolClassResponseDto(
                     sc.getId(),
@@ -314,8 +450,11 @@ public class SchoolClassService {
                     sc.getIsActive(),
                     sc.getIsSame(),
                     sc.getHasSections() != null ? sc.getHasSections() : true,
+                    teacherId,
+                    teacherName,
                     flatSectionNames,
                     flatSubjects,
+                    flatSubjectDetails,
                     nestedSections
             );
         }).collect(Collectors.toList());

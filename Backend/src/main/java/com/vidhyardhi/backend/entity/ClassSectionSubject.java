@@ -22,11 +22,12 @@ public class ClassSectionSubject {
     @JoinColumn(name = "academic_year_id")
     private AcademicYear academicYear;
 
-    @Column(name = "section_subject_name")
-    private String sectionSubjectName;
+    @ManyToOne
+    @JoinColumn(name = "subject_id")
+    private Subject subject;
 
     @ManyToOne
-    @JoinColumn(name = "teacher_id")
+    @JoinColumn(name = "class_teacher_id")
     private Teacher teacher;
 
     @Column(name = "is_active")
@@ -34,20 +35,20 @@ public class ClassSectionSubject {
 
     public ClassSectionSubject() {}
 
-    public ClassSectionSubject(ClassSection classSection, AcademicYear academicYear, String sectionSubjectName, Teacher teacher, Boolean isActive) {
+    public ClassSectionSubject(ClassSection classSection, AcademicYear academicYear, Subject subject, Teacher teacher, Boolean isActive) {
         this.classSection = classSection;
         this.schoolClass = classSection != null ? classSection.getSchoolClass() : null;
         this.academicYear = academicYear;
-        this.sectionSubjectName = sectionSubjectName;
+        this.subject = subject;
         this.teacher = teacher;
         this.isActive = isActive;
     }
 
-    public ClassSectionSubject(ClassSection classSection, SchoolClass schoolClass, AcademicYear academicYear, String sectionSubjectName, Teacher teacher, Boolean isActive) {
+    public ClassSectionSubject(ClassSection classSection, SchoolClass schoolClass, AcademicYear academicYear, Subject subject, Teacher teacher, Boolean isActive) {
         this.classSection = classSection;
         this.schoolClass = schoolClass;
         this.academicYear = academicYear;
-        this.sectionSubjectName = sectionSubjectName;
+        this.subject = subject;
         this.teacher = teacher;
         this.isActive = isActive;
     }
@@ -64,8 +65,8 @@ public class ClassSectionSubject {
     public AcademicYear getAcademicYear() { return academicYear; }
     public void setAcademicYear(AcademicYear academicYear) { this.academicYear = academicYear; }
 
-    public String getSectionSubjectName() { return sectionSubjectName; }
-    public void setSectionSubjectName(String sectionSubjectName) { this.sectionSubjectName = sectionSubjectName; }
+    public Subject getSubject() { return subject; }
+    public void setSubject(Subject subject) { this.subject = subject; }
 
     public Teacher getTeacher() { return teacher; }
     public void setTeacher(Teacher teacher) { this.teacher = teacher; }

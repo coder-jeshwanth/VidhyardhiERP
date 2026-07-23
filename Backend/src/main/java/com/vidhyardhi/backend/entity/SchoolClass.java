@@ -25,6 +25,10 @@ public class SchoolClass {
     @Column(name = "has_sections")
     private Boolean hasSections;
 
+    @ManyToOne
+    @JoinColumn(name = "class_teacher_id")
+    private Teacher classTeacher;
+
     public SchoolClass() {}
 
     public SchoolClass(AcademicYear academicYear, String name, Boolean isActive, Boolean isSame) {
@@ -41,6 +45,15 @@ public class SchoolClass {
         this.isActive = isActive;
         this.isSame = isSame;
         this.hasSections = hasSections;
+    }
+
+    public SchoolClass(AcademicYear academicYear, String name, Boolean isActive, Boolean isSame, Boolean hasSections, Teacher classTeacher) {
+        this.academicYear = academicYear;
+        this.name = name;
+        this.isActive = isActive;
+        this.isSame = isSame;
+        this.hasSections = hasSections;
+        this.classTeacher = classTeacher;
     }
 
     public Long getId() { return id; }
@@ -60,4 +73,7 @@ public class SchoolClass {
 
     public Boolean getHasSections() { return hasSections; }
     public void setHasSections(Boolean hasSections) { this.hasSections = hasSections; }
+
+    public Teacher getClassTeacher() { return classTeacher; }
+    public void setClassTeacher(Teacher classTeacher) { this.classTeacher = classTeacher; }
 }

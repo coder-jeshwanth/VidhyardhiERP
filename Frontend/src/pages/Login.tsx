@@ -4,30 +4,48 @@ import '../styles/Login.css'
 
 export default function Login() {
   const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [showPassword, setShowPassword] = useState(false)
+  const [otp, setOtp] = useState('')
+  const [otpSent, setOtpSent] = useState(false)
   const [error, setError] = useState('')
   const navigate = useNavigate()
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleSendOtp = (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
-    
-    // Hardcoded logic
-    if (email === 'admin@vidhyardhi.com' && password === 'admin123') {
-      navigate('/admin')
-    } else if (email === 'teacher@vidhyardhi.com' && password === 'teacher123') {
-      navigate('/teacher')
-    } else if (email === 'parent@vidhyardhi.com' && password === 'parent123') {
-      navigate('/parent')
-    } else {
-      setError('Invalid email or password. Please try again.')
+
+    if (!email) {
+      setError('Please enter your email address.')
+      return
     }
+
+    setOtpSent(true)
   }
 
-  const handleForgotPassword = () => {
-    console.log('Forgot password clicked')
-    // Add forgot password logic
+  const handleEditEmail = () => {
+    setError('')
+    setOtp('')
+    setOtpSent(false)
+  }
+
+  const handleVerifyOtp = (e: React.FormEvent) => {
+    e.preventDefault()
+    setError('')
+
+    // Demo OTP flow
+    if (otp !== '123456') {
+      setError('Invalid OTP. Please try again.')
+      return
+    }
+
+    if (email === 'admin@vidhyardhi.com') {
+      navigate('/admin')
+    } else if (email === 'teacher@vidhyardhi.com') {
+      navigate('/teacher')
+    } else if (email === 'parent@vidhyardhi.com') {
+      navigate('/parent')
+    } else {
+      setError('Invalid email address. Please try again.')
+    }
   }
 
   return (
@@ -39,7 +57,7 @@ export default function Login() {
         </div>
 
         {/* Form Section */}
-        <form onSubmit={handleLogin} className="login-form">
+        <form onSubmit={otpSent ? handleVerifyOtp : handleSendOtp} className="login-form">
           <h2 className="login-title">Welcome Back</h2>
           <p className="login-subtitle">Sign in to your account to continue</p>
           
@@ -61,51 +79,46 @@ export default function Login() {
               placeholder="Enter your email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              disabled={otpSent}
               required
             />
           </div>
 
-          {/* Password Input */}
-          <div className="form-group">
-            <label htmlFor="password" className="form-label">
-              Password
-            </label>
-            <div className="password-input-wrapper">
+          {otpSent && (
+            <div className="form-group otp-group">
+              <label htmlFor="otp" className="form-label">
+                OTP
+              </label>
               <input
-                type={showPassword ? 'text' : 'password'}
-                id="password"
+                type="text"
+                id="otp"
                 className="form-input"
-                placeholder="Enter your password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter the OTP"
+                value={otp}
+                onChange={(e) => setOtp(e.target.value)}
                 required
               />
               <button
                 type="button"
-                className="password-toggle"
-                onClick={() => setShowPassword(!showPassword)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="edit-email-link"
+                onClick={handleEditEmail}
               >
-                {showPassword ? '👁️' : '👁️‍🗨️'}
+                Edit email address
               </button>
             </div>
-          </div>
+          )}
 
-          {/* Forgot Password Link */}
-          <div className="forgot-password-section">
-            <button
-              type="button"
-              className="forgot-password-link"
-              onClick={handleForgotPassword}
-            >
-              Forgot Password?
-            </button>
+          <div className="login-actions">
+            {!otpSent ? (
+              <button type="submit" className="login-button">
+                Send OTP
+              </button>
+            ) : (
+              <button type="submit" className="login-button">
+                Verify OTP
+              </button>
+            )}
           </div>
-
-          {/* Login Button */}
-          <button type="submit" className="login-button">
-            Sign In
-          </button>
         </form>
 
         {/* Footer */}

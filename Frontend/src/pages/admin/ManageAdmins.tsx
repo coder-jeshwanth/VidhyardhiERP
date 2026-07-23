@@ -8,12 +8,14 @@ interface Admin {
   email: string
   status: 'active' | 'inactive'
   phone?: string
+  gender?: string
+  dateOfBirth?: string
 }
 
 const initialMockAdmins: Admin[] = [
-  { id: 'ADM-001', name: 'Super Admin', email: 'admin@vidhyardhi.edu', status: 'active', phone: '123-456-7890' },
-  { id: 'ADM-002', name: 'System Manager', email: 'sysadmin@vidhyardhi.edu', status: 'active', phone: '987-654-3210' },
-  { id: 'ADM-003', name: 'Data Entry', email: 'data@vidhyardhi.edu', status: 'inactive', phone: '555-123-4567' },
+  { id: 'ADM-001', name: 'Super Admin', email: 'admin@vidhyardhi.edu', status: 'active', phone: '123-456-7890', gender: 'Male', dateOfBirth: '1985-04-12' },
+  { id: 'ADM-002', name: 'System Manager', email: 'sysadmin@vidhyardhi.edu', status: 'active', phone: '987-654-3210', gender: 'Female', dateOfBirth: '1988-09-23' },
+  { id: 'ADM-003', name: 'Data Entry', email: 'data@vidhyardhi.edu', status: 'inactive', phone: '555-123-4567', gender: 'Other', dateOfBirth: '1992-01-18' },
 ]
 
 export default function ManageAdmins() {
@@ -30,7 +32,8 @@ export default function ManageAdmins() {
     idNo: '',
     email: '',
     phone: '',
-    status: 'active'
+    gender: '',
+    dateOfBirth: ''
   })
 
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -45,7 +48,8 @@ export default function ManageAdmins() {
       idNo: admin.id,
       email: admin.email,
       phone: admin.phone || '',
-      status: admin.status
+      gender: admin.gender || '',
+      dateOfBirth: admin.dateOfBirth || ''
     })
     setEditingAdmin(admin)
     setShowModal(true)
@@ -72,7 +76,9 @@ export default function ManageAdmins() {
             id: formData.idNo || a.id,
             email: formData.email,
             phone: formData.phone,
-            status: formData.status as 'active' | 'inactive'
+            gender: formData.gender,
+            dateOfBirth: formData.dateOfBirth,
+            status: a.status
           }
         }
         return a
@@ -84,7 +90,9 @@ export default function ManageAdmins() {
         name: `${formData.firstName} ${formData.lastName}`.trim() || 'New Admin',
         email: formData.email,
         phone: formData.phone,
-        status: formData.status as 'active' | 'inactive'
+        gender: formData.gender,
+        dateOfBirth: formData.dateOfBirth,
+        status: 'active'
       }
       setAdmins([...admins, newAdmin])
     }
@@ -100,7 +108,8 @@ export default function ManageAdmins() {
       idNo: '',
       email: '',
       phone: '',
-      status: 'active'
+      gender: '',
+      dateOfBirth: ''
     })
   }
 
@@ -112,6 +121,12 @@ export default function ManageAdmins() {
   const totalAdmins = admins.length
   const activeAdmins = admins.filter(a => a.status === 'active').length
   const inactiveAdmins = admins.filter(a => a.status === 'inactive').length
+
+  const handleToggleAdminStatus = (user: Admin, e: React.MouseEvent) => {
+    e.stopPropagation()
+    const nextStatus: 'active' | 'inactive' = user.status === 'active' ? 'inactive' : 'active'
+    setAdmins(admins.map(a => a.id === user.id ? { ...a, status: nextStatus } : a))
+  }
 
   const renderTableRow = (user: Admin) => {
     return (
@@ -125,15 +140,45 @@ export default function ManageAdmins() {
         <td>{user.id}</td>
         <td>{user.email}</td>
         <td>{user.phone || '-'}</td>
+        <td>{user.gender || '-'}</td>
+        <td>{user.dateOfBirth || '-'}</td>
         <td>
-          <span className={`status-badge ${user.status}`}>
-            {user.status}
-          </span>
+          <button 
+            type="button"
+            className={`toggle-switch-btn ${user.status === 'active' ? 'active' : 'inactive'}`}
+            onClick={(e) => handleToggleAdminStatus(user, e)}
+            title={user.status === 'active' ? 'Click to deactivate' : 'Click to activate'}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              width: '44px',
+              height: '24px',
+              borderRadius: '12px',
+              backgroundColor: user.status === 'active' ? '#10b981' : '#cbd5e1',
+              padding: '2px',
+              border: 'none',
+              cursor: 'pointer',
+              transition: 'background-color 0.2s ease',
+              position: 'relative'
+            }}
+          >
+            <span 
+              style={{
+                width: '20px',
+                height: '20px',
+                borderRadius: '50%',
+                backgroundColor: '#ffffff',
+                boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
+                transform: user.status === 'active' ? 'translateX(20px)' : 'translateX(0px)',
+                transition: 'transform 0.2s ease'
+              }}
+            />
+          </button>
         </td>
-        <td>
-          <div className="action-buttons">
-            <button className="action-btn edit" title="Edit Admin" onClick={() => handleEditClick(user)}><Edit2 size={16} /></button>
-            <button className="action-btn delete" title="Delete Admin" onClick={() => handleDeleteClick(user)}><Trash2 size={16} /></button>
+        <td className="actions-cell">
+          <div className="user-action-buttons">
+            <button className="user-action-btn edit" title="Edit Admin" onClick={() => handleEditClick(user)}><Edit2 size={14} /></button>
+            <button className="user-action-btn delete" title="Delete Admin" onClick={() => handleDeleteClick(user)}><Trash2 size={14} /></button>
           </div>
         </td>
       </tr>
@@ -144,7 +189,7 @@ export default function ManageAdmins() {
     <div className="manage-users-container">
       {/* Professional Stats Cards */}
       <div className="stats-cards-container">
-        <div className="stat-card">
+        <div className="stat-card total-admins-card">
           <div className="stat-card-icon-wrapper primary">
             <Shield className="stat-card-icon" />
           </div>
@@ -152,6 +197,10 @@ export default function ManageAdmins() {
             <span className="stat-card-title">Total Admins</span>
             <span className="stat-card-value">{totalAdmins}</span>
           </div>
+          <button className="add-user-btn add-admin-stat-btn" onClick={() => setShowModal(true)}>
+            <Plus size={16} />
+            <span>Add Admin</span>
+          </button>
         </div>
         <div className="stat-card">
           <div className="stat-card-icon-wrapper success">
@@ -174,7 +223,7 @@ export default function ManageAdmins() {
       </div>
 
       <div className="manage-users-header">
-        {/* Search & Add Button */}
+        {/* Search */}
         <div className="manage-users-actions">
           <div className="search-wrapper">
             <Search size={18} className="search-icon" />
@@ -186,10 +235,6 @@ export default function ManageAdmins() {
               onChange={handleSearch}
             />
           </div>
-          <button className="add-user-btn" onClick={() => setShowModal(true)}>
-            <Plus size={18} />
-            <span>Add New Admin</span>
-          </button>
         </div>
       </div>
 
@@ -201,8 +246,10 @@ export default function ManageAdmins() {
               <th>ID</th>
               <th>Email</th>
               <th>Phone</th>
+              <th>Gender</th>
+              <th>Date of Birth</th>
               <th>Status</th>
-              <th>Actions</th>
+              <th className="actions-cell">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -210,7 +257,7 @@ export default function ManageAdmins() {
               currentUsers.map(renderTableRow)
             ) : (
               <tr>
-                <td colSpan={6} style={{ textAlign: 'center', padding: '32px', color: '#6b7280' }}>
+                <td colSpan={8} style={{ textAlign: 'center', padding: '32px', color: '#6b7280' }}>
                   No admins found.
                 </td>
               </tr>
@@ -251,26 +298,38 @@ export default function ManageAdmins() {
                     onChange={(e) => setFormData({...formData, lastName: e.target.value})}
                   />
                 </div>
-                
                 <div className="modal-form-group">
-                  <label>ID No</label>
-                  <input 
-                    type="text" 
-                    placeholder="e.g. ADM-105"
-                    value={formData.idNo}
-                    onChange={(e) => setFormData({...formData, idNo: e.target.value})}
-                  />
-                </div>
-                <div className="modal-form-group">
-                  <label>Status</label>
-                  <select 
-                    value={formData.status}
-                    onChange={(e) => setFormData({...formData, status: e.target.value})}
+                  <label>Gender</label>
+                  <select
+                    value={formData.gender}
+                    onChange={(e) => setFormData({...formData, gender: e.target.value})}
                   >
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
+                    <option value="">Select gender</option>
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Other">Other</option>
                   </select>
                 </div>
+                <div className="modal-form-group">
+                  <label>Date of Birth</label>
+                  <input
+                    type="date"
+                    value={formData.dateOfBirth}
+                    onChange={(e) => setFormData({...formData, dateOfBirth: e.target.value})}
+                  />
+                </div>
+                
+                {editingAdmin && (
+                  <div className="modal-form-group">
+                    <label>ID No</label>
+                    <input 
+                      type="text" 
+                      placeholder="e.g. ADM-105"
+                      value={formData.idNo}
+                      onChange={(e) => setFormData({...formData, idNo: e.target.value})}
+                    />
+                  </div>
+                )}
                 
                 <div className="form-section-title">Contact Information</div>
 

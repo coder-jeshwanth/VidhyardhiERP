@@ -11,7 +11,6 @@ import {
   LogOut,
   Menu,
   User,
-  KeyRound,
   ChevronDown,
   Bell,
   X,
@@ -94,7 +93,6 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
 
   // Modals state
   const [showProfileModal, setShowProfileModal] = useState(false)
-  const [showPasswordModal, setShowPasswordModal] = useState(false)
   const [showAddChildModal, setShowAddChildModal] = useState(false)
 
   // Add Child Form State
@@ -102,13 +100,6 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
   const [newChildAdmission, setNewChildAdmission] = useState('')
   const [newChildClass, setNewChildClass] = useState('5th Standard')
   const [newChildSection, setNewChildSection] = useState('A')
-
-  // Change Password Form State
-  const [currentPassword, setCurrentPassword] = useState('')
-  const [newPassword, setNewPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
-  const [passwordError, setPasswordError] = useState('')
-  const [passwordSuccess, setPasswordSuccess] = useState(false)
 
   const handleAddChildSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -144,35 +135,6 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
     setNewChildAdmission('')
 
     window.location.reload()
-  }
-
-  const handleChangePasswordSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    setPasswordError('')
-    setPasswordSuccess(false)
-
-    if (!currentPassword || !newPassword || !confirmPassword) {
-      setPasswordError('All fields are required.')
-      return
-    }
-    if (newPassword.length < 6) {
-      setPasswordError('New password must be at least 6 characters long.')
-      return
-    }
-    if (newPassword !== confirmPassword) {
-      setPasswordError('New passwords do not match.')
-      return
-    }
-
-    // Simulate successful password change
-    setPasswordSuccess(true)
-    setTimeout(() => {
-      setShowPasswordModal(false)
-      setCurrentPassword('')
-      setNewPassword('')
-      setConfirmPassword('')
-      setPasswordSuccess(false)
-    }, 2000)
   }
 
   const menuItems = [
@@ -360,10 +322,6 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
                   <User size={16} />
                   <span>My Profile</span>
                 </button>
-                <button className="dropdown-item" onClick={() => setShowPasswordModal(true)}>
-                  <KeyRound size={16} />
-                  <span>Change Password</span>
-                </button>
                 <div className="dropdown-divider"></div>
                 <button className="dropdown-item logout-text" onClick={handleLogout}>
                   <LogOut size={16} />
@@ -397,6 +355,14 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
               </button>
             </div>
             <div className="layout-modal-body">
+              <div className="profile-summary-card">
+                <div className="profile-summary-avatar">{username.charAt(0)}</div>
+                <div className="profile-summary-content">
+                  <span className="profile-summary-name">{username}</span>
+                  <span className="profile-summary-role">Parent</span>
+                  <span className="profile-summary-email">john.doe@example.com</span>
+                </div>
+              </div>
               <div className="profile-detail-grid">
                 <div className="profile-detail-item">
                   <span className="detail-label">Parent Name</span>
@@ -435,72 +401,6 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
                 Close
               </button>
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* ===== CHANGE PASSWORD MODAL ===== */}
-      {showPasswordModal && (
-        <div className="layout-modal-overlay" onClick={() => setShowPasswordModal(false)}>
-          <div className="layout-modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="layout-modal-header">
-              <h3>Change Password</h3>
-              <button className="layout-modal-close" onClick={() => setShowPasswordModal(false)}>
-                <X size={18} />
-              </button>
-            </div>
-            <form onSubmit={handleChangePasswordSubmit}>
-              <div className="layout-modal-body">
-                {passwordError && (
-                  <div className="password-error-message">
-                    {passwordError}
-                  </div>
-                )}
-                {passwordSuccess && (
-                  <div className="password-success-message">
-                    Password changed successfully! Closing...
-                  </div>
-                )}
-                <div className="modal-form-group">
-                  <label>Current Password</label>
-                  <input
-                    type="password"
-                    placeholder="Enter current password"
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="modal-form-group">
-                  <label>New Password</label>
-                  <input
-                    type="password"
-                    placeholder="Enter new password (min. 6 chars)"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="modal-form-group">
-                  <label>Confirm New Password</label>
-                  <input
-                    type="password"
-                    placeholder="Re-enter new password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    required
-                  />
-                </div>
-              </div>
-              <div className="layout-modal-footer">
-                <button type="button" className="modal-cancel-btn" onClick={() => setShowPasswordModal(false)}>
-                  Cancel
-                </button>
-                <button type="submit" className="modal-submit-btn" disabled={passwordSuccess}>
-                  Update Password
-                </button>
-              </div>
-            </form>
           </div>
         </div>
       )}

@@ -11,6 +11,10 @@ public class Parent {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @ManyToOne
+    @JoinColumn(name = "student_id")
+    private Student student;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "parent_type")
     private ParentType parentType;
@@ -32,8 +36,19 @@ public class Parent {
         this.phoneNumber = phoneNumber;
     }
 
+    public Parent(Student student, ParentType parentType, String parentName, String email, String phoneNumber) {
+        this.student = student;
+        this.parentType = parentType;
+        this.parentName = parentName;
+        this.email = email;
+        this.phoneNumber = phoneNumber;
+    }
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
+
+    public Student getStudent() { return student; }
+    public void setStudent(Student student) { this.student = student; }
 
     public ParentType getParentType() { return parentType; }
     public void setParentType(ParentType parentType) { this.parentType = parentType; }

@@ -6,8 +6,27 @@ first_name
 last_name
 email
 phone_number
+gender Enum(male,female,others)
+date_of_birth
 role enum(Student,Parent,Teacher,Admin)
 is_active
+is_deleted (boolean, soft delete flag)
+
+token
+id
+access_token
+created_at
+expires_at
+logged_out
+
+otp
+id
+attempt
+created_at
+expires_at
+is_verified
+otp_type Enum(email,phone_number)
+target_value (can be a email_id or else phonenumber)
 
 academic_year
 id
@@ -15,7 +34,7 @@ from_timestamp
 to_timestamp
 is_active
 
-class
+school_class
 id
 academic_year_id (foreign key)
 name
@@ -38,27 +57,40 @@ is_active
 
 Parent
 id
+student_id (foreign key)
 parent_type Enum(father,mother)
 parent_name
 email
 phone_number
-is_active
 
 Student
 id
-parent_id (foreign key)
 User_id (foreign key)
-class_id (foreign key)
+school_class_id (foreign key)
 class_section_id (foreign key)
 roll_no
-is_active
 
 Teacher
 id
 User_id (foreign key)
 id_no
 academic_year_id (foreign key)
+
+
+Admin
+id
+user_id (foreign key)
+id_no
+
+subjects
+id
+subject_name
 is_active
+
+
+
+
+
 
 
 

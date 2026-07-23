@@ -80,6 +80,10 @@
   margin-bottom: 24px;
 }
 
+.otp-group {
+  margin-top: -4px;
+}
+
 .form-label {
   display: block;
   margin-bottom: 8px;
@@ -112,51 +116,23 @@
   opacity: 0.5;
 }
 
-/* Password Input Wrapper */
-.password-input-wrapper {
-  position: relative;
-  display: flex;
-  align-items: center;
+.login-actions {
+  margin-top: 8px;
 }
 
-.password-toggle {
-  position: absolute;
-  right: 14px;
-  background: none;
+.edit-email-link {
+  margin-top: 10px;
+  padding: 0;
   border: none;
-  cursor: pointer;
-  font-size: 18px;
-  padding: 4px 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: opacity 0.2s ease;
-  color: var(--primary-color);
-}
-
-.password-toggle:hover {
-  opacity: 0.7;
-}
-
-/* Forgot Password Section */
-.forgot-password-section {
-  margin-bottom: 32px;
-  text-align: right;
-}
-
-.forgot-password-link {
   background: none;
-  border: none;
   color: var(--primary-color);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: opacity 0.3s ease;
-  padding: 0;
   text-decoration: none;
 }
 
-.forgot-password-link:hover {
+.edit-email-link:hover {
   opacity: 0.8;
 }
 
@@ -233,7 +209,8 @@
 
 .form-input:focus-visible,
 .login-button:focus-visible,
-.forgot-password-link:focus-visible {
+.forgot-password-link:focus-visible,
+.edit-email-link:focus-visible {
   outline: 2px solid var(--primary-color);
   outline-offset: 2px;
 }

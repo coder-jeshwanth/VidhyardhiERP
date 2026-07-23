@@ -1,0 +1,25 @@
+info:
+  name: Create
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: http://localhost:8081/api/v1/admin/academic-year/new
+  body:
+    type: json
+    data: |-
+      {
+        "from_timestamp": "2026-07-22T09:00:00",
+        "to_timestamp": "2027-03-31T18:00:00",
+        "is_active": true
+      }
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJhbm5hbWFsYWplc2h3YW50aEBnbWFpbC5jb20iLCJyb2xlIjoiQWRtaW4iLCJpYXQiOjE3ODQ4MDYwNzksImV4cCI6MjEwMDE2NjA3OX0.Rx5MnXuvBoSAQjYFLrzVow_PsOLqfmJu66pR90Nduvn--GKi6JGTfnw8rjqxa7NDIWb1kG7Ln4E1QH8CHDorPw
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

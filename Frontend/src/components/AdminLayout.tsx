@@ -14,10 +14,13 @@ import {
   LogOut, 
   Menu,
   User,
-  KeyRound,
   ChevronDown,
   Bell,
-  X
+  X,
+  ShieldCheck,
+  Mail,
+  Calendar,
+  BadgeCheck
 } from 'lucide-react'
 import '../styles/AdminLayout.css'
 
@@ -33,49 +36,13 @@ export default function AdminLayout({ children, username }: AdminLayoutProps) {
 
   // Modals state
   const [showProfileModal, setShowProfileModal] = useState(false)
-  const [showPasswordModal, setShowPasswordModal] = useState(false)
-
-  // Change Password Form State
-  const [currentPassword, setCurrentPassword] = useState('')
-  const [newPassword, setNewPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
-  const [passwordError, setPasswordError] = useState('')
-  const [passwordSuccess, setPasswordSuccess] = useState(false)
-
-  const handleChangePasswordSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    setPasswordError('')
-    setPasswordSuccess(false)
-
-    if (!currentPassword || !newPassword || !confirmPassword) {
-      setPasswordError('All fields are required.')
-      return
-    }
-    if (newPassword.length < 6) {
-      setPasswordError('New password must be at least 6 characters long.')
-      return
-    }
-    if (newPassword !== confirmPassword) {
-      setPasswordError('New passwords do not match.')
-      return
-    }
-
-    // Simulate successful password change
-    setPasswordSuccess(true)
-    setTimeout(() => {
-      setShowPasswordModal(false)
-      setCurrentPassword('')
-      setNewPassword('')
-      setConfirmPassword('')
-      setPasswordSuccess(false)
-    }, 2000)
-  }
 
   const menuItems = [
     { label: 'Dashboard', path: '/admin/dashboard', icon: LayoutDashboard },
     { label: 'Manage Student', path: '/admin/students', icon: Users },
     { label: 'Manage Teacher', path: '/admin/teachers', icon: Users },
     { label: 'Manage Admin', path: '/admin/admins', icon: Users },
+    { label: 'Academic Year', path: '/admin/academic-year', icon: Calendar },
     { label: 'Classes/Subjects', path: '/admin/classes', icon: BookOpen },
     { label: 'Timetable', path: '/admin/timetable', icon: CalendarDays },
     { label: 'Attendance', path: '/admin/attendance', icon: CalendarCheck },
@@ -198,10 +165,6 @@ export default function AdminLayout({ children, username }: AdminLayoutProps) {
                   <User size={16} />
                   <span>My Profile</span>
                 </button>
-                <button className="dropdown-item" onClick={() => setShowPasswordModal(true)}>
-                  <KeyRound size={16} />
-                  <span>Change Password</span>
-                </button>
                 <div className="dropdown-divider"></div>
                 <button className="dropdown-item logout-text" onClick={handleLogout}>
                   <LogOut size={16} />
@@ -225,102 +188,65 @@ export default function AdminLayout({ children, username }: AdminLayoutProps) {
         <div className="layout-modal-overlay" onClick={() => setShowProfileModal(false)}>
           <div className="layout-modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="layout-modal-header">
-              <h3>Admin Profile</h3>
+              <div className="modal-header-title">
+                <ShieldCheck size={20} className="header-icon" />
+                <h3>Admin Profile</h3>
+              </div>
               <button className="layout-modal-close" onClick={() => setShowProfileModal(false)}>
                 <X size={18} />
               </button>
             </div>
+
             <div className="layout-modal-body">
+              {/* Profile Hero Section */}
+              <div className="profile-hero-card">
+                <div className="profile-hero-avatar">
+                  {username.charAt(0)}
+                  <span className="avatar-status-badge" title="Active"></span>
+                </div>
+                <div className="profile-hero-info">
+                  <div className="hero-name-row">
+                    <h4 className="profile-hero-name">{username}</h4>
+                    <span className="profile-hero-badge">
+                      <BadgeCheck size={13} /> System Administrator
+                    </span>
+                  </div>
+                  <div className="profile-hero-email">
+                    <Mail size={14} />
+                    <span>admin@vidhyardhi.edu</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Profile Details Grid */}
               <div className="profile-detail-grid">
-                <div className="profile-detail-item">
-                  <span className="detail-label">Name</span>
-                  <span className="detail-value">{username}</span>
+                <div className="profile-detail-item" style={{ textAlign: 'left', alignItems: 'flex-start' }}>
+                  <span className="detail-label" style={{ textAlign: 'left', width: '100%', display: 'block' }}>Admin ID</span>
+                  <span className="detail-value" style={{ textAlign: 'left', width: '100%', display: 'block' }}>ADM-001</span>
                 </div>
-                <div className="profile-detail-item">
-                  <span className="detail-label">Role</span>
-                  <span className="detail-value">System Administrator</span>
+
+                <div className="profile-detail-item" style={{ textAlign: 'left', alignItems: 'flex-start' }}>
+                  <span className="detail-label" style={{ textAlign: 'left', width: '100%', display: 'block' }}>Phone Number</span>
+                  <span className="detail-value" style={{ textAlign: 'left', width: '100%', display: 'block' }}>+91 98765 00000</span>
                 </div>
-                <div className="profile-detail-item">
-                  <span className="detail-label">Contact Number</span>
-                  <span className="detail-value">+91 98765 00000</span>
+
+                <div className="profile-detail-item" style={{ textAlign: 'left', alignItems: 'flex-start' }}>
+                  <span className="detail-label" style={{ textAlign: 'left', width: '100%', display: 'block' }}>Gender</span>
+                  <span className="detail-value" style={{ textAlign: 'left', width: '100%', display: 'block' }}>Male</span>
                 </div>
-                <div className="profile-detail-item">
-                  <span className="detail-label">Email Address</span>
-                  <span className="detail-value">admin@vidhyardhi.edu</span>
+
+                <div className="profile-detail-item" style={{ textAlign: 'left', alignItems: 'flex-start' }}>
+                  <span className="detail-label" style={{ textAlign: 'left', width: '100%', display: 'block' }}>Date of Birth</span>
+                  <span className="detail-value" style={{ textAlign: 'left', width: '100%', display: 'block' }}>12 April 1985</span>
                 </div>
               </div>
             </div>
+
             <div className="layout-modal-footer">
               <button className="modal-close-btn" onClick={() => setShowProfileModal(false)}>
                 Close
               </button>
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* ===== CHANGE PASSWORD MODAL ===== */}
-      {showPasswordModal && (
-        <div className="layout-modal-overlay" onClick={() => setShowPasswordModal(false)}>
-          <div className="layout-modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="layout-modal-header">
-              <h3>Change Password</h3>
-              <button className="layout-modal-close" onClick={() => setShowPasswordModal(false)}>
-                <X size={18} />
-              </button>
-            </div>
-            <form onSubmit={handleChangePasswordSubmit}>
-              <div className="layout-modal-body">
-                {passwordError && (
-                  <div className="password-error-message">
-                    {passwordError}
-                  </div>
-                )}
-                {passwordSuccess && (
-                  <div className="password-success-message">
-                    Password changed successfully! Closing...
-                  </div>
-                )}
-                <div className="modal-form-group">
-                  <label>Current Password</label>
-                  <input
-                    type="password"
-                    placeholder="Enter current password"
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="modal-form-group">
-                  <label>New Password</label>
-                  <input
-                    type="password"
-                    placeholder="Enter new password (min. 6 chars)"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="modal-form-group">
-                  <label>Confirm New Password</label>
-                  <input
-                    type="password"
-                    placeholder="Re-enter new password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    required
-                  />
-                </div>
-              </div>
-              <div className="layout-modal-footer">
-                <button type="button" className="modal-cancel-btn" onClick={() => setShowPasswordModal(false)}>
-                  Cancel
-                </button>
-                <button type="submit" className="modal-submit-btn" disabled={passwordSuccess}>
-                  Update Password
-                </button>
-              </div>
-            </form>
           </div>
         </div>
       )}

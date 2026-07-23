@@ -118,7 +118,8 @@
   background-color: var(--white);
   border-radius: 12px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
   border: 1px solid var(--border-color);
 }
 
@@ -198,29 +199,60 @@
   color: #991b1b;
 }
 
-.action-buttons {
-  display: flex;
-  gap: 8px;
+/* Action Buttons & Cell */
+.user-action-buttons,
+.users-table .action-buttons {
+  display: flex !important;
+  flex-direction: row !important;
+  gap: 4px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: auto !important;
 }
 
-.action-btn {
-  background: none;
-  border: none;
-  padding: 6px;
-  border-radius: 6px;
-  cursor: pointer;
-  color: var(--text-light);
-  transition: all 0.2s ease;
+.user-action-btn,
+.users-table .action-btn {
+  background: transparent !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  padding: 4px !important;
+  margin: 0 !important;
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
+  max-width: 26px !important;
+  border-radius: 6px !important;
+  cursor: pointer !important;
+  color: #64748b !important;
+  transition: all 0.2s ease !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
 }
 
-.action-btn.edit:hover {
-  background-color: #e0f2fe;
-  color: #0369a1;
+.user-action-btn.edit:hover,
+.users-table .action-btn.edit:hover {
+  background-color: #e0f2fe !important;
+  color: #0284c7 !important;
 }
 
-.action-btn.delete:hover {
-  background-color: #fee2e2;
-  color: #b91c1c;
+.user-action-btn.delete:hover,
+.users-table .action-btn.delete:hover {
+  background-color: #fee2e2 !important;
+  color: #dc2626 !important;
+}
+
+.users-table th.actions-cell,
+.users-table td.actions-cell {
+  width: 76px !important;
+  min-width: 76px !important;
+  max-width: 76px !important;
+  padding-left: 4px !important;
+  padding-right: 4px !important;
+  text-align: center !important;
+  white-space: nowrap !important;
 }
 
 /* Modals */
@@ -432,6 +464,16 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.total-admins-card {
+  position: relative;
+}
+
+.add-admin-stat-btn {
+  margin-left: auto;
+  padding: 9px 12px;
+  white-space: nowrap;
 }
 
 .stat-card-title {

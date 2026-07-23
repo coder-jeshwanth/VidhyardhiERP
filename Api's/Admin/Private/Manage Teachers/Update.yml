@@ -1,0 +1,32 @@
+info:
+  name: Update
+  type: http
+  seq: 2
+
+http:
+  method: PUT
+  url: http://localhost:8081/api/v1/admin/teacher/id/1
+  body:
+    type: json
+    data: |-
+      {
+        "first_name": "Hema",
+        "last_name": "A",
+        "gender": "female",
+        "date_of_birth": "2003-05-20",
+        "phone_number": "8147269621",
+        "email": "hema@gmail.com",
+        "id_no": "1245470F",
+        "academic_year_id": 1,
+        "class_section_subject_id": [1, 2,7],
+        "is_active": true
+      }
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJhbm5hbWFsYWplc2h3YW50aEBnbWFpbC5jb20iLCJyb2xlIjoiQWRtaW4iLCJpYXQiOjE3ODQ3MjcwNzIsImV4cCI6MjEwMDA4NzA3Mn0.N7YR5biHeQtuoeZhmPTHthHHiNz-JoJdULR_RUSTZgyIFnyvW5bKWoSWc20_rKLhqGnX0ywDNM7hOdxgB4ICxg
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

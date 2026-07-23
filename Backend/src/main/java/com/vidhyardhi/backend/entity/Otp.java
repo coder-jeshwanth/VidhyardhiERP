@@ -30,6 +30,9 @@ public class Otp {
     @Column(name = "target_value")
     private String targetValue;
 
+    @Column(name = "otp_code")
+    private Integer otpCode;
+
     public Otp() {}
 
     public Otp(Integer attempt, LocalDateTime createdAt, LocalDateTime expiresAt, Boolean isVerified, OtpType otpType, String targetValue) {
@@ -61,4 +64,7 @@ public class Otp {
 
     public String getTargetValue() { return targetValue; }
     public void setTargetValue(String targetValue) { this.targetValue = targetValue; }
+
+    public Integer getOtpCode() { return otpCode; }
+    public void setOtpCode(Integer otpCode) { this.otpCode = otpCode; }
 }

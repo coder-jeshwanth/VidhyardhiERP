@@ -4,6 +4,7 @@ import Dashboard from './admin/Dashboard'
 import ManageStudents from './admin/ManageStudents'
 import ManageTeachers from './admin/ManageTeachers'
 import ManageAdmins from './admin/ManageAdmins'
+import ManageAcademicYear from './admin/ManageAcademicYear'
 import ManageClasses from './admin/ManageClasses'
 import ManageTimetable from './admin/ManageTimetable'
 import ManageAttendance from './admin/ManageAttendance'
@@ -38,6 +39,10 @@ export default function AdminSide() {
     {
       path: 'admins',
       element: <AdminLayout username={username}><ManageAdmins /></AdminLayout>
+    },
+    {
+      path: 'academic-year',
+      element: <AdminLayout username={username}><ManageAcademicYear /></AdminLayout>
     },
     {
       path: 'classes',

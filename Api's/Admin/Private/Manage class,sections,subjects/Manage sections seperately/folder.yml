@@ -1,0 +1,7 @@
+info:
+  name: Manage sections seperately
+  type: folder
+  seq: 4
+
+request:
+  auth: inherit

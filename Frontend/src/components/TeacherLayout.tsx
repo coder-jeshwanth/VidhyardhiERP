@@ -9,10 +9,13 @@ import {
   LogOut, 
   Menu,
   User,
-  KeyRound,
   ChevronDown,
   Bell,
-  ClipboardCheck
+  ClipboardCheck,
+  X,
+  UserCheck,
+  Mail,
+  BadgeCheck
 } from 'lucide-react'
 import '../styles/TeacherLayout.css'
 
@@ -23,6 +26,7 @@ interface TeacherLayoutProps {
 
 export default function TeacherLayout({ children, username }: TeacherLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [showProfileModal, setShowProfileModal] = useState(false)
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -130,13 +134,9 @@ export default function TeacherLayout({ children, username }: TeacherLayoutProps
                   <span className="dropdown-role">Teacher</span>
                 </div>
                 <div className="dropdown-divider"></div>
-                <button className="dropdown-item">
+                <button className="dropdown-item" onClick={() => setShowProfileModal(true)}>
                   <User size={16} />
                   <span>My Profile</span>
-                </button>
-                <button className="dropdown-item">
-                  <KeyRound size={16} />
-                  <span>Change Password</span>
                 </button>
                 <div className="dropdown-divider"></div>
                 <button className="dropdown-item logout-text" onClick={handleLogout}>
@@ -155,6 +155,66 @@ export default function TeacherLayout({ children, username }: TeacherLayoutProps
           </div>
         </div>
       </div>
+
+      {showProfileModal && (
+        <div className="layout-modal-overlay" onClick={() => setShowProfileModal(false)}>
+          <div className="layout-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="layout-modal-header">
+              <div className="modal-header-title">
+                <UserCheck size={20} className="header-icon" />
+                <h3>Teacher Profile</h3>
+              </div>
+              <button className="layout-modal-close" onClick={() => setShowProfileModal(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <div className="layout-modal-body">
+              {/* Profile Hero Section */}
+              <div className="profile-hero-card">
+                <div className="profile-hero-avatar">
+                  {username.charAt(0)}
+                  <span className="avatar-status-badge" title="Active"></span>
+                </div>
+                <div className="profile-hero-info">
+                  <div className="hero-name-row">
+                    <h4 className="profile-hero-name">{username}</h4>
+                    <span className="profile-hero-badge">
+                      <BadgeCheck size={13} /> Senior Teacher
+                    </span>
+                  </div>
+                  <div className="profile-hero-email">
+                    <Mail size={14} />
+                    <span>teacher@vidhyardhi.edu</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Profile Details Grid */}
+              <div className="profile-detail-grid">
+                <div className="profile-detail-item" style={{ textAlign: 'left', alignItems: 'flex-start' }}>
+                  <span className="detail-label" style={{ textAlign: 'left', width: '100%', display: 'block' }}>Contact Number</span>
+                  <span className="detail-value" style={{ textAlign: 'left', width: '100%', display: 'block' }}>+91 98765 11111</span>
+                </div>
+
+                <div className="profile-detail-item" style={{ textAlign: 'left', alignItems: 'flex-start' }}>
+                  <span className="detail-label" style={{ textAlign: 'left', width: '100%', display: 'block' }}>Department</span>
+                  <span className="detail-value" style={{ textAlign: 'left', width: '100%', display: 'block' }}>Academic Staff</span>
+                </div>
+
+                <div className="profile-detail-item full-width" style={{ textAlign: 'left', alignItems: 'flex-start' }}>
+                  <span className="detail-label" style={{ textAlign: 'left', width: '100%', display: 'block' }}>Email Address</span>
+                  <span className="detail-value" style={{ textAlign: 'left', width: '100%', display: 'block' }}>teacher@vidhyardhi.edu</span>
+                </div>
+              </div>
+            </div>
+            <div className="layout-modal-footer">
+              <button className="modal-close-btn" onClick={() => setShowProfileModal(false)}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

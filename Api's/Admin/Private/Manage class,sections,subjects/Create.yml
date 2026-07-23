@@ -1,0 +1,49 @@
+info:
+  name: Create
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: http://localhost:8081/api/v1/admin/class-name/new
+  body:
+    type: json
+    data: |-
+      //if is_same is true
+      {
+        "name": "Class A",
+        "academic_year_id": 1,
+        "is_active": true,
+        "is_same": true,
+        "section_names": ["A", "B"],
+        "subjects": ["Math", "Science"]
+      }
+
+
+      // if is_same is false
+
+      // {
+      //   "name": "Class B",
+      //   "academic_year_id": 1,
+      //   "is_active": true,
+      //   "is_same": false,
+      //   "sections": [
+      //     {
+      //       "section_name": "A",
+      //       "subjects": ["Math", "Physics"]
+      //     },
+      //     {
+      //       "section_name": "B",
+      //       "subjects": ["Biology"]
+      //     }
+      //   ]
+      // }
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJhbm5hbWFsYWplc2h3YW50aEBnbWFpbC5jb20iLCJyb2xlIjoiQWRtaW4iLCJpYXQiOjE3ODQ4MDYwNzksImV4cCI6MjEwMDE2NjA3OX0.Rx5MnXuvBoSAQjYFLrzVow_PsOLqfmJu66pR90Nduvn--GKi6JGTfnw8rjqxa7NDIWb1kG7Ln4E1QH8CHDorPw
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

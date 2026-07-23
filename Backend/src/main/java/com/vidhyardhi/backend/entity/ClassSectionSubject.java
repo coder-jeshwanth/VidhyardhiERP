@@ -11,8 +11,12 @@ public class ClassSectionSubject {
     private Long id;
 
     @ManyToOne
-    @JoinColumn(name = "class_sections_id")
+    @JoinColumn(name = "class_sections_id", nullable = true)
     private ClassSection classSection;
+
+    @ManyToOne
+    @JoinColumn(name = "class_id")
+    private SchoolClass schoolClass;
 
     @ManyToOne
     @JoinColumn(name = "academic_year_id")
@@ -32,6 +36,16 @@ public class ClassSectionSubject {
 
     public ClassSectionSubject(ClassSection classSection, AcademicYear academicYear, String sectionSubjectName, Teacher teacher, Boolean isActive) {
         this.classSection = classSection;
+        this.schoolClass = classSection != null ? classSection.getSchoolClass() : null;
+        this.academicYear = academicYear;
+        this.sectionSubjectName = sectionSubjectName;
+        this.teacher = teacher;
+        this.isActive = isActive;
+    }
+
+    public ClassSectionSubject(ClassSection classSection, SchoolClass schoolClass, AcademicYear academicYear, String sectionSubjectName, Teacher teacher, Boolean isActive) {
+        this.classSection = classSection;
+        this.schoolClass = schoolClass;
         this.academicYear = academicYear;
         this.sectionSubjectName = sectionSubjectName;
         this.teacher = teacher;
@@ -43,6 +57,9 @@ public class ClassSectionSubject {
 
     public ClassSection getClassSection() { return classSection; }
     public void setClassSection(ClassSection classSection) { this.classSection = classSection; }
+
+    public SchoolClass getSchoolClass() { return schoolClass; }
+    public void setSchoolClass(SchoolClass schoolClass) { this.schoolClass = schoolClass; }
 
     public AcademicYear getAcademicYear() { return academicYear; }
     public void setAcademicYear(AcademicYear academicYear) { this.academicYear = academicYear; }

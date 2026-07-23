@@ -1,0 +1,26 @@
+info:
+  name: create
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: http://localhost:8081/api/v1/admin/class-section/new
+  body:
+    type: json
+    data: |-
+      {
+        "section": "D",
+        "academic_year_id": 1,
+        "class_id": 1,
+        "is_active": true
+      }
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJhbm5hbWFsYWplc2h3YW50aEBnbWFpbC5jb20iLCJyb2xlIjoiQWRtaW4iLCJpYXQiOjE3ODQ2OTYzOTksImV4cCI6MjEwMDA1NjM5OX0.8yjRcr2i-gWwSGpy1R2MvPqXoexTp7bKcSPwxr27DRW4qaBH6A9Sa13o8Iqpe11w3_Shku72U6-QqCq2yOEFhg
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

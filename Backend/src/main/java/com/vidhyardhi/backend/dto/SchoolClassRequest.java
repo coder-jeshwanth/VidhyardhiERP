@@ -18,7 +18,10 @@ public class SchoolClassRequest {
     private List<String> sectionNames;
 
     @JsonProperty("subjects")
-    private List<String> subjects;
+    private List<Object> subjects;
+
+    @JsonProperty("subject_ids")
+    private List<Long> subjectIds;
 
     @JsonProperty("is_same")
     private Boolean isSame;
@@ -28,6 +31,12 @@ public class SchoolClassRequest {
 
     @JsonProperty("has_sections")
     private Boolean hasSections;
+
+    @JsonProperty("subject_details")
+    private List<SubjectDetailDto> subjectDetails;
+
+    @JsonProperty("teacher_id")
+    private Long teacherId;
 
     public SchoolClassRequest() {}
 
@@ -43,8 +52,11 @@ public class SchoolClassRequest {
     public List<String> getSectionNames() { return sectionNames; }
     public void setSectionNames(List<String> sectionNames) { this.sectionNames = sectionNames; }
 
-    public List<String> getSubjects() { return subjects; }
-    public void setSubjects(List<String> subjects) { this.subjects = subjects; }
+    public List<Object> getSubjects() { return subjects; }
+    public void setSubjects(List<Object> subjects) { this.subjects = subjects; }
+
+    public List<Long> getSubjectIds() { return subjectIds; }
+    public void setSubjectIds(List<Long> subjectIds) { this.subjectIds = subjectIds; }
 
     public Boolean getIsSame() { return isSame; }
     public void setIsSame(Boolean isSame) { this.isSame = isSame; }
@@ -54,4 +66,10 @@ public class SchoolClassRequest {
 
     public Boolean getHasSections() { return hasSections; }
     public void setHasSections(Boolean hasSections) { this.hasSections = hasSections; }
+
+    public List<SubjectDetailDto> getSubjectDetails() { return subjectDetails; }
+    public void setSubjectDetails(List<SubjectDetailDto> subjectDetails) { this.subjectDetails = subjectDetails; }
+
+    public Long getTeacherId() { return teacherId; }
+    public void setTeacherId(Long teacherId) { this.teacherId = teacherId; }
 }

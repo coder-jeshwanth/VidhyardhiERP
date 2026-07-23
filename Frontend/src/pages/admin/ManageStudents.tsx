@@ -16,8 +16,7 @@ import {
   ArrowLeft,
   Layers,
   TrendingUp,
-  ChevronDown,
-  Check
+  ChevronDown
 } from 'lucide-react'
 import '../../styles/admin/ManageUsers.css'
 import '../../styles/admin/Teachers.css'
@@ -184,7 +183,7 @@ const emptyFormState = {
 }
 
 /* Multi-Select Class Dropdown Component */
-function ClassMultiSelectDropdown({
+export function ClassMultiSelectDropdown({
   classes,
   selectedClassIds,
   onChange
@@ -238,7 +237,7 @@ function ClassMultiSelectDropdown({
           background: '#fff',
           display: 'flex',
           alignItems: 'center',
-          justify: 'space-between',
+          justifyContent: 'space-between',
           fontSize: '13.5px',
           color: '#1e293b',
           cursor: 'pointer'
@@ -352,7 +351,7 @@ function SectionMultiSelectDropdown({
           background: '#fff',
           display: 'flex',
           alignItems: 'center',
-          justify: 'space-between',
+          justifyContent: 'space-between',
           fontSize: '13.5px',
           color: '#1e293b',
           cursor: 'pointer'

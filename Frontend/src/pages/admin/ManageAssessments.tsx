@@ -11,15 +11,11 @@ import {
   CheckSquare, 
   Sliders, 
   Filter, 
-  Layers, 
   BookOpen, 
   Clock, 
   CheckCircle2, 
   GripVertical,
-  ArrowRight,
   ArrowLeft,
-  RefreshCw,
-  Sparkles,
   ChevronRight,
   Lock
 } from 'lucide-react'
@@ -222,13 +218,13 @@ export default function ManageAssessments() {
   
   // Custom Grade details preset list inside Modal
   const [gradeRules, setGradeRules] = useState<GradeRule[]>([
-    { id: '1', grade: 'A+', operator: '>=', value: 90, description: 'Outstanding' },
-    { id: '2', grade: 'A', operator: '>=', value: 80, description: 'Excellent' },
-    { id: '3', grade: 'B+', operator: '>=', value: 70, description: 'Very Good' },
-    { id: '4', grade: 'B', operator: '>=', value: 60, description: 'Good' },
-    { id: '5', grade: 'C+', operator: '>=', value: 50, description: 'Above Average' },
-    { id: '6', grade: 'C', operator: '>=', value: 35, description: 'Average' },
-    { id: '7', grade: 'F', operator: '<', value: 35, description: 'Fail' }
+    { id: '1', grade: 'A+', fromMarks: 90, toMarks: 100, description: 'Outstanding' },
+    { id: '2', grade: 'A', fromMarks: 80, toMarks: 89, description: 'Excellent' },
+    { id: '3', grade: 'B+', fromMarks: 70, toMarks: 79, description: 'Very Good' },
+    { id: '4', grade: 'B', fromMarks: 60, toMarks: 69, description: 'Good' },
+    { id: '5', grade: 'C+', fromMarks: 50, toMarks: 59, description: 'Above Average' },
+    { id: '6', grade: 'C', fromMarks: 35, toMarks: 49, description: 'Average' },
+    { id: '7', grade: 'F', fromMarks: 0, toMarks: 34, description: 'Fail' }
   ])
 
   // Drag and Drop State

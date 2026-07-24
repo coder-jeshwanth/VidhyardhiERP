@@ -21,6 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -47,9 +48,17 @@ public class SchoolClassService {
     @Autowired
     private SubjectRepository subjectRepository;
 
-    private Teacher resolveTeacher(Long teacherId) {
+    private Teacher resolveTeacher(Long teacherId, AcademicYear academicYear) {
         if (teacherId == null) return null;
+        if (academicYear != null) {
+            Optional<Teacher> byAy = teacherRepository.findByUserIdAndAcademicYearId(teacherId, academicYear.getId());
+            if (byAy.isPresent()) return byAy.get();
+        }
         return teacherRepository.findByUserIdOrId(teacherId).orElse(null);
+    }
+
+    private Teacher resolveTeacher(Long teacherId) {
+        return resolveTeacher(teacherId, null);
     }
 
     private Subject resolveSubject(Object input) {
@@ -394,7 +403,7 @@ public class SchoolClassService {
                         .map(sub -> new SubjectDetailDto(
                                 sub.getSubject().getId(),
                                 sub.getSubject().getSubjectName(),
-                                sub.getTeacher() != null ? (sub.getTeacher().getUser() != null ? sub.getTeacher().getUser().getId() : sub.getTeacher().getId()) : null,
+                                sub.getTeacher() != null ? sub.getTeacher().getId() : null,
                                 sub.getTeacher() != null && sub.getTeacher().getUser() != null ? sub.getTeacher().getUser().getFirstName() + " " + sub.getTeacher().getUser().getLastName() : null
                         )).collect(Collectors.toList());
             } else if (Boolean.TRUE.equals(sc.getIsSame())) {
@@ -409,7 +418,7 @@ public class SchoolClassService {
                         .map(sub -> new SubjectDetailDto(
                                 sub.getSubject().getId(),
                                 sub.getSubject().getSubjectName(),
-                                sub.getTeacher() != null ? (sub.getTeacher().getUser() != null ? sub.getTeacher().getUser().getId() : sub.getTeacher().getId()) : null,
+                                sub.getTeacher() != null ? sub.getTeacher().getId() : null,
                                 sub.getTeacher() != null && sub.getTeacher().getUser() != null ? sub.getTeacher().getUser().getFirstName() + " " + sub.getTeacher().getUser().getLastName() : null
                         )).distinct().collect(Collectors.toList());
             } else {
@@ -429,24 +438,29 @@ public class SchoolClassService {
                             .map(sub -> new SubjectDetailDto(
                                     sub.getSubject().getId(),
                                     sub.getSubject().getSubjectName(),
-                                    sub.getTeacher() != null ? (sub.getTeacher().getUser() != null ? sub.getTeacher().getUser().getId() : sub.getTeacher().getId()) : null,
+                                    sub.getTeacher() != null ? sub.getTeacher().getId() : null,
                                     sub.getTeacher() != null && sub.getTeacher().getUser() != null ? sub.getTeacher().getUser().getFirstName() + " " + sub.getTeacher().getUser().getLastName() : null
                             )).collect(Collectors.toList());
 
                     Teacher secTeacher = secSubjectEntities.stream().map(ClassSectionSubject::getTeacher).filter(t -> t != null).findFirst().orElse(null);
-                    Long secTeacherId = secTeacher != null ? (secTeacher.getUser() != null ? secTeacher.getUser().getId() : secTeacher.getId()) : null;
+                    Long secTeacherId = secTeacher != null ? secTeacher.getId() : null;
 
                     nestedSections.add(new SectionDetailDto(sec.getSectionName(), secTeacherId, secSubs, secSubDetails));
                 }
             }
 
-            Long teacherId = sc.getClassTeacher() != null ? (sc.getClassTeacher().getUser() != null ? sc.getClassTeacher().getUser().getId() : sc.getClassTeacher().getId()) : null;
+            Long teacherId = sc.getClassTeacher() != null ? sc.getClassTeacher().getId() : null;
             String teacherName = sc.getClassTeacher() != null && sc.getClassTeacher().getUser() != null ? sc.getClassTeacher().getUser().getFirstName() + " " + sc.getClassTeacher().getUser().getLastName() : null;
+
+            AcademicYear ay = sc.getAcademicYear();
+            LocalDateTime from = ay != null ? ay.getFromTimestamp() : null;
+            LocalDateTime to = ay != null ? ay.getToTimestamp() : null;
 
             return new SchoolClassResponseDto(
                     sc.getId(),
                     sc.getName(),
-                    sc.getAcademicYear() != null ? sc.getAcademicYear().getId() : null,
+                    from,
+                    to,
                     sc.getIsActive(),
                     sc.getIsSame(),
                     sc.getHasSections() != null ? sc.getHasSections() : true,

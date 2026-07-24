@@ -5,20 +5,20 @@ info:
 
 http:
   method: PUT
-  url: http://localhost:8081/api/v1/admin/class-name/id/1
+  url: http://localhost:8081/api/v1/admin/class-name/id/2
   body:
     type: json
     data: |-
       //if is_same is true
       {
-        "name": "Class A",
+        "name": "Class 10",
         "academic_year_id": 1,
         "is_active": true,
+        "has_sections": false,
         "is_same": true,
-        "section_names": ["A", "B"],
-        "subjects": ["Math", "Science"]
+        "teacher_id": 1,
+        "subjects": [1, 2, 3]
       }
-
 
       // if is_same is false
 

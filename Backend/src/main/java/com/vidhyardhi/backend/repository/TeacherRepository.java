@@ -16,6 +16,13 @@ public interface TeacherRepository extends JpaRepository<Teacher, Long> {
     @Query("SELECT t FROM Teacher t WHERE t.user.isActive = true AND (t.user.isDeleted = false OR t.user.isDeleted IS NULL)")
     List<Teacher> findByUserIsActiveTrue();
 
-    @Query("SELECT t FROM Teacher t WHERE t.user.id = :id OR t.id = :id")
-    Optional<Teacher> findByUserIdOrId(@Param("id") Long id);
+    @Query("SELECT t FROM Teacher t WHERE t.id = :id OR t.user.id = :id ORDER BY t.id DESC")
+    List<Teacher> findAllByUserIdOrId(@Param("id") Long id);
+
+    default Optional<Teacher> findByUserIdOrId(Long id) {
+        List<Teacher> list = findAllByUserIdOrId(id);
+        return list.isEmpty() ? Optional.empty() : Optional.of(list.get(0));
+    }
+
+    Optional<Teacher> findByUserIdAndAcademicYearId(Long userId, Long academicYearId);
 }

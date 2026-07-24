@@ -12,4 +12,5 @@ public interface SchoolClassRepository extends JpaRepository<SchoolClass, Long> 
     boolean existsByNameAndAcademicYearAndIsActiveTrue(String name, AcademicYear academicYear);
     List<SchoolClass> findByAcademicYearId(Long academicYearId);
     List<SchoolClass> findByIsActiveTrue();
+    List<SchoolClass> findByClassTeacherId(Long classTeacherId);
 }

@@ -16,14 +16,16 @@ import {
   X,
   PartyPopper
 } from 'lucide-react'
+import { clearAuth, getUserName } from '../utils/apiService'
 import '../styles/ParentLayout.css'
 
 interface ParentLayoutProps {
   children: React.ReactNode
-  username: string
+  username?: string
 }
 
 export default function ParentLayout({ children, username }: ParentLayoutProps) {
+  const displayName = username || getUserName() || 'Parent User'
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const navigate = useNavigate()
   const location = useLocation()
@@ -149,6 +151,7 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
   ]
 
   const handleLogout = () => {
+    clearAuth()
     navigate('/login')
   }
 
@@ -305,14 +308,14 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
 
             <div className="user-profile-wrapper">
               <div className="user-profile">
-                <div className="user-avatar">{username.charAt(0)}</div>
-                <span className="username">{username}</span>
+                <div className="user-avatar">{displayName.charAt(0)}</div>
+                <span className="username">{displayName}</span>
                 <ChevronDown size={16} className="user-dropdown-icon" />
               </div>
 
               <div className="user-dropdown-menu">
                 <div className="dropdown-header">
-                  <span className="dropdown-name">{username}</span>
+                  <span className="dropdown-name">{displayName}</span>
                   <span className="dropdown-role">Parent</span>
                   <span className="dropdown-active-child">Active: {activeStudent.name}</span>
                 </div>
@@ -356,9 +359,9 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
             </div>
             <div className="layout-modal-body">
               <div className="profile-summary-card">
-                <div className="profile-summary-avatar">{username.charAt(0)}</div>
+                <div className="profile-summary-avatar">{displayName.charAt(0)}</div>
                 <div className="profile-summary-content">
-                  <span className="profile-summary-name">{username}</span>
+                  <span className="profile-summary-name">{displayName}</span>
                   <span className="profile-summary-role">Parent</span>
                   <span className="profile-summary-email">john.doe@example.com</span>
                 </div>
@@ -366,7 +369,7 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
               <div className="profile-detail-grid">
                 <div className="profile-detail-item">
                   <span className="detail-label">Parent Name</span>
-                  <span className="detail-value">{username}</span>
+                  <span className="detail-value">{displayName}</span>
                 </div>
                 <div className="profile-detail-item">
                   <span className="detail-label">Relationship</span>

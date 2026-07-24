@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { Search, Plus, Edit2, Trash2, X, Shield, ShieldCheck, ShieldAlert, AlertTriangle } from 'lucide-react'
-import { getAllAdmins, createAdmin, updateAdmin, deleteAdmin } from '../../utils/apiService'
+import { getAllAdmins, createAdmin, updateAdmin, deleteAdmin } from '../../utils/admin'
 import '../../styles/admin/ManageUsers.css'
 
 export interface AdminUser {

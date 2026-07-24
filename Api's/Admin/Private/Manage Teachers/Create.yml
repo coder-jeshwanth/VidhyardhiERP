@@ -17,13 +17,13 @@ http:
         "phone_number": "9107269621",
         "email": "krishna@gmail.com",
         "id_no": "1241070M",
-        "academic_year_id": 2,
-        "class_section_subject_id": [1],
+        "academic_year_id": 1,
+        "class_section_subject_id": [1,2],
         "is_active": true
       }
   auth:
     type: bearer
-    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJhbm5hbWFsYWplc2h3YW50aEBnbWFpbC5jb20iLCJyb2xlIjoiQWRtaW4iLCJpYXQiOjE3ODQ3MjcwNzIsImV4cCI6MjEwMDA4NzA3Mn0.N7YR5biHeQtuoeZhmPTHthHHiNz-JoJdULR_RUSTZgyIFnyvW5bKWoSWc20_rKLhqGnX0ywDNM7hOdxgB4ICxg
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJ2aW5heXVub2ZmaWNhbDIwMDNAZ21haWwuY29tIiwicm9sZSI6IkFkbWluIiwiaWF0IjoxNzg0OTAxNzE5LCJleHAiOjIxMDAyNjE3MTl9.d4nou9R8-12G5La2CVEH_Mnx27agmbPWxS0mOzPaNLrus2oVtOaHzL7DzxFLOMiToZ99gk6-U8uSYqUgBjPZ9A
 
 settings:
   encodeUrl: true

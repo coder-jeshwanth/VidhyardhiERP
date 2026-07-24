@@ -34,6 +34,13 @@ public class StudentController {
         return ResponseEntity.ok(response);
     }
 
+    @GetMapping({"/class/{classId}", "/school-class/{classId}"})
+    public ResponseEntity<Map<String, Object>> getStudentsByClass(@PathVariable Long classId) {
+        Map<String, Object> response = studentService.getStudentsBySchoolClass(classId);
+        return ResponseEntity.ok(response);
+    }
+
+
     @DeleteMapping({"/id/{id}", "/{id}"})
     public ResponseEntity<ApiResponse> deleteStudent(@PathVariable Long id) {
         ApiResponse response = studentService.deleteStudent(id);

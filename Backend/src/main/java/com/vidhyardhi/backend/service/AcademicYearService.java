@@ -28,7 +28,6 @@ public class AcademicYearService {
         AcademicYear academicYear = new AcademicYear();
         academicYear.setFromTimestamp(request.getFromTimestamp());
         academicYear.setToTimestamp(request.getToTimestamp());
-        academicYear.setIsActive(request.getIsActive());
 
         academicYearRepository.save(academicYear);
 
@@ -46,7 +45,6 @@ public class AcademicYearService {
         AcademicYear academicYear = academicYearOptional.get();
         if (request.getFromTimestamp() != null) academicYear.setFromTimestamp(request.getFromTimestamp());
         if (request.getToTimestamp() != null) academicYear.setToTimestamp(request.getToTimestamp());
-        if (request.getIsActive() != null) academicYear.setIsActive(request.getIsActive());
 
         academicYearRepository.save(academicYear);
 
@@ -54,14 +52,13 @@ public class AcademicYearService {
     }
 
     public ApiResponse getAllAcademicYears() {
-        List<AcademicYear> academicYears = academicYearRepository.findByIsActiveTrue();
+        List<AcademicYear> academicYears = academicYearRepository.findAll();
         
         List<AcademicYearResponseDto> dtos = academicYears.stream().map(ay -> 
             new AcademicYearResponseDto(
                 ay.getId(),
                 ay.getFromTimestamp(),
-                ay.getToTimestamp(),
-                ay.getIsActive()
+                ay.getToTimestamp()
             )
         ).collect(Collectors.toList());
 

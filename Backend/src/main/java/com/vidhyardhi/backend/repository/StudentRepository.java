@@ -18,6 +18,9 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     @Query("SELECT s FROM Student s WHERE s.id = :id OR s.user.id = :id ORDER BY s.id DESC")
     List<Student> findAllByUserIdOrId(@Param("id") Long id);
 
+    @Query("SELECT s FROM Student s WHERE s.schoolClass.id = :classId AND (s.user.isDeleted = false OR s.user.isDeleted IS NULL)")
+    List<Student> findAllBySchoolClassId(@Param("classId") Long classId);
+
     default Optional<Student> findByUserIdOrId(Long id) {
         List<Student> list = findAllByUserIdOrId(id);
         return list.isEmpty() ? Optional.empty() : Optional.of(list.get(0));

@@ -10,5 +10,4 @@ import java.util.List;
 @Repository
 public interface AcademicYearRepository extends JpaRepository<AcademicYear, Long> {
     boolean existsByFromTimestampAndToTimestamp(LocalDateTime fromTimestamp, LocalDateTime toTimestamp);
-    List<AcademicYear> findByIsActiveTrue();
 }

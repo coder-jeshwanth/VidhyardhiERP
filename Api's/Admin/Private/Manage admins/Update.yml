@@ -5,24 +5,24 @@ info:
 
 http:
   method: PUT
-  url: http://localhost:8081/api/v1/admin/id/3
+  url: http://localhost:8081/api/v1/admin/id/1
   body:
     type: json
     data: |-
       {
-        "first_name": "grace",
-        "last_name": "lew",
-        "gender": "male",
-        "date_of_birth": "2003-05-20",
-        "phone_number": "8147269626",
-        "email": "jeshwanth@gmail.com",
-        "is_active": true
+        "first_name": "vinay",
+        "last_name": "raj",
+        "gender": "others",
+        "date_of_birth": "2036-05-17",
+        "phone_number": "1234567896",
+        "email": "vinayunoffical2003@gmail.com"
+      //   "is_active": true
       }
 
       //we can update all the feilds or only one feild (both also possible)
   auth:
     type: bearer
-    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJhbm5hbWFsYWplc2h3YW50aEBnbWFpbC5jb20iLCJyb2xlIjoiQWRtaW4iLCJpYXQiOjE3ODQ2OTYzOTksImV4cCI6MjEwMDA1NjM5OX0.8yjRcr2i-gWwSGpy1R2MvPqXoexTp7bKcSPwxr27DRW4qaBH6A9Sa13o8Iqpe11w3_Shku72U6-QqCq2yOEFhg
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJ2aW5heXVub2ZmaWNhbDIwMDNAZ21haWwuY29tIiwicm9sZSI6IkFkbWluIiwiaWF0IjoxNzg0OTAxNzE5LCJleHAiOjIxMDAyNjE3MTl9.d4nou9R8-12G5La2CVEH_Mnx27agmbPWxS0mOzPaNLrus2oVtOaHzL7DzxFLOMiToZ99gk6-U8uSYqUgBjPZ9A
 
 settings:
   encodeUrl: true

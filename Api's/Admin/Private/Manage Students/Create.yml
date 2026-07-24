@@ -10,13 +10,13 @@ http:
     type: json
     data: |
       {
-        "first_name": "prasad",
-        "last_name": "A",
-        "gender": "female",
+        "first_name": "rohan",
+        "last_name": "R",
+        "gender": "male",
         "date_of_birth": "2003-05-20",
-        "roll_no": "12454700",
+        "roll_no": "ISTIS059",
         "academic_year_id": 1,
-        "school_class_id": 1,
+        "school_class_iISd": 1,
       //   "class_section_id": 1,
         "is_active": true,
 
@@ -36,7 +36,7 @@ http:
       }
   auth:
     type: bearer
-    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJhbm5hbWFsYWplc2h3YW50aEBnbWFpbC5jb20iLCJyb2xlIjoiQWRtaW4iLCJpYXQiOjE3ODQ4MDU0NzMsImV4cCI6MjEwMDE2NTQ3M30.Vz8EMUFcfK5fBSFTyll9rB8_IU3IyafBYGwS-My65Kcf-y4hbHkacTO-lmcVVLkZ3QkFHCc7_-d1B2PLsfxjfg
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJ2aW5heXVub2ZmaWNhbDIwMDNAZ21haWwuY29tIiwicm9sZSI6IkFkbWluIiwiaWF0IjoxNzg0OTAxNzE5LCJleHAiOjIxMDAyNjE3MTl9.d4nou9R8-12G5La2CVEH_Mnx27agmbPWxS0mOzPaNLrus2oVtOaHzL7DzxFLOMiToZ99gk6-U8uSYqUgBjPZ9A
 
 settings:
   encodeUrl: true

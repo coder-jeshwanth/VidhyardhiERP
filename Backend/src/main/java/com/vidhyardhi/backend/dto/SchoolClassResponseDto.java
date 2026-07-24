@@ -19,8 +19,6 @@ public class SchoolClassResponseDto {
     @JsonProperty("academic_year_to")
     private LocalDateTime academicYearTo;
 
-    @JsonProperty("is_active")
-    private Boolean isActive;
 
     @JsonProperty("section_names")
     private List<String> sectionNames;
@@ -48,12 +46,11 @@ public class SchoolClassResponseDto {
 
     public SchoolClassResponseDto() {}
 
-    public SchoolClassResponseDto(Long id, String name, LocalDateTime academicYearFrom, LocalDateTime academicYearTo, Boolean isActive, Boolean isSame, Boolean hasSections, Long classTeacherId, String classTeacherName, List<String> sectionNames, List<String> subjects, List<SubjectDetailDto> subjectDetails, List<SectionDetailDto> sections) {
+    public SchoolClassResponseDto(Long id, String name, LocalDateTime academicYearFrom, LocalDateTime academicYearTo, Boolean isSame, Boolean hasSections, Long classTeacherId, String classTeacherName, List<String> sectionNames, List<String> subjects, List<SubjectDetailDto> subjectDetails, List<SectionDetailDto> sections) {
         this.id = id;
         this.name = name;
         this.academicYearFrom = academicYearFrom;
         this.academicYearTo = academicYearTo;
-        this.isActive = isActive;
         this.isSame = isSame;
         this.hasSections = hasSections;
         this.classTeacherId = classTeacherId;
@@ -76,8 +73,6 @@ public class SchoolClassResponseDto {
     public LocalDateTime getAcademicYearTo() { return academicYearTo; }
     public void setAcademicYearTo(LocalDateTime academicYearTo) { this.academicYearTo = academicYearTo; }
 
-    public Boolean getIsActive() { return isActive; }
-    public void setIsActive(Boolean isActive) { this.isActive = isActive; }
 
     public List<String> getSectionNames() { return sectionNames; }
     public void setSectionNames(List<String> sectionNames) { this.sectionNames = sectionNames; }

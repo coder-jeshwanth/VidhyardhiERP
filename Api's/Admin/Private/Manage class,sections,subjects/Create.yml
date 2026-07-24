@@ -33,17 +33,17 @@ http:
       // if is_same is true
 
       {
-        "name": "Class 10",
-        "academic_year_id": 2,
+        "name": "Class 1",
+        "academic_year_id": 1,
         "is_active": true,
         "has_sections": false,
         "is_same": true,
-        "teacher_id": 3,
-        "subjects": [1, 2, 3]
+      //   "teacher_id": 3, //class teacher
+        "subjects": [1, 2]
       }
   auth:
     type: bearer
-    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJhbm5hbWFsYWplc2h3YW50aEBnbWFpbC5jb20iLCJyb2xlIjoiQWRtaW4iLCJpYXQiOjE3ODQ4Njg3NTEsImV4cCI6MjEwMDIyODc1MX0.CvccNnHPan5Ks0E9gmgx-IMAaeOF9kR_KIgVrjl9xiR4Vcb6OL2B_linqup67RksV7AR_JhBKzeQ9mpAGqaELA
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJ2aW5heXVub2ZmaWNpYWwyMDAzQGdtYWlsLmNvbSIsInJvbGUiOiJBZG1pbiIsImlhdCI6MTc4NDkxMDg5NywiZXhwIjoyMTAwMjcwODk3fQ.CsWJbz8pE7bTNbbp9TleKIeNv01Bi7P-3IUaDqlhR9AOwj_zS-9bbPqPJRnYCHY5UF_bJaJqiLmHzG0Gx5vH_Q
 
 settings:
   encodeUrl: true

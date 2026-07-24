@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import {
   PenLine, BookOpen, Users, Award, CheckCircle2, Clock,
   Search, Edit2, Eye, ChevronLeft, ChevronRight,
-  Save, RotateCcw, ArrowLeft, Filter, RefreshCw, TrendingUp
+  Save, RotateCcw, ArrowLeft, Filter, RefreshCw
 } from 'lucide-react'
 import {
   getAllBatches,
@@ -159,7 +159,7 @@ export default function ManageMarks() {
   }
 
   // ── Custom Load Data Handler for Selected Filters ───────────
-  const [academicYear, setAcademicYear] = useState('2025-2026')
+  const academicYear = '2025-2026'
   const handleLoadCustomData = () => {
     if (!filterClass || !filterSubject || !filterAssessment) {
       alert('Please select Class, Subject, and Assessment to load data.')

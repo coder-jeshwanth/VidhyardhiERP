@@ -10,9 +10,11 @@ import {
   calcGrade,
   calcAverage,
   calcCompletion,
+  getBatch,
   type MarksBatch,
   type StudentMarkEntry
 } from '../../utils/marksStore'
+import { getAllClasses, getAllSubjects } from '../../utils/classesAndSubjects'
 import '../../styles/admin/ManageMarks.css'
 
 const RECORDS_PER_PAGE = 8
@@ -55,6 +57,41 @@ export default function ManageMarks() {
   const [filterSubject, setFilterSubject] = useState('')
   const [filterAssessment, setFilterAssessment] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
+
+  // ── API/Hardcoded dynamic list options ──────────────────────
+  const [classesList, setClassesList] = useState<string[]>([])
+  const [subjectsList, setSubjectsList] = useState<string[]>([])
+
+  // Fetch API options on component mount
+  useEffect(() => {
+    async function fetchFilterOptions() {
+      try {
+        const clsRes = await getAllClasses()
+        const clsData = clsRes.data || clsRes.message || clsRes
+        if (Array.isArray(clsData)) {
+          setClassesList(clsData.map((c: any) => c.name || `Class ${c.id}`))
+        } else {
+          setClassesList(['10-A', '10-B', '9-A', '5', '6', '7', '8'])
+        }
+      } catch {
+        setClassesList(['10-A', '10-B', '9-A', '5', '6', '7', '8'])
+      }
+
+      try {
+        const subRes = await getAllSubjects()
+        const subData = subRes.data || subRes.message || subRes
+        if (Array.isArray(subData)) {
+          const names = subData.map((s: any) => (typeof s === 'string' ? s : (s.name || s.subject_name || ''))).filter(Boolean)
+          setSubjectsList(Array.from(new Set(names)))
+        } else {
+          setSubjectsList(['Mathematics', 'Science', 'English', 'Social Studies'])
+        }
+      } catch {
+        setSubjectsList(['Mathematics', 'Science', 'English', 'Social Studies'])
+      }
+    }
+    fetchFilterOptions()
+  }, [])
 
   // ── Detail pagination ───────────────────────────────────────
   const [detailPage, setDetailPage] = useState(1)
@@ -119,6 +156,49 @@ export default function ManageMarks() {
     if (!selectedBatch) return
     setEditStudents(JSON.parse(JSON.stringify(selectedBatch.students)))
     setEditSaved(false)
+  }
+
+  // ── Custom Load Data Handler for Selected Filters ───────────
+  const [academicYear, setAcademicYear] = useState('2025-2026')
+  const handleLoadCustomData = () => {
+    if (!filterClass || !filterSubject || !filterAssessment) {
+      alert('Please select Class, Subject, and Assessment to load data.')
+      return
+    }
+    const derivedKey = `${academicYear}__${filterClass}__${filterSubject}__${filterAssessment}`
+    const existing = getBatch(derivedKey)
+    if (existing) {
+      openDetail(existing)
+    } else {
+      // Mock students template with hardcoded marks pre-entered (simulating teacher submission)
+      const mockStudents: StudentMarkEntry[] = Array.from({ length: 32 }, (_, i) => {
+        // Pre-fill realistic hardcoded marks (e.g. between 45 and 98)
+        const hardcodedMark = String(45 + ((i * 7) % 54))
+        return {
+          id: i + 1,
+          rollNo: String(101 + i),
+          name: `${['Aarav','Vivaan','Aditya','Vihaan','Arjun','Sai','Reyansh','Krishna'][i % 8]} ${['Sharma','Patel','Kumar','Singh','Reddy'][i % 5]}`,
+          marks: hardcodedMark
+        }
+      })
+      const newMockBatch: MarksBatch = {
+        batchKey: derivedKey,
+        academicYear,
+        className: filterClass,
+        subject: filterSubject,
+        assessment: filterAssessment,
+        maxMarks: 100,
+        students: mockStudents,
+        submittedBy: 'Teacher Pre-entered',
+        submittedAt: new Date().toISOString()
+      }
+      setSelectedBatch(newMockBatch)
+      setEditStudents(mockStudents)
+      setEditSaved(false)
+      setDetailPage(1)
+      setDetailSearch('')
+      setView('detail')
+    }
   }
 
   // ── Detail pagination ────────────────────────────────────────
@@ -192,14 +272,14 @@ export default function ManageMarks() {
           <div className="marks-filters-card">
             <div className="marks-filters-header">
               <Filter size={16} className="marks-filter-icon" />
-              <span>Filter Marks Records</span>
+              <span>Filter Marks Records / Load New Data</span>
             </div>
-            <div className="marks-filters-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+            <div className="marks-filters-grid" style={{ gridTemplateColumns: 'repeat(5, 1fr)', gap: '10px' }}>
               <div className="marks-filter-group">
                 <label className="marks-filter-label">Class</label>
                 <select className="marks-filter-select" value={filterClass} onChange={e => setFilterClass(e.target.value)}>
-                  <option value="">All Classes</option>
-                  {[...new Set(batches.map(b => b.className))].map(c => (
+                  <option value="">Select Class</option>
+                  {classesList.map(c => (
                     <option key={c} value={c}>{c}</option>
                   ))}
                 </select>
@@ -207,8 +287,8 @@ export default function ManageMarks() {
               <div className="marks-filter-group">
                 <label className="marks-filter-label">Subject</label>
                 <select className="marks-filter-select" value={filterSubject} onChange={e => setFilterSubject(e.target.value)}>
-                  <option value="">All Subjects</option>
-                  {[...new Set(batches.map(b => b.subject))].map(s => (
+                  <option value="">Select Subject</option>
+                  {subjectsList.map(s => (
                     <option key={s} value={s}>{s}</option>
                   ))}
                 </select>
@@ -216,7 +296,7 @@ export default function ManageMarks() {
               <div className="marks-filter-group">
                 <label className="marks-filter-label">Assessment</label>
                 <select className="marks-filter-select" value={filterAssessment} onChange={e => setFilterAssessment(e.target.value)}>
-                  <option value="">All Assessments</option>
+                  <option value="">Select Assessment</option>
                   <option value="FA1">FA1</option>
                   <option value="FA2">FA2</option>
                   <option value="SA1">SA1</option>
@@ -224,21 +304,31 @@ export default function ManageMarks() {
                 </select>
               </div>
               <div className="marks-filter-group">
-                <label className="marks-filter-label">Search</label>
+                <label className="marks-filter-label">Search / Filter</label>
                 <div style={{ position: 'relative' }}>
                   <Search size={14} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#9ca3af', pointerEvents: 'none' }} />
                   <input
                     type="text"
                     className="marks-filter-select"
                     style={{ paddingLeft: '32px' }}
-                    placeholder="Class, subject, teacher..."
+                    placeholder="Search by teacher..."
                     value={searchQuery}
                     onChange={e => setSearchQuery(e.target.value)}
                   />
                 </div>
               </div>
+              <div className="marks-filter-group">
+                <button
+                  className="marks-load-btn"
+                  style={{ width: '100%', padding: '9px 12px', justifyContent: 'center' }}
+                  onClick={handleLoadCustomData}
+                >
+                  Load Data
+                </button>
+              </div>
             </div>
           </div>
+
 
           {/* ── Batches Table ────────────────────────────────── */}
           {batches.length === 0 ? (

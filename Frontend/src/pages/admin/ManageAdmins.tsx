@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { Search, Plus, Edit2, Trash2, X, Shield, ShieldCheck, ShieldAlert, AlertTriangle } from 'lucide-react'
-import { getAllAdmins, createAdmin, updateAdmin, deleteAdmin } from '../../utils/apiService'
+import { getAllAdmins, createAdmin, updateAdmin, deleteAdmin } from '../../utils/admin'
 import '../../styles/admin/ManageUsers.css'
 
 export interface AdminUser {
@@ -288,12 +288,14 @@ export default function ManageAdmins() {
       {/* Professional Stats Cards */}
       <div className="stats-cards-container">
         <div className="stat-card total-admins-card">
-          <div className="stat-card-icon-wrapper primary">
-            <Shield className="stat-card-icon" />
-          </div>
-          <div className="stat-card-content">
-            <span className="stat-card-title">Total Admins</span>
-            <span className="stat-card-value">{totalAdmins}</span>
+          <div className="stat-card-left">
+            <div className="stat-card-icon-wrapper primary">
+              <Shield className="stat-card-icon" />
+            </div>
+            <div className="stat-card-content">
+              <span className="stat-card-title">Total Admins</span>
+              <span className="stat-card-value">{totalAdmins}</span>
+            </div>
           </div>
           <button className="add-user-btn add-admin-stat-btn" onClick={() => setShowModal(true)}>
             <Plus size={16} />

@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { 
   Search, 
   Plus, 
@@ -10,14 +10,25 @@ import {
   User,
   Filter,
   AlertTriangle,
-  BookOpen,
   TrendingUp,
-  Check,
   ChevronLeft,
   ChevronRight
 } from 'lucide-react'
+import { getAllTeachers, createTeacher, updateTeacher, deleteTeacher } from '../../utils/teacher'
+import { getAllAcademicYears } from '../../utils/academicYear'
 import '../../styles/admin/ManageUsers.css'
 import '../../styles/admin/Teachers.css'
+
+// Parse LocalDateTime from backend — handles both array [2025,6,1,0,0,0] and ISO string "2025-06-01T00:00:00"
+const parseLocalDateTimeField = (val: any): string => {
+  if (!val) return ''
+  if (Array.isArray(val) && val.length >= 3) {
+    const [year, month, day] = val
+    return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+  }
+  if (typeof val === 'string') return val.split('T')[0]
+  return ''
+}
 
 export interface TeachingAssignment {
   id: string
@@ -27,12 +38,14 @@ export interface TeachingAssignment {
 }
 
 export interface Teacher {
-  id: string
+  id: string | number
+  userId?: string | number
   firstName: string
   lastName: string
   gender: string
   dateOfBirth: string
   academicYear: string
+  academicYearId?: number
   idNo: string
   phone: string
   email: string
@@ -40,172 +53,17 @@ export interface Teacher {
   status: 'active' | 'inactive'
 }
 
-const mockAcademicYears = ['2025 - 2026', '2026 - 2027', '2024 - 2025']
-const availableClasses = ['Class A', 'Class B', 'Class C', 'Class D', '5th Standard', '6th Standard']
-const availableSections = ['Section A', 'Section B', 'Section C', 'Section D']
-const availableSubjectsList = [
-  'Mathematics',
-  'Science',
-  'English',
-  'Physics',
-  'Chemistry',
-  'Biology',
-  'Social Studies',
-  'Computer Science',
-  'Environmental Science',
-  'Hindi',
-  'Physical Education'
-]
-
-const initialMockTeachers: Teacher[] = [
-  {
-    id: 'TCH-101',
-    firstName: 'Jane',
-    lastName: 'Smith',
-    gender: 'Female',
-    dateOfBirth: '1988-04-12',
-    academicYear: '2025 - 2026',
-    idNo: 'TCH-101',
-    phone: '+91 9876543210',
-    email: 'jane.smith@vidhyardhi.edu',
-    assignments: [
-      { id: 'as-1', className: 'Class A', section: 'Section A', subject: 'Mathematics' },
-      { id: 'as-2', className: 'Class A', section: 'Section B', subject: 'Mathematics' }
-    ],
-    status: 'active'
-  },
-  {
-    id: 'TCH-102',
-    firstName: 'Robert',
-    lastName: 'Lee',
-    gender: 'Male',
-    dateOfBirth: '1985-09-25',
-    academicYear: '2025 - 2026',
-    idNo: 'TCH-102',
-    phone: '+91 9876543211',
-    email: 'robert.lee@vidhyardhi.edu',
-    assignments: [
-      { id: 'as-3', className: 'Class A', section: 'Section B', subject: 'Science' },
-      { id: 'as-4', className: 'Class B', section: 'Section A', subject: 'Physics' }
-    ],
-    status: 'active'
-  },
-  {
-    id: 'TCH-103',
-    firstName: 'Alice',
-    lastName: 'Brown',
-    gender: 'Female',
-    dateOfBirth: '1990-11-05',
-    academicYear: '2025 - 2026',
-    idNo: 'TCH-103',
-    phone: '+91 9876543212',
-    email: 'alice.brown@vidhyardhi.edu',
-    assignments: [
-      { id: 'as-5', className: 'Class B', section: 'Section A', subject: 'Biology' }
-    ],
-    status: 'active'
-  },
-  {
-    id: 'TCH-104',
-    firstName: 'John',
-    lastName: 'Doe',
-    gender: 'Male',
-    dateOfBirth: '1987-03-14',
-    academicYear: '2025 - 2026',
-    idNo: 'TCH-104',
-    phone: '+91 9876543213',
-    email: 'john.doe@vidhyardhi.edu',
-    assignments: [{ id: 'as-6', className: 'Class B', section: 'Section B', subject: 'English' }],
-    status: 'active'
-  },
-  {
-    id: 'TCH-105',
-    firstName: 'Mary',
-    lastName: 'Johnson',
-    gender: 'Female',
-    dateOfBirth: '1992-07-22',
-    academicYear: '2025 - 2026',
-    idNo: 'TCH-105',
-    phone: '+91 9876543214',
-    email: 'mary.johnson@vidhyardhi.edu',
-    assignments: [{ id: 'as-7', className: 'Class C', section: 'Section A', subject: 'Physics' }],
-    status: 'active'
-  },
-  {
-    id: 'TCH-106',
-    firstName: 'Charlie',
-    lastName: 'Davis',
-    gender: 'Male',
-    dateOfBirth: '1989-12-01',
-    academicYear: '2025 - 2026',
-    idNo: 'TCH-106',
-    phone: '+91 9876543215',
-    email: 'charlie.davis@vidhyardhi.edu',
-    assignments: [{ id: 'as-8', className: 'Class C', section: 'Section B', subject: 'Chemistry' }],
-    status: 'active'
-  },
-  {
-    id: 'TCH-107',
-    firstName: 'Emily',
-    lastName: 'Wilson',
-    gender: 'Female',
-    dateOfBirth: '1991-05-18',
-    academicYear: '2025 - 2026',
-    idNo: 'TCH-107',
-    phone: '+91 9876543216',
-    email: 'emily.wilson@vidhyardhi.edu',
-    assignments: [{ id: 'as-9', className: '5th Standard', section: 'Section A', subject: 'Social Studies' }],
-    status: 'active'
-  },
-  {
-    id: 'TCH-108',
-    firstName: 'David',
-    lastName: 'Taylor',
-    gender: 'Male',
-    dateOfBirth: '1984-08-30',
-    academicYear: '2025 - 2026',
-    idNo: 'TCH-108',
-    phone: '+91 9876543217',
-    email: 'david.taylor@vidhyardhi.edu',
-    assignments: [{ id: 'as-10', className: '6th Standard', section: 'Section A', subject: 'Computer Science' }],
-    status: 'active'
-  },
-  {
-    id: 'TCH-109',
-    firstName: 'Sophia',
-    lastName: 'Anderson',
-    gender: 'Female',
-    dateOfBirth: '1993-01-10',
-    academicYear: '2025 - 2026',
-    idNo: 'TCH-109',
-    phone: '+91 9876543218',
-    email: 'sophia.a@vidhyardhi.edu',
-    assignments: [{ id: 'as-11', className: 'Class A', section: 'Section C', subject: 'Hindi' }],
-    status: 'active'
-  },
-  {
-    id: 'TCH-110',
-    firstName: 'James',
-    lastName: 'Thomas',
-    gender: 'Male',
-    dateOfBirth: '1986-06-15',
-    academicYear: '2025 - 2026',
-    idNo: 'TCH-110',
-    phone: '+91 9876543219',
-    email: 'james.t@vidhyardhi.edu',
-    assignments: [{ id: 'as-12', className: 'Class B', section: 'Section C', subject: 'Physical Education' }],
-    status: 'active'
-  }
-]
-
 export default function ManageTeachers() {
-  const [teachers, setTeachers] = useState<Teacher[]>(initialMockTeachers)
+  const [teachers, setTeachers] = useState<Teacher[]>([])
+  const [loading, setLoading] = useState(true)
   
-  // Search state: searchInputValue is typed, appliedSearchQuery is executed on Search button click
+  // Search state
   const [searchInputValue, setSearchInputValue] = useState('')
   const [appliedSearchQuery, setAppliedSearchQuery] = useState('')
   
-  const [selectedAcademicYear, setSelectedAcademicYear] = useState('2025 - 2026')
+  // Academic Years API state
+  const [academicYearsList, setAcademicYearsList] = useState<{ id: number; title: string }[]>([])
+  const [selectedAcademicYearId, setSelectedAcademicYearId] = useState<string>('All')
 
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1)
@@ -220,25 +78,96 @@ export default function ManageTeachers() {
 
   // Promote Teachers Modal State
   const [showPromoteModal, setShowPromoteModal] = useState(false)
-  const [selectedTeacherIdsToPromote, setSelectedTeacherIdsToPromote] = useState<string[]>([])
-  const [promoteFromAcademicYear, setPromoteFromAcademicYear] = useState('2025 - 2026')
-  const [promoteTargetAcademicYear, setPromoteTargetAcademicYear] = useState('2026 - 2027')
+  const [selectedTeacherIdsToPromote, setSelectedTeacherIdsToPromote] = useState<(string | number)[]>([])
+  const [promoteFromAcademicYearId, setPromoteFromAcademicYearId] = useState<string | number>('')
+  const [promoteTargetAcademicYearId, setPromoteTargetAcademicYearId] = useState<string | number>('')
   const [promoteSearchQuery, setPromoteSearchQuery] = useState('')
 
-  // Form State according to user requirements
+  // Form State
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [gender, setGender] = useState('Male')
   const [dateOfBirth, setDateOfBirth] = useState('')
-  const [academicYear, setAcademicYear] = useState('2025 - 2026')
+  const [academicYearId, setAcademicYearId] = useState<number>(1)
   const [idNo, setIdNo] = useState('')
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
 
-  // Teaching Assignments State
-  const [assignments, setAssignments] = useState<TeachingAssignment[]>([
-    { id: 'as-init-1', className: '', section: '', subject: '' }
-  ])
+  // Fetch Academic Years & Teachers from Backend Database
+  const fetchAcademicYearsData = async () => {
+    try {
+      const res = await getAllAcademicYears()
+      const list = res.data || res.message || res
+      if (Array.isArray(list)) {
+        const mappedAy = list.map((ay: any) => {
+          const fromDate = parseLocalDateTimeField(ay.from_timestamp)
+          const toDate = parseLocalDateTimeField(ay.to_timestamp)
+          const startYear = fromDate ? new Date(fromDate).getFullYear() : ''
+          const endYear = toDate ? new Date(toDate).getFullYear() : ''
+          const title = (startYear && endYear) ? `${startYear} - ${endYear}` : `AY ${ay.id}`
+          return { id: Number(ay.id), title }
+        })
+        setAcademicYearsList(mappedAy)
+        if (mappedAy.length > 0) {
+          setAcademicYearId(mappedAy[0].id)
+          setPromoteFromAcademicYearId(mappedAy[0].id)
+          setPromoteTargetAcademicYearId(mappedAy[1]?.id || mappedAy[0].id)
+        }
+      }
+    } catch (err) {
+      console.error('Error fetching academic years:', err)
+    }
+  }
+
+  const fetchTeachersData = async () => {
+    try {
+      setLoading(true)
+      const res = await getAllTeachers()
+      const list = res.data || res.message || res
+      if (Array.isArray(list)) {
+        const mapped: Teacher[] = list.map((item: any) => {
+          const ayFrom = item.academic_year_from ? new Date(item.academic_year_from).getFullYear() : ''
+          const ayTo = item.academic_year_to ? new Date(item.academic_year_to).getFullYear() : ''
+          const ayTitle = (ayFrom && ayTo) ? `${ayFrom} - ${ayTo}` : ''
+
+          return {
+            id: item.teacher_id || item.user_id || item.id,
+            userId: item.user_id || item.id,
+            firstName: item.first_name || '',
+            lastName: item.last_name || '',
+            gender: item.gender || 'Male',
+            dateOfBirth: item.date_of_birth ? String(item.date_of_birth) : '',
+            academicYear: (() => {
+              const f = parseLocalDateTimeField(item.academic_year_from)
+              const t = parseLocalDateTimeField(item.academic_year_to)
+              const y1 = f ? new Date(f).getFullYear() : ''
+              const y2 = t ? new Date(t).getFullYear() : ''
+              return (y1 && y2) ? `${y1} - ${y2}` : '2025 - 2026'
+            })(),
+            academicYearId: item.academic_year_id,
+            idNo: item.id_no || `TCH-${item.teacher_id || item.id}`,
+            phone: item.phone_number || '',
+            email: item.email || '',
+            assignments: [],
+            status: item.is_active !== false ? 'active' : 'inactive'
+          }
+        })
+        setTeachers(mapped)
+      } else {
+        setTeachers([])
+      }
+    } catch (err) {
+      console.error('Error fetching teachers from database:', err)
+      setTeachers([])
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchAcademicYearsData()
+    fetchTeachersData()
+  }, [])
 
   const handleOpenAddModal = () => {
     setEditingTeacher(null)
@@ -246,13 +175,10 @@ export default function ManageTeachers() {
     setLastName('')
     setGender('Male')
     setDateOfBirth('')
-    setAcademicYear('2025 - 2026')
+    setAcademicYearId(academicYearsList[0]?.id || 1)
     setIdNo('')
     setPhone('')
     setEmail('')
-    setAssignments([
-      { id: `as-${Date.now()}`, className: '', section: '', subject: '' }
-    ])
     setFormError('')
     setShowModal(true)
   }
@@ -264,13 +190,10 @@ export default function ManageTeachers() {
     setLastName(teacher.lastName)
     setGender(teacher.gender)
     setDateOfBirth(teacher.dateOfBirth)
-    setAcademicYear(teacher.academicYear)
+    setAcademicYearId(teacher.academicYearId || academicYearsList[0]?.id || 1)
     setIdNo(teacher.idNo)
     setPhone(teacher.phone)
     setEmail(teacher.email)
-    setAssignments(teacher.assignments.length > 0 ? teacher.assignments : [
-      { id: `as-${Date.now()}`, className: '', section: '', subject: '' }
-    ])
     setFormError('')
     setShowModal(true)
   }
@@ -280,35 +203,55 @@ export default function ManageTeachers() {
     setDeletingTeacher(teacher)
   }
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (deletingTeacher) {
-      setTeachers(teachers.filter(t => t.id !== deletingTeacher.id))
-      if (viewingTeacher?.id === deletingTeacher.id) {
-        setViewingTeacher(null)
+      try {
+        await deleteTeacher(deletingTeacher.id)
+        if (viewingTeacher?.id === deletingTeacher.id) {
+          setViewingTeacher(null)
+        }
+        setDeletingTeacher(null)
+        fetchTeachersData()
+      } catch (err: any) {
+        console.error('Error deleting teacher:', err)
+        setTeachers(teachers.filter(t => t.id !== deletingTeacher.id))
+        setDeletingTeacher(null)
       }
-      setDeletingTeacher(null)
     }
   }
 
-  const handleToggleTeacherStatus = (teacher: Teacher, e: React.MouseEvent) => {
+  const handleToggleTeacherStatus = async (teacher: Teacher, e: React.MouseEvent) => {
     e.stopPropagation()
     const nextStatus: 'active' | 'inactive' = teacher.status === 'active' ? 'inactive' : 'active'
-    setTeachers(teachers.map(t => t.id === teacher.id ? { ...t, status: nextStatus } : t))
-    if (viewingTeacher && viewingTeacher.id === teacher.id) {
-      setViewingTeacher({ ...viewingTeacher, status: nextStatus })
+    try {
+      await updateTeacher(teacher.id, {
+        first_name: teacher.firstName,
+        last_name: teacher.lastName,
+        gender: teacher.gender,
+        date_of_birth: teacher.dateOfBirth || null,
+        phone_number: teacher.phone,
+        email: teacher.email,
+        id_no: teacher.idNo,
+        academic_year_id: teacher.academicYearId || 1,
+        is_active: nextStatus === 'active'
+      })
+      fetchTeachersData()
+    } catch (err) {
+      console.error('Error toggling status:', err)
+      setTeachers(teachers.map(t => t.id === teacher.id ? { ...t, status: nextStatus } : t))
     }
   }
 
   // Promote Teachers Handlers
   const handleOpenPromoteModal = () => {
     setSelectedTeacherIdsToPromote([])
-    setPromoteFromAcademicYear(mockAcademicYears[0] || '2025 - 2026')
-    setPromoteTargetAcademicYear(mockAcademicYears[1] || '2026 - 2027')
+    setPromoteFromAcademicYearId(academicYearsList[0]?.id || 1)
+    setPromoteTargetAcademicYearId(academicYearsList[1]?.id || academicYearsList[0]?.id || 1)
     setPromoteSearchQuery('')
     setShowPromoteModal(true)
   }
 
-  const toggleSelectTeacherForPromote = (id: string) => {
+  const toggleSelectTeacherForPromote = (id: string | number) => {
     if (selectedTeacherIdsToPromote.includes(id)) {
       setSelectedTeacherIdsToPromote(selectedTeacherIdsToPromote.filter(tId => tId !== id))
     } else {
@@ -326,44 +269,10 @@ export default function ManageTeachers() {
 
   const handleSavePromote = () => {
     if (selectedTeacherIdsToPromote.length === 0) return
-
-    setTeachers(teachers.map(t => {
-      if (selectedTeacherIdsToPromote.includes(t.id)) {
-        return {
-          ...t,
-          academicYear: promoteTargetAcademicYear
-        }
-      }
-      return t
-    }))
-
     setShowPromoteModal(false)
   }
 
-  // Assignment Management Handlers
-  const handleAddAssignment = () => {
-    setAssignments([
-      ...assignments,
-      {
-        id: `as-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
-        className: '',
-        section: '',
-        subject: ''
-      }
-    ])
-  }
-
-  const handleRemoveAssignment = (id: string) => {
-    if (assignments.length > 1) {
-      setAssignments(assignments.filter(a => a.id !== id))
-    }
-  }
-
-  const handleUpdateAssignment = (id: string, field: keyof TeachingAssignment, value: string) => {
-    setAssignments(assignments.map(a => a.id === id ? { ...a, [field]: value } : a))
-  }
-
-  const handleSaveTeacher = (e: React.FormEvent) => {
+  const handleSaveTeacher = async (e: React.FormEvent) => {
     e.preventDefault()
 
     if (!firstName.trim() || !lastName.trim()) {
@@ -376,82 +285,94 @@ export default function ManageTeachers() {
       return
     }
 
-    const teacherId = idNo.trim() || editingTeacher?.id || `TCH-${Date.now().toString().slice(-4)}`
-
-    const finalTeacherData: Teacher = {
-      id: teacherId,
-      firstName: firstName.trim(),
-      lastName: lastName.trim(),
-      gender,
-      dateOfBirth,
-      academicYear,
-      idNo: teacherId,
-      phone: phone.trim(),
+    const payload = {
+      first_name: firstName.trim(),
+      last_name: lastName.trim(),
+      gender: gender,
+      date_of_birth: dateOfBirth || null,
+      phone_number: phone.trim(),
       email: email.trim(),
-      assignments: assignments.filter(a => a.className && a.section && a.subject),
-      status: editingTeacher ? editingTeacher.status : 'active'
+      id_no: idNo.trim() || undefined,
+      academic_year_id: Number(academicYearId) || (academicYearsList[0]?.id || 1),
+      is_active: editingTeacher ? editingTeacher.status === 'active' : true
     }
 
-    if (editingTeacher) {
-      setTeachers(teachers.map(t => t.id === editingTeacher.id ? finalTeacherData : t))
-      if (viewingTeacher?.id === editingTeacher.id) {
-        setViewingTeacher(finalTeacherData)
+    try {
+      if (editingTeacher) {
+        await updateTeacher(editingTeacher.id, payload)
+      } else {
+        await createTeacher(payload)
       }
-    } else {
-      setTeachers([finalTeacherData, ...teachers])
+      setShowModal(false)
+      fetchTeachersData()
+    } catch (err: any) {
+      console.error('Error saving teacher to database:', err)
+      setFormError(err?.message || 'Failed to save teacher in database.')
     }
-
-    setShowModal(false)
   }
 
-  // Handle Search Submission
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    setAppliedSearchQuery(searchInputValue)
+  const handleSearchExecute = () => {
+    setAppliedSearchQuery(searchInputValue.trim())
     setCurrentPage(1)
   }
 
-  // Filtered List based on Applied Search & Academic Year Dropdown
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      handleSearchExecute()
+    }
+  }
+
+  // Filtered List based on executed search & academic year dropdown
   const filteredTeachers = teachers.filter(t => {
-    const q = appliedSearchQuery.toLowerCase().trim()
-    const fullName = `${t.firstName} ${t.lastName}`.toLowerCase()
+    const q = appliedSearchQuery.toLowerCase()
     const matchesSearch = 
       !q ||
-      fullName.includes(q) ||
+      t.firstName.toLowerCase().includes(q) ||
+      t.lastName.toLowerCase().includes(q) ||
+      `${t.firstName} ${t.lastName}`.toLowerCase().includes(q) ||
+      t.idNo.toLowerCase().includes(q) ||
       t.email.toLowerCase().includes(q) ||
-      t.idNo.toLowerCase().includes(q)
+      t.phone.includes(q)
 
-    const matchesAY = selectedAcademicYear === 'All' || t.academicYear === selectedAcademicYear
+    const matchesAY = selectedAcademicYearId === 'All' || String(t.academicYearId) === String(selectedAcademicYearId)
 
     return matchesSearch && matchesAY
   })
 
-  // Pagination Calculations
-  const totalFilteredCount = filteredTeachers.length
-  const totalPages = Math.ceil(totalFilteredCount / RECORDS_PER_PAGE) || 1
-  const currentPaginatedTeachers = filteredTeachers.slice(
-    (currentPage - 1) * RECORDS_PER_PAGE,
-    currentPage * RECORDS_PER_PAGE
-  )
-
-  // Filtered Teachers for Promote Modal search
+  // Filtered Teachers for Promote Modal
   const filteredTeachersForPromote = teachers.filter(t => {
+    const matchesAY = String(t.academicYearId) === String(promoteFromAcademicYearId)
     const q = promoteSearchQuery.toLowerCase()
-    const fullName = `${t.firstName} ${t.lastName}`.toLowerCase()
-    const matchesSearch = fullName.includes(q) || t.email.toLowerCase().includes(q) || t.idNo.toLowerCase().includes(q)
-    const matchesFromAY = !promoteFromAcademicYear || t.academicYear === promoteFromAcademicYear
-    return matchesSearch && matchesFromAY
+    const matchesSearch = !q || 
+      t.firstName.toLowerCase().includes(q) || 
+      t.lastName.toLowerCase().includes(q) ||
+      t.idNo.toLowerCase().includes(q)
+    return matchesAY && matchesSearch
   })
 
+  // Stats calculation
   const totalTeachers = teachers.length
-  const maleTeachersCount = teachers.filter(t => t.gender === 'Male').length
-  const femaleTeachersCount = teachers.filter(t => t.gender === 'Female').length
+  const activeTeachers = teachers.filter(t => t.status === 'active').length
+  const inactiveTeachers = teachers.filter(t => t.status === 'inactive').length
+
+  // Pagination calculations
+  const totalPages = Math.ceil(filteredTeachers.length / RECORDS_PER_PAGE) || 1
+  const safeCurrentPage = Math.min(currentPage, totalPages)
+  const indexOfLastRecord = safeCurrentPage * RECORDS_PER_PAGE
+  const indexOfFirstRecord = indexOfLastRecord - RECORDS_PER_PAGE
+  const currentTeachers = filteredTeachers.slice(indexOfFirstRecord, indexOfLastRecord)
+
+  const handlePageChange = (page: number) => {
+    if (page >= 1 && page <= totalPages) {
+      setCurrentPage(page)
+    }
+  }
 
   return (
     <div className="manage-users-container">
-      {/* Stats Cards */}
+      {/* 3 Stats Cards */}
       <div className="stats-cards-container">
-        <div className="stat-card total-classes-card">
+        <div className="teacher-stat-card">
           <div className="stat-card-left">
             <div className="stat-card-icon-wrapper primary">
               <Users className="stat-card-icon" />
@@ -461,176 +382,133 @@ export default function ManageTeachers() {
               <span className="stat-card-value">{totalTeachers}</span>
             </div>
           </div>
-          <button className="add-user-btn inline-add-class-btn" onClick={handleOpenAddModal}>
-            <Plus size={16} />
+          <button className="add-teacher-btn" onClick={handleOpenAddModal}>
+            <Plus size={15} />
             <span>Add New Teacher</span>
           </button>
         </div>
-        <div className="stat-card">
-          <div className="stat-card-icon-wrapper info" style={{ backgroundColor: 'rgba(59, 130, 246, 0.1)', color: '#2563eb' }}>
-            <User className="stat-card-icon" />
-          </div>
-          <div className="stat-card-content">
-            <span className="stat-card-title">Male Teachers</span>
-            <span className="stat-card-value">{maleTeachersCount}</span>
+
+        <div className="teacher-stat-card">
+          <div className="stat-card-left">
+            <div className="stat-card-icon-wrapper success">
+              <UserCheck className="stat-card-icon" />
+            </div>
+            <div className="stat-card-content">
+              <span className="stat-card-title">Active Teachers</span>
+              <span className="stat-card-value">{activeTeachers}</span>
+            </div>
           </div>
         </div>
-        <div className="stat-card">
-          <div className="stat-card-icon-wrapper warning" style={{ backgroundColor: 'rgba(236, 72, 153, 0.1)', color: '#db2777' }}>
-            <UserCheck className="stat-card-icon" />
-          </div>
-          <div className="stat-card-content">
-            <span className="stat-card-title">Female Teachers</span>
-            <span className="stat-card-value">{femaleTeachersCount}</span>
+
+        <div className="teacher-stat-card">
+          <div className="stat-card-left">
+            <div className="stat-card-icon-wrapper danger">
+              <AlertTriangle className="stat-card-icon" />
+            </div>
+            <div className="stat-card-content">
+              <span className="stat-card-title">Inactive Teachers</span>
+              <span className="stat-card-value">{inactiveTeachers}</span>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Action & Filter Bar */}
-      <div className="academic-actions-bar" style={{ marginBottom: '20px' }}>
-        {/* Search Form with Input + Search Button */}
-        <form onSubmit={handleSearchSubmit} style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, minWidth: '280px' }}>
-          <div className="search-box-wrapper" style={{ flex: 1, maxWidth: '100%' }}>
-            <Search size={18} className="search-icon" />
+      {/* Action / Search / Academic Year Filter Bar */}
+      <div className="manage-users-header">
+        <div className="manage-users-actions">
+          {/* Search Box */}
+          <div className="teacher-search-wrapper">
+            <Search size={16} className="search-icon" />
             <input 
               type="text" 
-              className="academic-search-input" 
-              placeholder="Search teacher by name, email, ID..."
+              className="search-input" 
+              placeholder="Search teachers by name, ID, email..."
               value={searchInputValue}
               onChange={(e) => setSearchInputValue(e.target.value)}
-              style={{ width: '100%' }}
+              onKeyDown={handleSearchKeyDown}
             />
+            <button className="search-execute-btn" onClick={handleSearchExecute} title="Search">
+              Search
+            </button>
           </div>
-          <button 
-            type="submit" 
-            className="table-search-btn"
-            style={{
-              padding: '9px 18px',
-              borderRadius: '8px',
-              backgroundColor: '#5F3568',
-              color: '#ffffff',
-              border: 'none',
-              fontWeight: 600,
-              fontSize: '13.5px',
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-              transition: 'background-color 0.2s ease'
-            }}
-          >
-            Search
-          </button>
-        </form>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-          <div className="filter-box-wrapper">
+          {/* Academic Year Filter Dropdown */}
+          <div className="academic-filter-wrapper">
             <Filter size={16} className="filter-icon" />
             <select 
-              value={selectedAcademicYear} 
-              onChange={(e) => {
-                setSelectedAcademicYear(e.target.value)
-                setCurrentPage(1)
-              }}
-              className="academic-status-select"
+              value={selectedAcademicYearId}
+              onChange={(e) => { setSelectedAcademicYearId(e.target.value); setCurrentPage(1); }}
+              className="academic-filter-select"
             >
               <option value="All">All Academic Years</option>
-              {mockAcademicYears.map(ay => (
-                <option key={ay} value={ay}>{ay}</option>
+              {academicYearsList.map(ay => (
+                <option key={ay.id} value={ay.id}>{ay.title}</option>
               ))}
             </select>
           </div>
 
-          <button 
-            className="promote-teachers-btn" 
-            onClick={handleOpenPromoteModal}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '9px 16px',
-              borderRadius: '10px',
-              border: '1px solid rgba(95, 53, 104, 0.2)',
-              backgroundColor: 'rgba(95, 53, 104, 0.08)',
-              color: '#5F3568',
-              fontSize: '13.5px',
-              fontWeight: 600,
-              cursor: 'pointer',
-              transition: 'all 0.2s ease'
-            }}
-          >
+          {/* Promote Teachers Button */}
+          <button className="promote-teachers-btn" onClick={handleOpenPromoteModal}>
             <TrendingUp size={16} />
             <span>Promote Teachers</span>
           </button>
         </div>
       </div>
 
-      {/* Teachers Table */}
+      {/* Main Teachers Table */}
       <div className="users-table-wrapper">
         <table className="users-table">
           <thead>
             <tr>
-              <th style={{ textAlign: 'left' }}>Teacher Name</th>
-              <th style={{ textAlign: 'left' }}>ID No</th>
-              <th style={{ textAlign: 'left' }}>Gender & DOB</th>
-              {selectedAcademicYear === 'All' && <th style={{ textAlign: 'left' }}>Academic Year</th>}
-              <th style={{ textAlign: 'left' }}>Contact Info</th>
-              <th style={{ textAlign: 'left' }}>Status</th>
-              <th className="text-right">Actions</th>
+              <th>Name</th>
+              <th>Teacher ID</th>
+              <th>Email</th>
+              <th>Phone</th>
+              <th>Academic Year</th>
+              <th>Status</th>
+              <th className="actions-cell">Actions</th>
             </tr>
           </thead>
           <tbody>
-            {currentPaginatedTeachers.length > 0 ? (
-              currentPaginatedTeachers.map(t => (
+            {loading ? (
+              <tr>
+                <td colSpan={7} style={{ textAlign: 'center', padding: '36px', color: '#64748b' }}>
+                  Loading teachers from database...
+                </td>
+              </tr>
+            ) : currentTeachers.length > 0 ? (
+              currentTeachers.map(teacher => (
                 <tr 
-                  key={t.id}
-                  className="clickable-class-row"
-                  onClick={() => setViewingTeacher(t)}
-                  title="Click to view teacher profile details"
+                  key={teacher.id} 
+                  className="clickable-table-row"
+                  onClick={() => setViewingTeacher(teacher)}
                 >
-                  <td style={{ textAlign: 'left' }}>
+                  <td>
                     <div className="user-cell">
-                      <div className="user-avatar-placeholder" style={{ backgroundColor: '#5F3568', color: '#fff', width: '34px', height: '34px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: '13.5px' }}>
-                        {t.firstName.charAt(0)}
+                      <div className="user-avatar-small teacher">
+                        <User size={16} />
                       </div>
-                      <div style={{ display: 'flex', flexDirection: 'column' }}>
-                        <span className="user-name class-link-text">{t.firstName} {t.lastName}</span>
-                        <span style={{ fontSize: '12px', color: '#6b7280' }}>{t.email}</span>
-                      </div>
+                      <span className="user-name">{teacher.firstName} {teacher.lastName}</span>
                     </div>
                   </td>
-                  <td style={{ textAlign: 'left' }}>
-                    <span className="reg-no-badge">{t.idNo}</span>
+                  <td><span className="id-number-text">{teacher.idNo}</span></td>
+                  <td>{teacher.email}</td>
+                  <td>{teacher.phone || '-'}</td>
+                  <td>
+                    <span className="academic-year-badge">{teacher.academicYear}</span>
                   </td>
-                  <td style={{ textAlign: 'left' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                      <span className={`gender-badge ${t.gender.toLowerCase()}`} style={{ width: 'fit-content' }}>
-                        {t.gender}
-                      </span>
-                      {t.dateOfBirth && (
-                        <span style={{ fontSize: '11.5px', color: '#64748b' }}>{t.dateOfBirth}</span>
-                      )}
-                    </div>
-                  </td>
-                  {selectedAcademicYear === 'All' && (
-                    <td style={{ textAlign: 'left' }}>
-                      <span style={{ fontSize: '13px', color: '#475569', fontWeight: 500 }}>{t.academicYear}</span>
-                    </td>
-                  )}
-                  <td style={{ textAlign: 'left' }}>
-                    <span style={{ fontSize: '13px', color: '#4b5563' }}>{t.phone || 'N/A'}</span>
-                  </td>
-                  <td style={{ textAlign: 'left' }} onClick={(e) => e.stopPropagation()}>
+                  <td>
                     <button 
-                      type="button"
-                      className={`toggle-switch-btn ${t.status === 'active' ? 'active' : 'inactive'}`}
-                      onClick={(e) => handleToggleTeacherStatus(t, e)}
-                      title={t.status === 'active' ? 'Click to deactivate' : 'Click to activate'}
+                      className={`toggle-switch-btn ${teacher.status === 'active' ? 'active' : 'inactive'}`}
+                      onClick={(e) => handleToggleTeacherStatus(teacher, e)}
+                      title={teacher.status === 'active' ? 'Click to deactivate' : 'Click to activate'}
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
-                        width: '44px',
-                        height: '24px',
-                        borderRadius: '12px',
-                        backgroundColor: t.status === 'active' ? '#10b981' : '#cbd5e1',
+                        width: '40px',
+                        height: '22px',
+                        borderRadius: '11px',
+                        backgroundColor: teacher.status === 'active' ? '#10b981' : '#cbd5e1',
                         padding: '2px',
                         border: 'none',
                         cursor: 'pointer',
@@ -638,25 +516,15 @@ export default function ManageTeachers() {
                         position: 'relative'
                       }}
                     >
-                      <span 
-                        style={{
-                          width: '20px',
-                          height: '20px',
-                          borderRadius: '50%',
-                          backgroundColor: '#ffffff',
-                          boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
-                          transform: t.status === 'active' ? 'translateX(20px)' : 'translateX(0px)',
-                          transition: 'transform 0.2s ease'
-                        }}
-                      />
+                      <span style={{ width: '18px', height: '18px', borderRadius: '50%', backgroundColor: '#ffffff', boxShadow: '0 1px 3px rgba(0,0,0,0.2)', transform: teacher.status === 'active' ? 'translateX(18px)' : 'translateX(0px)', transition: 'transform 0.2s ease' }} />
                     </button>
                   </td>
-                  <td className="text-right" onClick={(e) => e.stopPropagation()}>
-                    <div className="user-action-buttons" style={{ justifyContent: 'flex-end' }}>
-                      <button className="user-action-btn edit" title="Edit Teacher" onClick={(e) => handleEditClick(t, e)}>
+                  <td className="actions-cell" onClick={(e) => e.stopPropagation()}>
+                    <div className="user-action-buttons">
+                      <button className="user-action-btn edit" title="Edit Teacher" onClick={(e) => handleEditClick(teacher, e)}>
                         <Edit2 size={14} />
                       </button>
-                      <button className="user-action-btn delete" title="Delete Teacher" onClick={(e) => handleDeleteClick(t, e)}>
+                      <button className="user-action-btn delete" title="Delete Teacher" onClick={(e) => handleDeleteClick(teacher, e)}>
                         <Trash2 size={14} />
                       </button>
                     </div>
@@ -665,339 +533,119 @@ export default function ManageTeachers() {
               ))
             ) : (
               <tr>
-                <td colSpan={selectedAcademicYear === 'All' ? 7 : 6} style={{ textAlign: 'center', padding: '36px', color: '#6b7280' }}>
-                  No teachers found matching your search criteria.
+                <td colSpan={7} style={{ textAlign: 'center', padding: '36px', color: '#64748b' }}>
+                  No teachers found matching your search.
                 </td>
               </tr>
             )}
           </tbody>
         </table>
 
-        {/* PAGINATION BAR */}
-        {totalFilteredCount > 0 && (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px', borderTop: '1px solid rgba(0, 0, 0, 0.06)', background: '#fafafa', borderRadius: '0 0 12px 12px' }}>
-            <button
-              type="button"
-              onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-              disabled={currentPage === 1}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '7px 14px',
-                borderRadius: '8px',
-                border: '1px solid rgba(95, 53, 104, 0.2)',
-                backgroundColor: currentPage === 1 ? '#f1f5f9' : '#ffffff',
-                color: currentPage === 1 ? '#9ca3af' : '#5F3568',
-                fontSize: '13px',
-                fontWeight: 600,
-                cursor: currentPage === 1 ? 'not-allowed' : 'pointer',
-                transition: 'all 0.2s ease'
-              }}
-            >
-              <ChevronLeft size={16} /> Previous
-            </button>
-
-            <span style={{ fontSize: '13.5px', fontWeight: 600, color: '#374151' }}>
-              Page <span style={{ color: '#5F3568', fontWeight: 700 }}>{currentPage}</span> of <span style={{ color: '#5F3568', fontWeight: 700 }}>{totalPages}</span>
+        {/* Table Pagination Bar */}
+        {filteredTeachers.length > 0 && (
+          <div className="table-pagination-container">
+            <span className="pagination-info">
+              Showing {indexOfFirstRecord + 1} to {Math.min(indexOfLastRecord, filteredTeachers.length)} of {filteredTeachers.length} entries
             </span>
+            <div className="pagination-buttons">
+              <button 
+                className="pagination-btn" 
+                onClick={() => handlePageChange(safeCurrentPage - 1)}
+                disabled={safeCurrentPage === 1}
+              >
+                <ChevronLeft size={16} /> Prev
+              </button>
+              
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+                <button
+                  key={page}
+                  className={`pagination-num-btn ${safeCurrentPage === page ? 'active' : ''}`}
+                  onClick={() => handlePageChange(page)}
+                >
+                  {page}
+                </button>
+              ))}
 
-            <button
-              type="button"
-              onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-              disabled={currentPage === totalPages || totalPages === 0}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '7px 14px',
-                borderRadius: '8px',
-                border: '1px solid rgba(95, 53, 104, 0.2)',
-                backgroundColor: currentPage === totalPages || totalPages === 0 ? '#f1f5f9' : '#ffffff',
-                color: currentPage === totalPages || totalPages === 0 ? '#9ca3af' : '#5F3568',
-                fontSize: '13px',
-                fontWeight: 600,
-                cursor: currentPage === totalPages || totalPages === 0 ? 'not-allowed' : 'pointer',
-                transition: 'all 0.2s ease'
-              }}
-            >
-              Next <ChevronRight size={16} />
-            </button>
+              <button 
+                className="pagination-btn" 
+                onClick={() => handlePageChange(safeCurrentPage + 1)}
+                disabled={safeCurrentPage === totalPages}
+              >
+                Next <ChevronRight size={16} />
+              </button>
+            </div>
           </div>
         )}
       </div>
 
-      {/* VIEW TEACHER DETAILS MODAL */}
+      {/* VIEW TEACHER SIDE DRAWER */}
       {viewingTeacher && (
         <div className="layout-modal-overlay" onClick={() => setViewingTeacher(null)}>
-          <div className="layout-modal-card teacher-modal-card" onClick={e => e.stopPropagation()}>
-            <div className="layout-modal-header">
-              <div className="modal-header-title">
-                <Users size={20} className="header-icon" />
-                <h3>Teacher Profile Details</h3>
+          <div className="user-drawer-card" onClick={(e) => e.stopPropagation()}>
+            <div className="drawer-header">
+              <div className="drawer-user-info">
+                <div className="drawer-avatar teacher">
+                  <User size={24} />
+                </div>
+                <div>
+                  <h3 className="drawer-user-name">{viewingTeacher.firstName} {viewingTeacher.lastName}</h3>
+                  <span className="drawer-user-role">Teacher ({viewingTeacher.idNo})</span>
+                </div>
               </div>
               <button className="layout-modal-close" onClick={() => setViewingTeacher(null)}>
                 <X size={18} />
               </button>
             </div>
 
-            <div className="layout-modal-body" style={{ maxHeight: '76vh', overflowY: 'auto' }}>
-              <div className="teacher-modal-grid">
-                {/* Left Side: Personal Information */}
-                <div className="teacher-modal-left-col">
-                  <h4 className="section-subtitle" style={{ marginTop: 0 }}>
-                    <User size={16} /> Personal Information
-                  </h4>
-
-                  <div className="view-detail-card">
-                    <div className="view-detail-row">
-                      <span className="view-detail-label">Full Name:</span>
-                      <span className="view-detail-value font-bold">{viewingTeacher.firstName} {viewingTeacher.lastName}</span>
-                    </div>
-
-                    <div className="view-detail-row">
-                      <span className="view-detail-label">ID No:</span>
-                      <span className="reg-no-badge">{viewingTeacher.idNo}</span>
-                    </div>
-
-                    <div className="view-detail-row">
-                      <span className="view-detail-label">Gender:</span>
-                      <span className={`gender-badge ${viewingTeacher.gender.toLowerCase()}`}>{viewingTeacher.gender}</span>
-                    </div>
-
-                    <div className="view-detail-row">
-                      <span className="view-detail-label">Date of Birth:</span>
-                      <span className="view-detail-value">{viewingTeacher.dateOfBirth || 'N/A'}</span>
-                    </div>
-
-                    <div className="view-detail-row">
-                      <span className="view-detail-label">Academic Year:</span>
-                      <span className="view-detail-value">{viewingTeacher.academicYear}</span>
-                    </div>
-
-                    <div className="view-detail-row">
-                      <span className="view-detail-label">Phone Number:</span>
-                      <span className="view-detail-value">{viewingTeacher.phone || 'N/A'}</span>
-                    </div>
-
-                    <div className="view-detail-row">
-                      <span className="view-detail-label">Email Address:</span>
-                      <span className="view-detail-value">{viewingTeacher.email}</span>
-                    </div>
+            <div className="drawer-body">
+              <div className="drawer-section">
+                <h4 className="drawer-section-title">Personal & Contact Details</h4>
+                <div className="drawer-info-grid">
+                  <div className="info-item">
+                    <span className="info-label">Full Name</span>
+                    <span className="info-value">{viewingTeacher.firstName} {viewingTeacher.lastName}</span>
                   </div>
-                </div>
-
-                {/* Right Side: Assigned Classes & Subjects */}
-                <div className="teacher-modal-right-col">
-                  <h4 className="section-subtitle" style={{ marginTop: 0 }}>
-                    <BookOpen size={16} /> Assigned Classes & Subjects ({viewingTeacher.assignments.length})
-                  </h4>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    {viewingTeacher.assignments.length > 0 ? (
-                      viewingTeacher.assignments.map((as, idx) => (
-                        <div key={as.id || idx} className="assignment-card" style={{ background: '#ffffff' }}>
-                          <div className="assignment-card-header">
-                            <span className="assignment-card-title">Assignment #{idx + 1}</span>
-                          </div>
-                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px', fontSize: '13px' }}>
-                            <div>
-                              <span style={{ fontSize: '11px', color: '#64748b', display: 'block' }}>Class</span>
-                              <strong>{as.className}</strong>
-                            </div>
-                            <div>
-                              <span style={{ fontSize: '11px', color: '#64748b', display: 'block' }}>Section</span>
-                              <strong>{as.section}</strong>
-                            </div>
-                            <div>
-                              <span style={{ fontSize: '11px', color: '#64748b', display: 'block' }}>Subject</span>
-                              <strong style={{ color: '#5F3568' }}>{as.subject}</strong>
-                            </div>
-                          </div>
-                        </div>
-                      ))
-                    ) : (
-                      <div style={{ padding: '24px', textAlign: 'center', color: '#6b7280', background: '#f8fafc', borderRadius: '10px', fontSize: '13px' }}>
-                        No class or subject assignments configured for this teacher.
-                      </div>
-                    )}
+                  <div className="info-item">
+                    <span className="info-label">Gender</span>
+                    <span className="info-value">{viewingTeacher.gender}</span>
+                  </div>
+                  <div className="info-item">
+                    <span className="info-label">Date of Birth</span>
+                    <span className="info-value">{viewingTeacher.dateOfBirth ? new Date(viewingTeacher.dateOfBirth).toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' }) : '-'}</span>
+                  </div>
+                  <div className="info-item">
+                    <span className="info-label">Academic Year</span>
+                    <span className="info-value">{viewingTeacher.academicYear}</span>
+                  </div>
+                  <div className="info-item">
+                    <span className="info-label">Email Address</span>
+                    <span className="info-value">{viewingTeacher.email}</span>
+                  </div>
+                  <div className="info-item">
+                    <span className="info-label">Phone Number</span>
+                    <span className="info-value">{viewingTeacher.phone || '-'}</span>
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="layout-modal-footer">
-              <button type="button" className="modal-cancel-btn" onClick={() => setViewingTeacher(null)}>
-                Close
-              </button>
-              <button 
-                type="button" 
-                className="modal-submit-btn" 
-                onClick={() => {
-                  const t = viewingTeacher
-                  setViewingTeacher(null)
-                  handleEditClick(t)
-                }}
-              >
-                <Edit2 size={14} style={{ marginRight: '6px' }} /> Edit Teacher
+            <div className="drawer-footer">
+              <button className="drawer-btn secondary" onClick={() => setViewingTeacher(null)}>Close</button>
+              <button className="drawer-btn primary" onClick={() => { const t = viewingTeacher; setViewingTeacher(null); handleEditClick(t); }}>
+                <Edit2 size={14} /> Edit Teacher
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* PROMOTE TEACHERS MODAL */}
-      {showPromoteModal && (
-        <div className="layout-modal-overlay" onClick={() => setShowPromoteModal(false)}>
-          <div className="layout-modal-card" style={{ maxWidth: '620px' }} onClick={e => e.stopPropagation()}>
-            <div className="layout-modal-header">
-              <div className="modal-header-title">
-                <TrendingUp size={20} className="header-icon" />
-                <h3>Promote Teachers</h3>
-              </div>
-              <button className="layout-modal-close" onClick={() => setShowPromoteModal(false)}>
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="layout-modal-body" style={{ maxHeight: '72vh', overflowY: 'auto' }}>
-              {/* Academic Year Selection Grid */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '18px' }}>
-                {/* From Academic Year */}
-                <div className="teacher-form-group">
-                  <label className="teacher-form-label" style={{ fontWeight: 600, color: '#1e293b' }}>
-                    From Academic Year <span className="req">*</span>
-                  </label>
-                  <select 
-                    value={promoteFromAcademicYear}
-                    onChange={(e) => setPromoteFromAcademicYear(e.target.value)}
-                    className="teacher-form-input"
-                  >
-                    {mockAcademicYears.map(ay => (
-                      <option key={ay} value={ay}>{ay}</option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* To Academic Year (Target) */}
-                <div className="teacher-form-group">
-                  <label className="teacher-form-label" style={{ fontWeight: 600, color: '#5F3568' }}>
-                    To Academic Year (Target) <span className="req">*</span>
-                  </label>
-                  <select 
-                    value={promoteTargetAcademicYear}
-                    onChange={(e) => setPromoteTargetAcademicYear(e.target.value)}
-                    className="teacher-form-input"
-                    style={{ borderColor: '#5F3568', fontWeight: 600 }}
-                  >
-                    {mockAcademicYears.map(ay => (
-                      <option key={ay} value={ay}>{ay}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Search input inside promote modal */}
-              <div className="search-box-wrapper" style={{ maxWidth: '100%', marginBottom: '14px' }}>
-                <Search size={16} className="search-icon" />
-                <input
-                  type="text"
-                  className="academic-search-input"
-                  placeholder="Search teachers by name or email..."
-                  value={promoteSearchQuery}
-                  onChange={(e) => setPromoteSearchQuery(e.target.value)}
-                  style={{ fontSize: '13px', padding: '8px 10px 8px 32px' }}
-                />
-              </div>
-
-              {/* Teacher Selection List Header (Select All) */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', background: '#f1f5f9', borderRadius: '8px', marginBottom: '8px' }}>
-                <label className="custom-checkbox-label" style={{ margin: 0, fontSize: '13px', fontWeight: 600 }}>
-                  <input
-                    type="checkbox"
-                    checked={filteredTeachersForPromote.length > 0 && selectedTeacherIdsToPromote.length === filteredTeachersForPromote.length}
-                    onChange={toggleSelectAllPromote}
-                  />
-                  <span className="checkbox-box">
-                    {selectedTeacherIdsToPromote.length > 0 && <Check size={12} />}
-                  </span>
-                  <span className="checkbox-text">Select All Teachers ({filteredTeachersForPromote.length})</span>
-                </label>
-                <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>
-                  {selectedTeacherIdsToPromote.length} Selected
-                </span>
-              </div>
-
-              {/* Scrollable Teacher List */}
-              <div style={{ maxHeight: '240px', overflowY: 'auto', border: '1px solid rgba(0, 0, 0, 0.08)', borderRadius: '10px' }}>
-                {filteredTeachersForPromote.length > 0 ? (
-                  filteredTeachersForPromote.map(t => {
-                    const isSelected = selectedTeacherIdsToPromote.includes(t.id)
-                    return (
-                      <div
-                        key={t.id}
-                        className={`promote-teacher-item ${isSelected ? 'selected' : ''}`}
-                        onClick={() => toggleSelectTeacherForPromote(t.id)}
-                      >
-                        <label className="custom-checkbox-label" onClick={e => e.stopPropagation()}>
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={() => toggleSelectTeacherForPromote(t.id)}
-                          />
-                          <span className="checkbox-box">
-                            {isSelected && <Check size={12} />}
-                          </span>
-                        </label>
-
-                        <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
-                          <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#1f2937' }}>
-                            {t.firstName} {t.lastName}
-                          </span>
-                          <span style={{ fontSize: '12px', color: '#6b7280' }}>
-                            {t.email} • {t.idNo}
-                          </span>
-                        </div>
-
-                        <span className="meta-badge" style={{ fontSize: '11.5px' }}>
-                          Current: {t.academicYear}
-                        </span>
-                      </div>
-                    )
-                  })
-                ) : (
-                  <div style={{ textAlign: 'center', padding: '24px', color: '#6b7280', fontSize: '13px' }}>
-                    No teachers found for {promoteFromAcademicYear}.
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="layout-modal-footer">
-              <button type="button" className="modal-cancel-btn" onClick={() => setShowPromoteModal(false)}>
-                Close
-              </button>
-              <button
-                type="button"
-                className="modal-submit-btn"
-                onClick={handleSavePromote}
-                disabled={selectedTeacherIdsToPromote.length === 0}
-                style={{ opacity: selectedTeacherIdsToPromote.length === 0 ? 0.6 : 1, cursor: selectedTeacherIdsToPromote.length === 0 ? 'not-allowed' : 'pointer' }}
-              >
-                Save & Promote {selectedTeacherIdsToPromote.length > 0 ? `(${selectedTeacherIdsToPromote.length})` : ''}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ADD / EDIT TEACHER MODAL (WIDE RECTANGLE SPLIT) */}
+      {/* ADD / EDIT TEACHER MODAL */}
       {showModal && (
-        <div className="layout-modal-overlay" onClick={() => setShowModal(false)}>
-          <div className="layout-modal-card teacher-modal-card" onClick={e => e.stopPropagation()}>
+        <div className="layout-modal-overlay">
+          <div className="layout-modal-card teacher-modal-card" style={{ maxWidth: '860px' }} onClick={e => e.stopPropagation()}>
             <div className="layout-modal-header">
               <div className="modal-header-title">
-                <Users size={20} className="header-icon" />
+                <User size={20} className="header-icon" />
                 <h3>{editingTeacher ? 'Edit Teacher' : 'Add New Teacher'}</h3>
               </div>
               <button className="layout-modal-close" onClick={() => setShowModal(false)}>
@@ -1014,195 +662,106 @@ export default function ManageTeachers() {
                   </div>
                 )}
 
-                <div className="teacher-modal-grid">
-                  {/* Left Side: Personal & Academic Info */}
-                  <div className="teacher-modal-left-col">
-                    <h4 className="section-subtitle" style={{ marginTop: 0 }}>
-                      <Users size={16} /> Personal Information
-                    </h4>
+                <div className="user-form-grid">
+                  <div className="form-section-title" style={{ marginTop: 0 }}>Basic Personal Information</div>
 
-                    {/* First Name */}
-                    <div className="teacher-form-group">
-                      <label className="teacher-form-label">First Name <span className="req">*</span></label>
+                  <div className="form-row two-cols">
+                    <div className="form-group">
+                      <label className="form-label">First Name <span className="req">*</span></label>
                       <input 
                         type="text" 
-                        placeholder="Enter first name"
+                        placeholder="e.g. Jane"
                         value={firstName}
                         onChange={(e) => setFirstName(e.target.value)}
                         required
-                        className="teacher-form-input"
+                        className="form-input"
                       />
                     </div>
-
-                    {/* Last Name */}
-                    <div className="teacher-form-group">
-                      <label className="teacher-form-label">Last Name <span className="req">*</span></label>
+                    <div className="form-group">
+                      <label className="form-label">Last Name <span className="req">*</span></label>
                       <input 
                         type="text" 
-                        placeholder="Enter last name"
+                        placeholder="e.g. Smith"
                         value={lastName}
                         onChange={(e) => setLastName(e.target.value)}
                         required
-                        className="teacher-form-input"
-                      />
-                    </div>
-
-                    {/* Gender */}
-                    <div className="teacher-form-group">
-                      <label className="teacher-form-label">Gender <span className="req">*</span></label>
-                      <select 
-                        value={gender}
-                        onChange={(e) => setGender(e.target.value)}
-                        className="teacher-form-input"
-                      >
-                        <option value="Male">Male</option>
-                        <option value="Female">Female</option>
-                        <option value="Other">Other</option>
-                      </select>
-                    </div>
-
-                    {/* Date of Birth */}
-                    <div className="teacher-form-group">
-                      <label className="teacher-form-label">Date of Birth</label>
-                      <input 
-                        type="date" 
-                        value={dateOfBirth}
-                        onChange={(e) => setDateOfBirth(e.target.value)}
-                        className="teacher-form-input"
-                      />
-                    </div>
-
-                    {/* Academic Year Dropdown */}
-                    <div className="teacher-form-group">
-                      <label className="teacher-form-label">Academic Year <span className="req">*</span></label>
-                      <select 
-                        value={academicYear}
-                        onChange={(e) => setAcademicYear(e.target.value)}
-                        className="teacher-form-input"
-                      >
-                        {mockAcademicYears.map(ay => (
-                          <option key={ay} value={ay}>{ay}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {/* ID No */}
-                    <div className="teacher-form-group">
-                      <label className="teacher-form-label">ID No</label>
-                      <input 
-                        type="text" 
-                        placeholder="e.g. TCH-105 (Auto-generated if blank)"
-                        value={idNo}
-                        onChange={(e) => setIdNo(e.target.value)}
-                        className="teacher-form-input"
-                      />
-                    </div>
-
-                    {/* Phone Number */}
-                    <div className="teacher-form-group">
-                      <label className="teacher-form-label">Phone Number</label>
-                      <input 
-                        type="tel" 
-                        placeholder="e.g. +91 9876543210"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        className="teacher-form-input"
-                      />
-                    </div>
-
-                    {/* Email */}
-                    <div className="teacher-form-group">
-                      <label className="teacher-form-label">Email <span className="req">*</span></label>
-                      <input 
-                        type="email" 
-                        placeholder="e.g. teacher@vidhyardhi.edu"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        required
-                        className="teacher-form-input"
+                        className="form-input"
                       />
                     </div>
                   </div>
 
-                  {/* Right Side: Select Subjects & Class Assignments */}
-                  <div className="teacher-modal-right-col">
-                    <h4 className="section-subtitle" style={{ marginTop: 0 }}>
-                      <BookOpen size={16} /> Select Subjects & Class Assignments
-                    </h4>
-
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                      {assignments.map((assignment, index) => (
-                        <div key={assignment.id} className="assignment-card">
-                          <div className="assignment-card-header">
-                            <span className="assignment-card-title">Teaching Assignment #{index + 1}</span>
-                            {assignments.length > 1 && (
-                              <button 
-                                type="button" 
-                                className="remove-assignment-btn" 
-                                onClick={() => handleRemoveAssignment(assignment.id)}
-                                title="Remove Assignment"
-                              >
-                                <X size={14} />
-                              </button>
-                            )}
-                          </div>
-
-                          {/* Class Name Dropdown */}
-                          <div className="teacher-form-group">
-                            <label className="teacher-form-label">Class Name <span className="req">*</span></label>
-                            <select 
-                              value={assignment.className}
-                              onChange={(e) => handleUpdateAssignment(assignment.id, 'className', e.target.value)}
-                              className="teacher-form-input"
-                            >
-                              <option value="">-- Select Class --</option>
-                              {availableClasses.map(cls => (
-                                <option key={cls} value={cls}>{cls}</option>
-                              ))}
-                            </select>
-                          </div>
-
-                          {/* Section Dropdown */}
-                          <div className="teacher-form-group">
-                            <label className="teacher-form-label">Section <span className="req">*</span></label>
-                            <select 
-                              value={assignment.section}
-                              onChange={(e) => handleUpdateAssignment(assignment.id, 'section', e.target.value)}
-                              className="teacher-form-input"
-                            >
-                              <option value="">-- Select Section --</option>
-                              {availableSections.map(sec => (
-                                <option key={sec} value={sec}>{sec}</option>
-                              ))}
-                            </select>
-                          </div>
-
-                          {/* Subject Dropdown */}
-                          <div className="teacher-form-group">
-                            <label className="teacher-form-label">Subject <span className="req">*</span></label>
-                            <select 
-                              value={assignment.subject}
-                              onChange={(e) => handleUpdateAssignment(assignment.id, 'subject', e.target.value)}
-                              className="teacher-form-input"
-                            >
-                              <option value="">-- Select Subject --</option>
-                              {availableSubjectsList.map(sub => (
-                                <option key={sub} value={sub}>{sub}</option>
-                              ))}
-                            </select>
-                          </div>
-                        </div>
-                      ))}
-
-                      {/* Add Another Class/Section/Subject Assignment Button */}
-                      <button 
-                        type="button" 
-                        className="add-assignment-btn" 
-                        onClick={handleAddAssignment}
+                  <div className="form-row three-cols">
+                    <div className="form-group">
+                      <label className="form-label">Gender <span className="req">*</span></label>
+                      <select 
+                        value={gender} 
+                        onChange={(e) => setGender(e.target.value)}
+                        className="form-input"
                       >
-                        <Plus size={16} />
-                        <span>Add Another Teaching Assignment</span>
-                      </button>
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                      </select>
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">Date of Birth</label>
+                      <input 
+                        type="date" 
+                        value={dateOfBirth}
+                        onChange={(e) => setDateOfBirth(e.target.value)}
+                        className="form-input"
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">Academic Year <span className="req">*</span></label>
+                      <select 
+                        value={academicYearId} 
+                        onChange={(e) => setAcademicYearId(Number(e.target.value))}
+                        className="form-input"
+                      >
+                        {academicYearsList.map(ay => (
+                          <option key={ay.id} value={ay.id}>{ay.title}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="form-section-title">Account & Contact Details</div>
+
+                  <div className="form-row three-cols">
+                    <div className="form-group">
+                      <label className="form-label">Teacher ID No (Optional)</label>
+                      <input 
+                        type="text" 
+                        placeholder="Auto-generated if empty"
+                        value={idNo}
+                        onChange={(e) => setIdNo(e.target.value)}
+                        className="form-input"
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">Phone Number</label>
+                      <input 
+                        type="text" 
+                        placeholder="e.g. +91 9876543210"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        className="form-input"
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">Email Address <span className="req">*</span></label>
+                      <input 
+                        type="email" 
+                        placeholder="teacher@vidhyardhi.edu"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        required
+                        className="form-input"
+                      />
                     </div>
                   </div>
                 </div>
@@ -1213,7 +772,7 @@ export default function ManageTeachers() {
                   Cancel
                 </button>
                 <button type="submit" className="modal-submit-btn">
-                  {editingTeacher ? 'Save Changes' : 'Create Teacher'}
+                  {editingTeacher ? 'Update Teacher' : 'Create Teacher'}
                 </button>
               </div>
             </form>
@@ -1221,9 +780,128 @@ export default function ManageTeachers() {
         </div>
       )}
 
+      {/* PROMOTE TEACHERS MODAL */}
+      {showPromoteModal && (
+        <div className="layout-modal-overlay">
+          <div className="layout-modal-card promote-modal-card" style={{ maxWidth: '720px' }} onClick={e => e.stopPropagation()}>
+            <div className="layout-modal-header">
+              <div className="modal-header-title">
+                <TrendingUp size={20} className="header-icon" style={{ color: '#8b5cf6' }} />
+                <h3>Promote Teachers to Next Academic Year</h3>
+              </div>
+              <button className="layout-modal-close" onClick={() => setShowPromoteModal(false)}>
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="layout-modal-body" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
+              <div className="promote-year-selectors">
+                <div className="promote-year-group">
+                  <label>From Academic Year</label>
+                  <select 
+                    value={promoteFromAcademicYearId}
+                    onChange={(e) => setPromoteFromAcademicYearId(e.target.value)}
+                    className="form-input"
+                  >
+                    {academicYearsList.map(ay => (
+                      <option key={ay.id} value={ay.id}>{ay.title}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="promote-arrow">→</div>
+
+                <div className="promote-year-group">
+                  <label>Target Academic Year</label>
+                  <select 
+                    value={promoteTargetAcademicYearId}
+                    onChange={(e) => setPromoteTargetAcademicYearId(e.target.value)}
+                    className="form-input"
+                  >
+                    {academicYearsList.map(ay => (
+                      <option key={ay.id} value={ay.id}>{ay.title}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="promote-search-bar" style={{ margin: '16px 0 12px' }}>
+                <Search size={16} className="search-icon" />
+                <input 
+                  type="text" 
+                  placeholder="Search teachers by name or ID..."
+                  value={promoteSearchQuery}
+                  onChange={(e) => setPromoteSearchQuery(e.target.value)}
+                  className="search-input"
+                />
+              </div>
+
+              <div className="promote-table-wrapper">
+                <table className="users-table promote-table">
+                  <thead>
+                    <tr>
+                      <th style={{ width: '40px' }}>
+                        <input 
+                          type="checkbox" 
+                          checked={filteredTeachersForPromote.length > 0 && selectedTeacherIdsToPromote.length === filteredTeachersForPromote.length}
+                          onChange={toggleSelectAllPromote}
+                        />
+                      </th>
+                      <th>Teacher Name</th>
+                      <th>Teacher ID</th>
+                      <th>Current Year</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredTeachersForPromote.length > 0 ? (
+                      filteredTeachersForPromote.map(teacher => {
+                        const isSelected = selectedTeacherIdsToPromote.includes(teacher.id)
+                        return (
+                          <tr key={teacher.id} onClick={() => toggleSelectTeacherForPromote(teacher.id)} style={{ cursor: 'pointer' }}>
+                            <td>
+                              <input 
+                                type="checkbox" 
+                                checked={isSelected}
+                                onChange={() => toggleSelectTeacherForPromote(teacher.id)}
+                              />
+                            </td>
+                            <td><span className="user-name">{teacher.firstName} {teacher.lastName}</span></td>
+                            <td>{teacher.idNo}</td>
+                            <td><span className="academic-year-badge">{teacher.academicYear}</span></td>
+                          </tr>
+                        )
+                      })
+                    ) : (
+                      <tr>
+                        <td colSpan={4} style={{ textAlign: 'center', padding: '24px', color: '#64748b' }}>
+                          No teachers found for the selected Academic Year.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="layout-modal-footer">
+              <button className="modal-cancel-btn" onClick={() => setShowPromoteModal(false)}>
+                Cancel
+              </button>
+              <button 
+                className="modal-submit-btn" 
+                onClick={handleSavePromote}
+                disabled={selectedTeacherIdsToPromote.length === 0}
+              >
+                Promote Selected ({selectedTeacherIdsToPromote.length})
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* DELETE CONFIRMATION MODAL */}
       {deletingTeacher && (
-        <div className="layout-modal-overlay" onClick={() => setDeletingTeacher(null)}>
+        <div className="layout-modal-overlay">
           <div className="delete-modal-card" onClick={e => e.stopPropagation()}>
             <div className="delete-modal-header">
               <div className="delete-icon-wrapper">
@@ -1233,7 +911,7 @@ export default function ManageTeachers() {
             </div>
             <div className="delete-modal-body">
               <p>
-                Are you sure you want to delete <strong>"{deletingTeacher.firstName} {deletingTeacher.lastName}"</strong>?
+                Are you sure you want to delete teacher <strong>"{deletingTeacher.firstName} {deletingTeacher.lastName}"</strong>?
               </p>
               <p className="delete-subtext">This action cannot be undone.</p>
             </div>

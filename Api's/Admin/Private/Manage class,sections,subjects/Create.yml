@@ -35,7 +35,6 @@ http:
       {
         "name": "Class 1",
         "academic_year_id": 1,
-        "is_active": true,
         "has_sections": false,
         "is_same": true,
       //   "teacher_id": 3, //class teacher

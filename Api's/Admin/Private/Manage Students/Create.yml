@@ -8,29 +8,25 @@ http:
   url: http://localhost:8081/api/v1/admin/student/new
   body:
     type: json
-    data: |
+    data: |-
       {
-        "first_name": "rohan",
-        "last_name": "R",
-        "gender": "male",
-        "date_of_birth": "2003-05-20",
-        "roll_no": "ISTIS059",
+        "first_name": "Alice",
+        "last_name": "Smith",
+        "gender": "female",
+        "date_of_birth": "2016-08-20",
+        "roll_no": "STD1025",
         "academic_year_id": 1,
-        "school_class_iISd": 1,
-      //   "class_section_id": 1,
+        "school_class_id": 1,
+      //   "class_section_id": 3,
         "is_active": true,
-
         "parent_details": {
-          "is_both": true,
-          "father": {
-            "name": "Arun",
-            "phone_number": "9876543215",
-            "email": "ar@gmail.com"
-          },
-          "mother": {
-            "name": "Arun",
-            "phone_number": "9876501230",
-            "email": "laksi@gmail.com"
+          "is_both": false,
+          "father": null,
+          "mother": null,
+          "guardian": {
+            "name": "Mary Smith",
+            "phone_number": "+919988776655",
+            "email": "mary.smith@example.com"
           }
         }
       }

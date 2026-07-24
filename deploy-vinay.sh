@@ -9,6 +9,8 @@ SERVICE_NAME="springboot"
 
 cd "$REPO_DIR"
 
+sudo systemctl stop "$SERVICE_NAME"
+
 echo "===== Checkout Vinaykv ====="
 git checkout Vinaykv
 git pull origin Vinaykv
@@ -41,7 +43,11 @@ echo "===== Build ====="
 cd "$REPO_DIR/$BACKEND"
 mvn clean package -DskipTests
 
+echo "===== moving the build file ====="
+cd "$REPO_DIR/$BACKEND"
+sudo cp target/backend-0.0.1-SNAPSHOT.jar /opt/springboot/app.jar
+
 echo "===== Restart Service ====="
-sudo systemctl restart "$SERVICE_NAME"
+sudo systemctl start "$SERVICE_NAME"
 
 echo "===== Deployment Successful ====="

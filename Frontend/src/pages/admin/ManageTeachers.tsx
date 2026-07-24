@@ -19,6 +19,17 @@ import { getAllAcademicYears } from '../../utils/academicYear'
 import '../../styles/admin/ManageUsers.css'
 import '../../styles/admin/Teachers.css'
 
+// Parse LocalDateTime from backend — handles both array [2025,6,1,0,0,0] and ISO string "2025-06-01T00:00:00"
+const parseLocalDateTimeField = (val: any): string => {
+  if (!val) return ''
+  if (Array.isArray(val) && val.length >= 3) {
+    const [year, month, day] = val
+    return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+  }
+  if (typeof val === 'string') return val.split('T')[0]
+  return ''
+}
+
 export interface TeachingAssignment {
   id: string
   className: string
@@ -89,8 +100,10 @@ export default function ManageTeachers() {
       const list = res.data || res.message || res
       if (Array.isArray(list)) {
         const mappedAy = list.map((ay: any) => {
-          const startYear = ay.from_timestamp ? new Date(ay.from_timestamp).getFullYear() : ''
-          const endYear = ay.to_timestamp ? new Date(ay.to_timestamp).getFullYear() : ''
+          const fromDate = parseLocalDateTimeField(ay.from_timestamp)
+          const toDate = parseLocalDateTimeField(ay.to_timestamp)
+          const startYear = fromDate ? new Date(fromDate).getFullYear() : ''
+          const endYear = toDate ? new Date(toDate).getFullYear() : ''
           const title = (startYear && endYear) ? `${startYear} - ${endYear}` : `AY ${ay.id}`
           return { id: Number(ay.id), title }
         })
@@ -124,7 +137,13 @@ export default function ManageTeachers() {
             lastName: item.last_name || '',
             gender: item.gender || 'Male',
             dateOfBirth: item.date_of_birth ? String(item.date_of_birth) : '',
-            academicYear: ayTitle || '2025 - 2026',
+            academicYear: (() => {
+              const f = parseLocalDateTimeField(item.academic_year_from)
+              const t = parseLocalDateTimeField(item.academic_year_to)
+              const y1 = f ? new Date(f).getFullYear() : ''
+              const y2 = t ? new Date(t).getFullYear() : ''
+              return (y1 && y2) ? `${y1} - ${y2}` : '2025 - 2026'
+            })(),
             academicYearId: item.academic_year_id,
             idNo: item.id_no || `TCH-${item.teacher_id || item.id}`,
             phone: item.phone_number || '',

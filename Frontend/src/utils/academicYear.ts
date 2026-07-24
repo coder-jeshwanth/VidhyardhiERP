@@ -9,7 +9,7 @@ export const getAllAcademicYears = async (): Promise<any> => {
   return data;
 };
 
-export const createAcademicYear = async (payload: { from_timestamp: string; to_timestamp: string; is_active?: boolean }): Promise<any> => {
+export const createAcademicYear = async (payload: { from_timestamp: string; to_timestamp: string }): Promise<any> => {
   const response = await authenticatedFetch('/api/v1/admin/academic-year/new', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -22,7 +22,7 @@ export const createAcademicYear = async (payload: { from_timestamp: string; to_t
   return data;
 };
 
-export const updateAcademicYear = async (id: number | string, payload: { from_timestamp?: string; to_timestamp?: string; is_active?: boolean }): Promise<any> => {
+export const updateAcademicYear = async (id: number | string, payload: { from_timestamp?: string; to_timestamp?: string }): Promise<any> => {
   const response = await authenticatedFetch(`/api/v1/admin/academic-year/id/${id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },

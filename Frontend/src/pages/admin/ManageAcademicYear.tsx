@@ -23,6 +23,23 @@ export interface AcademicYearData {
   status: 'Active' | 'Upcoming' | 'Completed'
 }
 
+// Parse LocalDateTime from backend — handles both array [2025,6,1,0,0,0] and ISO string "2025-06-01T00:00:00"
+const parseLocalDateTimeField = (val: any): string => {
+  if (!val) return ''
+  // Jackson array format: [year, month, day, hour, min, sec]
+  if (Array.isArray(val) && val.length >= 3) {
+    const [year, month, day] = val
+    const mm = String(month).padStart(2, '0')
+    const dd = String(day).padStart(2, '0')
+    return `${year}-${mm}-${dd}`
+  }
+  // ISO string format: "2025-06-01T00:00:00" or "2025-06-01"
+  if (typeof val === 'string') {
+    return val.split('T')[0]
+  }
+  return ''
+}
+
 // Helper to get present date in Indian Standard Time (IST - Asia/Kolkata)
 const getISTDate = (): Date => {
   const now = new Date()
@@ -83,8 +100,8 @@ export default function ManageAcademicYear() {
       const list = res.data || res.message || res
       if (Array.isArray(list)) {
         const mapped: AcademicYearData[] = list.map((item: any) => {
-          const from = item.from_timestamp ? item.from_timestamp.split('T')[0] : ''
-          const to = item.to_timestamp ? item.to_timestamp.split('T')[0] : ''
+          const from = parseLocalDateTimeField(item.from_timestamp)
+          const to = parseLocalDateTimeField(item.to_timestamp)
           const title = deriveTitle(from, to)
           const computedStatus = deriveStatusFromIST(from, to)
           return {
@@ -145,23 +162,19 @@ export default function ManageAcademicYear() {
       return
     }
 
-    const computedStatus = deriveStatusFromIST(fromDate, toDate)
     const fromTimestamp = `${fromDate}T00:00:00`
     const toTimestamp = `${toDate}T23:59:59`
-    const isActive = computedStatus === 'Active'
 
     try {
       if (editingYear) {
         await updateAcademicYear(editingYear.id, {
           from_timestamp: fromTimestamp,
           to_timestamp: toTimestamp,
-          is_active: isActive
         })
       } else {
         await createAcademicYear({
           from_timestamp: fromTimestamp,
           to_timestamp: toTimestamp,
-          is_active: isActive
         })
       }
       setShowModal(false)

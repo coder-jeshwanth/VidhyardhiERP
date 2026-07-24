@@ -21,6 +21,18 @@ import { getAllSubjects, getAllClasses, createClass, createSubject } from '../..
 import '../../styles/admin/ManageUsers.css'
 import '../../styles/admin/Classes.css'
 
+// Parse LocalDateTime from backend — handles both array [2025,6,1,0,0,0] and ISO string "2025-06-01T00:00:00"
+const parseLocalDateTimeField = (val: any): string => {
+  if (!val) return ''
+  if (Array.isArray(val) && val.length >= 3) {
+    const [year, month, day] = val
+    return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+  }
+  if (typeof val === 'string') return val.split('T')[0]
+  return ''
+}
+
+
 export interface SectionSubjectGroup {
   section_name: string
   class_teacher?: string
@@ -352,8 +364,10 @@ export default function ManageClasses() {
       const ayData = ayRes.data || ayRes.message || ayRes
       if (Array.isArray(ayData)) {
         const mappedAy = ayData.map((ay: any) => {
-          const startYear = ay.from_timestamp ? new Date(ay.from_timestamp).getFullYear() : ''
-          const endYear = ay.to_timestamp ? new Date(ay.to_timestamp).getFullYear() : ''
+          const fromDate = parseLocalDateTimeField(ay.from_timestamp)
+          const toDate = parseLocalDateTimeField(ay.to_timestamp)
+          const startYear = fromDate ? new Date(fromDate).getFullYear() : ''
+          const endYear = toDate ? new Date(toDate).getFullYear() : ''
           const title = (startYear && endYear) ? `${startYear} - ${endYear}` : `AY ${ay.id}`
           return { id: Number(ay.id), title }
         })
@@ -380,12 +394,14 @@ export default function ManageClasses() {
       const clsData = clsRes.data || clsRes.message || clsRes
       if (Array.isArray(clsData)) {
         const mappedClasses: ClassData[] = clsData.map((item: any) => {
-          const ayFrom = item.academic_year_from ? new Date(item.academic_year_from).getFullYear() : ''
-          const ayTo = item.academic_year_to ? new Date(item.academic_year_to).getFullYear() : ''
+          const fromDate = parseLocalDateTimeField(item.academic_year_from)
+          const toDate = parseLocalDateTimeField(item.academic_year_to)
+          const ayFrom = fromDate ? new Date(fromDate).getFullYear() : ''
+          const ayTo = toDate ? new Date(toDate).getFullYear() : ''
           const ayTitle = (ayFrom && ayTo) ? `${ayFrom} - ${ayTo}` : ''
 
           const teacherName = item.class_teacher_name || ''
-          const subs: string[] = Array.isArray(item.subjects) 
+          const subs: string[] = Array.isArray(item.subjects)
             ? Array.from(new Set(item.subjects.map((s: any) => String(s).trim()).filter(Boolean)))
             : []
 
@@ -462,7 +478,7 @@ export default function ManageClasses() {
     const trimmed = newSub.trim()
     if (!trimmed) return
     try {
-      await createSubject({ subject_name: trimmed, is_active: true })
+      await createSubject({ subject_name: trimmed })
       const subRes = await getAllSubjects()
       const subData = subRes.data || subRes.message || subRes
       if (Array.isArray(subData)) {
@@ -504,7 +520,6 @@ export default function ManageClasses() {
       name: className.trim(),
       academic_year_id: selectedAY ? selectedAY.id : academicYearId,
       is_same: true,
-      is_active: true,
       subjects: globalSubjects,
       class_teacher_id: null
     }
@@ -558,7 +573,7 @@ export default function ManageClasses() {
     <div className="manage-users-container">
       {/* 3 KPI Cards */}
       <div className="stats-cards-container">
-        <div className="total-classes-card">
+        <div className="stat-card total-classes-card">
           <div className="stat-card-left">
             <div className="stat-card-icon-wrapper primary">
               <Layers className="stat-card-icon" />
@@ -574,7 +589,7 @@ export default function ManageClasses() {
           </button>
         </div>
 
-        <div className="stat-card" style={{ padding: '20px 24px' }}>
+        <div className="stat-card">
           <div className="stat-card-icon-wrapper success">
             <BookOpen className="stat-card-icon" />
           </div>
@@ -584,7 +599,7 @@ export default function ManageClasses() {
           </div>
         </div>
 
-        <div className="stat-card" style={{ padding: '20px 24px' }}>
+        <div className="stat-card">
           <div className="stat-card-icon-wrapper danger">
             <Users className="stat-card-icon" />
           </div>

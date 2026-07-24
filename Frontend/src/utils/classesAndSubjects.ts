@@ -9,7 +9,7 @@ export const getAllSubjects = async (): Promise<any> => {
   return data;
 };
 
-export const createSubject = async (payload: { subject_name: string; is_active?: boolean }): Promise<any> => {
+export const createSubject = async (payload: { subject_name: string }): Promise<any> => {
   const response = await authenticatedFetch('/api/v1/public/subject/new', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

@@ -1,0 +1,17 @@
+info:
+  name: My profile
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: http://localhost:8081/api/v1/user
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJoZW1hQGdtYWlsLmNvbSIsInJvbGUiOiJUZWFjaGVyIiwiaWF0IjoxNzg0ODg4MjA2LCJleHAiOjIxMDAyNDgyMDZ9.bIuVnGKFyu1P9bRpnogJSozlBRqWP7xln7-s9JrJ0txw9_pSLSQn1On4I4D4eJ9K3Z1QEfCrRMXQhK7IaR7B3A
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

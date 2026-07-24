@@ -2,6 +2,7 @@ package com.vidhyardhi.backend.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -12,8 +13,11 @@ public class SchoolClassResponseDto {
     @JsonProperty("name")
     private String name;
 
-    @JsonProperty("academic_year_id")
-    private Long academicYearId;
+    @JsonProperty("academic_year_from")
+    private LocalDateTime academicYearFrom;
+
+    @JsonProperty("academic_year_to")
+    private LocalDateTime academicYearTo;
 
     @JsonProperty("is_active")
     private Boolean isActive;
@@ -36,60 +40,24 @@ public class SchoolClassResponseDto {
     @JsonProperty("subject_details")
     private List<SubjectDetailDto> subjectDetails;
 
-    @JsonProperty("teacher_id")
-    private Long teacherId;
+    @JsonProperty("class_teacher_id")
+    private Long classTeacherId;
 
-    @JsonProperty("teacher_name")
-    private String teacherName;
+    @JsonProperty("class_teacher_name")
+    private String classTeacherName;
 
     public SchoolClassResponseDto() {}
 
-    public SchoolClassResponseDto(Long id, String name, Long academicYearId, Boolean isActive, Boolean isSame, List<String> sectionNames, List<String> subjects, List<SectionDetailDto> sections) {
+    public SchoolClassResponseDto(Long id, String name, LocalDateTime academicYearFrom, LocalDateTime academicYearTo, Boolean isActive, Boolean isSame, Boolean hasSections, Long classTeacherId, String classTeacherName, List<String> sectionNames, List<String> subjects, List<SubjectDetailDto> subjectDetails, List<SectionDetailDto> sections) {
         this.id = id;
         this.name = name;
-        this.academicYearId = academicYearId;
-        this.isActive = isActive;
-        this.isSame = isSame;
-        this.hasSections = true;
-        this.sectionNames = sectionNames;
-        this.subjects = subjects;
-        this.sections = sections;
-    }
-
-    public SchoolClassResponseDto(Long id, String name, Long academicYearId, Boolean isActive, Boolean isSame, Boolean hasSections, List<String> sectionNames, List<String> subjects, List<SectionDetailDto> sections) {
-        this.id = id;
-        this.name = name;
-        this.academicYearId = academicYearId;
+        this.academicYearFrom = academicYearFrom;
+        this.academicYearTo = academicYearTo;
         this.isActive = isActive;
         this.isSame = isSame;
         this.hasSections = hasSections;
-        this.sectionNames = sectionNames;
-        this.subjects = subjects;
-        this.sections = sections;
-    }
-
-    public SchoolClassResponseDto(Long id, String name, Long academicYearId, Boolean isActive, Boolean isSame, Boolean hasSections, List<String> sectionNames, List<String> subjects, List<SubjectDetailDto> subjectDetails, List<SectionDetailDto> sections) {
-        this.id = id;
-        this.name = name;
-        this.academicYearId = academicYearId;
-        this.isActive = isActive;
-        this.isSame = isSame;
-        this.hasSections = hasSections;
-        this.sectionNames = sectionNames;
-        this.subjects = subjects;
-        this.subjectDetails = subjectDetails;
-        this.sections = sections;
-    }
-
-    public SchoolClassResponseDto(Long id, String name, Long academicYearId, Boolean isActive, Boolean isSame, Boolean hasSections, Long teacherId, String teacherName, List<String> sectionNames, List<String> subjects, List<SubjectDetailDto> subjectDetails, List<SectionDetailDto> sections) {
-        this.id = id;
-        this.name = name;
-        this.academicYearId = academicYearId;
-        this.isActive = isActive;
-        this.isSame = isSame;
-        this.hasSections = hasSections;
-        this.teacherId = teacherId;
-        this.teacherName = teacherName;
+        this.classTeacherId = classTeacherId;
+        this.classTeacherName = classTeacherName;
         this.sectionNames = sectionNames;
         this.subjects = subjects;
         this.subjectDetails = subjectDetails;
@@ -102,8 +70,11 @@ public class SchoolClassResponseDto {
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
 
-    public Long getAcademicYearId() { return academicYearId; }
-    public void setAcademicYearId(Long academicYearId) { this.academicYearId = academicYearId; }
+    public LocalDateTime getAcademicYearFrom() { return academicYearFrom; }
+    public void setAcademicYearFrom(LocalDateTime academicYearFrom) { this.academicYearFrom = academicYearFrom; }
+
+    public LocalDateTime getAcademicYearTo() { return academicYearTo; }
+    public void setAcademicYearTo(LocalDateTime academicYearTo) { this.academicYearTo = academicYearTo; }
 
     public Boolean getIsActive() { return isActive; }
     public void setIsActive(Boolean isActive) { this.isActive = isActive; }
@@ -126,9 +97,9 @@ public class SchoolClassResponseDto {
     public List<SubjectDetailDto> getSubjectDetails() { return subjectDetails; }
     public void setSubjectDetails(List<SubjectDetailDto> subjectDetails) { this.subjectDetails = subjectDetails; }
 
-    public Long getTeacherId() { return teacherId; }
-    public void setTeacherId(Long teacherId) { this.teacherId = teacherId; }
+    public Long getClassTeacherId() { return classTeacherId; }
+    public void setClassTeacherId(Long classTeacherId) { this.classTeacherId = classTeacherId; }
 
-    public String getTeacherName() { return teacherName; }
-    public void setTeacherName(String teacherName) { this.teacherName = teacherName; }
+    public String getClassTeacherName() { return classTeacherName; }
+    public void setClassTeacherName(String classTeacherName) { this.classTeacherName = classTeacherName; }
 }

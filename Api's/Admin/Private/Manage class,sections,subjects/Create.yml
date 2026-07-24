@@ -10,37 +10,40 @@ http:
     type: json
     data: |-
       //if is_same is true
-      {
-        "name": "Class A",
-        "academic_year_id": 1,
-        "is_active": true,
-        "is_same": true,
-        "section_names": ["A", "B"],
-        "subjects": ["Math", "Science"]
-      }
-
-
-      // if is_same is false
-
       // {
-      //   "name": "Class B",
+      //   "name": "9th standard",
       //   "academic_year_id": 1,
-      //   "is_active": true,
       //   "is_same": false,
+      //   "has_sections": true,
       //   "sections": [
       //     {
-      //       "section_name": "A",
-      //       "subjects": ["Math", "Physics"]
+      //       "section_name": "willows",
+      //       "subjects": [1, 2],
+      //       "teacher_id": 3
       //     },
       //     {
-      //       "section_name": "B",
-      //       "subjects": ["Biology"]
+      //       "section_name": "tulips",
+      //       "subjects": [3],
+      //       "teacher_id": 8
       //     }
       //   ]
       // }
+
+
+      // if is_same is true
+
+      {
+        "name": "Class 10",
+        "academic_year_id": 2,
+        "is_active": true,
+        "has_sections": false,
+        "is_same": true,
+        "teacher_id": 3,
+        "subjects": [1, 2, 3]
+      }
   auth:
     type: bearer
-    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJhbm5hbWFsYWplc2h3YW50aEBnbWFpbC5jb20iLCJyb2xlIjoiQWRtaW4iLCJpYXQiOjE3ODQ4MDYwNzksImV4cCI6MjEwMDE2NjA3OX0.Rx5MnXuvBoSAQjYFLrzVow_PsOLqfmJu66pR90Nduvn--GKi6JGTfnw8rjqxa7NDIWb1kG7Ln4E1QH8CHDorPw
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJhbm5hbWFsYWplc2h3YW50aEBnbWFpbC5jb20iLCJyb2xlIjoiQWRtaW4iLCJpYXQiOjE3ODQ4Njg3NTEsImV4cCI6MjEwMDIyODc1MX0.CvccNnHPan5Ks0E9gmgx-IMAaeOF9kR_KIgVrjl9xiR4Vcb6OL2B_linqup67RksV7AR_JhBKzeQ9mpAGqaELA
 
 settings:
   encodeUrl: true

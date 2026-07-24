@@ -17,7 +17,7 @@ http:
         "roll_no": "12454700",
         "academic_year_id": 1,
         "school_class_id": 1,
-        "class_section_id": 1,
+      //   "class_section_id": 1,
         "is_active": true,
 
         "parent_details": {

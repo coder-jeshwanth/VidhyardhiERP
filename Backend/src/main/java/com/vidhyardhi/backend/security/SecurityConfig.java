@@ -27,6 +27,7 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/v1/add/admin", "/api/v1/send-otp", "/api/v1/verify-otp").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/admin").authenticated()
                 .requestMatchers("/api/v1/admin/**").hasRole("Admin")
                 .anyRequest().authenticated()
             )

@@ -1,4 +1,5 @@
 import { useRoutes } from 'react-router-dom'
+import { getUserName } from '../utils/apiService'
 import AdminLayout from '../components/AdminLayout'
 import Dashboard from './admin/Dashboard'
 import ManageStudents from './admin/ManageStudents'
@@ -17,7 +18,7 @@ import ManageQueries from './admin/ManageQueries'
 
 
 export default function AdminSide() {
-  const username = 'Admin User' // This should come from auth context or props
+  const username = getUserName() || 'Admin User'
 
   const routes = useRoutes([
     {

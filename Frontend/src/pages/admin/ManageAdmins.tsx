@@ -1,30 +1,30 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { Search, Plus, Edit2, Trash2, X, Shield, ShieldCheck, ShieldAlert, AlertTriangle } from 'lucide-react'
+import { getAllAdmins, createAdmin, updateAdmin, deleteAdmin } from '../../utils/apiService'
 import '../../styles/admin/ManageUsers.css'
 
-interface Admin {
-  id: string
-  name: string
+export interface AdminUser {
+  user_id: number
+  id_no?: string
+  first_name: string
+  last_name: string
+  gender: string
+  date_of_birth: string
   email: string
-  status: 'active' | 'inactive'
-  phone?: string
-  gender?: string
-  dateOfBirth?: string
+  phone_number: string
+  is_active: boolean
 }
 
-const initialMockAdmins: Admin[] = [
-  { id: 'ADM-001', name: 'Super Admin', email: 'admin@vidhyardhi.edu', status: 'active', phone: '123-456-7890', gender: 'Male', dateOfBirth: '1985-04-12' },
-  { id: 'ADM-002', name: 'System Manager', email: 'sysadmin@vidhyardhi.edu', status: 'active', phone: '987-654-3210', gender: 'Female', dateOfBirth: '1988-09-23' },
-  { id: 'ADM-003', name: 'Data Entry', email: 'data@vidhyardhi.edu', status: 'inactive', phone: '555-123-4567', gender: 'Other', dateOfBirth: '1992-01-18' },
-]
-
 export default function ManageAdmins() {
-  const [admins, setAdmins] = useState<Admin[]>(initialMockAdmins)
+  const [admins, setAdmins] = useState<AdminUser[]>([])
+  const [loading, setLoading] = useState<boolean>(true)
   const [searchQuery, setSearchQuery] = useState('')
 
   const [showModal, setShowModal] = useState(false)
-  const [editingAdmin, setEditingAdmin] = useState<Admin | null>(null)
-  const [deletingAdmin, setDeletingAdmin] = useState<Admin | null>(null)
+  const [editingAdmin, setEditingAdmin] = useState<AdminUser | null>(null)
+  const [deletingAdmin, setDeletingAdmin] = useState<AdminUser | null>(null)
+  const [togglingAdmin, setTogglingAdmin] = useState<{ admin: AdminUser; targetStatus: boolean } | null>(null)
+  const [submitting, setSubmitting] = useState(false)
 
   const [formData, setFormData] = useState({
     firstName: '',
@@ -33,70 +33,138 @@ export default function ManageAdmins() {
     email: '',
     phone: '',
     gender: '',
-    dateOfBirth: ''
+    dateOfBirth: '',
+    isActive: true
   })
+
+  const fetchAdminsList = async () => {
+    setLoading(true)
+    try {
+      const res = await getAllAdmins()
+      const list = Array.isArray(res.data) ? res.data : (Array.isArray(res.message) ? res.message : (Array.isArray(res) ? res : []))
+      setAdmins(list)
+    } catch (err) {
+      console.error('Failed to fetch admins:', err)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchAdminsList()
+  }, [])
 
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearchQuery(e.target.value)
   }
 
-  const handleEditClick = (admin: Admin) => {
-    const nameParts = admin.name.split(' ')
-    setFormData({
-      firstName: nameParts[0] || '',
-      lastName: nameParts.slice(1).join(' ') || '',
-      idNo: admin.id,
-      email: admin.email,
-      phone: admin.phone || '',
-      gender: admin.gender || '',
-      dateOfBirth: admin.dateOfBirth || ''
-    })
+  const handleEditClick = (admin: AdminUser) => {
     setEditingAdmin(admin)
+    setFormData({
+      firstName: admin.first_name || '',
+      lastName: admin.last_name || '',
+      idNo: admin.id_no || `ADM-${admin.user_id}`,
+      email: admin.email || '',
+      phone: admin.phone_number || '',
+      gender: admin.gender ? admin.gender.charAt(0).toUpperCase() + admin.gender.slice(1).toLowerCase() : 'Male',
+      dateOfBirth: admin.date_of_birth || '',
+      isActive: admin.is_active ?? true
+    })
     setShowModal(true)
   }
 
-  const handleDeleteClick = (admin: Admin) => {
+  const handleDeleteClick = (admin: AdminUser) => {
     setDeletingAdmin(admin)
   }
 
-  const confirmDelete = () => {
-    if (deletingAdmin) {
-      setAdmins(admins.filter(a => a.id !== deletingAdmin.id))
+  const confirmDelete = async () => {
+    if (!deletingAdmin) return
+    try {
+      await deleteAdmin(deletingAdmin.user_id)
       setDeletingAdmin(null)
+      fetchAdminsList()
+    } catch (err: any) {
+      console.error('Failed to delete admin:', err)
+      alert(err.message || 'Failed to delete admin')
     }
   }
 
-  const handleSaveAdmin = () => {
-    if (editingAdmin) {
-      const updatedAdmins = admins.map(a => {
-        if (a.id === editingAdmin.id) {
-          return {
-            ...a,
-            name: `${formData.firstName} ${formData.lastName}`.trim(),
-            id: formData.idNo || a.id,
-            email: formData.email,
-            phone: formData.phone,
-            gender: formData.gender,
-            dateOfBirth: formData.dateOfBirth,
-            status: a.status
-          }
-        }
-        return a
-      })
-      setAdmins(updatedAdmins)
-    } else {
-      const newAdmin: Admin = {
-        id: formData.idNo || `ADM-00${admins.length + 1}`,
-        name: `${formData.firstName} ${formData.lastName}`.trim() || 'New Admin',
-        email: formData.email,
-        phone: formData.phone,
-        gender: formData.gender,
-        dateOfBirth: formData.dateOfBirth,
-        status: 'active'
-      }
-      setAdmins([...admins, newAdmin])
+  const formatGenderForBackend = (g?: string) => {
+    if (!g) return 'male'
+    const val = g.toLowerCase()
+    if (val.includes('fem')) return 'female'
+    if (val.includes('oth')) return 'others'
+    return 'male'
+  }
+
+  const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const rawVal = e.target.value
+    // Real-time restriction: keep only digits and limit to 10 digits max
+    const numericOnly = rawVal.replace(/\D/g, '').slice(0, 10)
+    setFormData(prev => ({ ...prev, phone: numericOnly }))
+  }
+
+  const handleSaveAdmin = async () => {
+    if (!formData.firstName.trim()) {
+      alert('Please enter first name.')
+      return
     }
-    closeModal()
+
+    if (!formData.gender) {
+      alert('Please select a gender.')
+      return
+    }
+
+    const emailTrimmed = formData.email.trim()
+    if (!emailTrimmed) {
+      alert('Please enter an email address.')
+      return
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!emailRegex.test(emailTrimmed)) {
+      alert('Please enter a valid email address (e.g., admin@example.com).')
+      return
+    }
+
+    const phoneTrimmed = formData.phone.trim()
+    if (!phoneTrimmed) {
+      alert('Please enter a phone number.')
+      return
+    }
+
+    if (phoneTrimmed.length !== 10) {
+      alert('Phone number must be exactly 10 digits.')
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      const payload = {
+        first_name: formData.firstName,
+        last_name: formData.lastName,
+        gender: formatGenderForBackend(formData.gender),
+        date_of_birth: formData.dateOfBirth || '2000-01-01',
+        phone_number: phoneTrimmed,
+        email: emailTrimmed,
+        is_active: editingAdmin ? formData.isActive : true
+      }
+
+      if (editingAdmin) {
+        // Triggers PUT /api/v1/admin/id/{user_id}
+        await updateAdmin(editingAdmin.user_id, payload)
+      } else {
+        await createAdmin(payload)
+      }
+
+      closeModal()
+      fetchAdminsList()
+    } catch (err: any) {
+      console.error('Failed to save admin:', err)
+      alert(err.message || 'Failed to save admin')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   const closeModal = () => {
@@ -109,52 +177,82 @@ export default function ManageAdmins() {
       email: '',
       phone: '',
       gender: '',
-      dateOfBirth: ''
+      dateOfBirth: '',
+      isActive: true
     })
   }
 
-  const currentUsers = admins.filter(user => 
-    user.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    user.email.toLowerCase().includes(searchQuery.toLowerCase())
-  )
-
-  const totalAdmins = admins.length
-  const activeAdmins = admins.filter(a => a.status === 'active').length
-  const inactiveAdmins = admins.filter(a => a.status === 'inactive').length
-
-  const handleToggleAdminStatus = (user: Admin, e: React.MouseEvent) => {
+  const handleToggleAdminStatus = (user: AdminUser, e: React.MouseEvent) => {
     e.stopPropagation()
-    const nextStatus: 'active' | 'inactive' = user.status === 'active' ? 'inactive' : 'active'
-    setAdmins(admins.map(a => a.id === user.id ? { ...a, status: nextStatus } : a))
+    setTogglingAdmin({ admin: user, targetStatus: !user.is_active })
   }
 
-  const renderTableRow = (user: Admin) => {
+  const confirmToggleStatus = async () => {
+    if (!togglingAdmin) return
+    const { admin, targetStatus } = togglingAdmin
+    try {
+      // Triggers PUT /api/v1/admin/id/{user_id}
+      await updateAdmin(admin.user_id, {
+        first_name: admin.first_name,
+        last_name: admin.last_name,
+        gender: formatGenderForBackend(admin.gender),
+        date_of_birth: admin.date_of_birth,
+        phone_number: admin.phone_number,
+        email: admin.email,
+        is_active: targetStatus
+      })
+      setTogglingAdmin(null)
+      fetchAdminsList()
+    } catch (err: any) {
+      console.error('Failed to toggle status:', err)
+      alert(err.message || 'Failed to update admin status')
+    }
+  }
+
+  const currentUsers = admins.filter(user => {
+    const fullName = `${user.first_name || ''} ${user.last_name || ''}`.toLowerCase()
+    const email = (user.email || '').toLowerCase()
+    const phone = (user.phone_number || '').toLowerCase()
+    const idNo = (user.id_no || `${user.user_id}`).toLowerCase()
+    const query = searchQuery.toLowerCase()
+
+    return fullName.includes(query) || email.includes(query) || phone.includes(query) || idNo.includes(query)
+  })
+
+  const totalAdmins = admins.length
+  const activeAdmins = admins.filter(a => a.is_active).length
+  const inactiveAdmins = admins.filter(a => !a.is_active).length
+
+  const renderTableRow = (user: AdminUser) => {
+    const fullName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Admin'
+    const displayId = user.id_no || `ADM-${user.user_id}`
+
     return (
-      <tr key={user.id}>
+      <tr key={user.user_id}>
         <td>
           <div className="user-cell">
-            <div className="user-avatar-small">{user.name.charAt(0)}</div>
-            <span className="user-name">{user.name}</span>
+            <div className="user-avatar-small">{fullName.charAt(0).toUpperCase()}</div>
+            <span className="user-name">{fullName}</span>
           </div>
         </td>
-        <td>{user.id}</td>
+        <td style={{ fontWeight: 600, color: '#4b5563' }}>{displayId}</td>
         <td>{user.email}</td>
-        <td>{user.phone || '-'}</td>
-        <td>{user.gender || '-'}</td>
-        <td>{user.dateOfBirth || '-'}</td>
+        <td>{user.phone_number || '-'}</td>
+        <td style={{ textTransform: 'capitalize' }}>{user.gender || '-'}</td>
+        <td>{user.date_of_birth || '-'}</td>
         <td>
           <button 
             type="button"
-            className={`toggle-switch-btn ${user.status === 'active' ? 'active' : 'inactive'}`}
+            className={`toggle-switch-btn ${user.is_active ? 'active' : 'inactive'}`}
             onClick={(e) => handleToggleAdminStatus(user, e)}
-            title={user.status === 'active' ? 'Click to deactivate' : 'Click to activate'}
+            title={user.is_active ? 'Click to deactivate' : 'Click to activate'}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
               width: '44px',
               height: '24px',
               borderRadius: '12px',
-              backgroundColor: user.status === 'active' ? '#10b981' : '#cbd5e1',
+              backgroundColor: user.is_active ? '#10b981' : '#cbd5e1',
               padding: '2px',
               border: 'none',
               cursor: 'pointer',
@@ -169,7 +267,7 @@ export default function ManageAdmins() {
                 borderRadius: '50%',
                 backgroundColor: '#ffffff',
                 boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
-                transform: user.status === 'active' ? 'translateX(20px)' : 'translateX(0px)',
+                transform: user.is_active ? 'translateX(20px)' : 'translateX(0px)',
                 transition: 'transform 0.2s ease'
               }}
             />
@@ -230,7 +328,7 @@ export default function ManageAdmins() {
             <input 
               type="text" 
               className="search-input" 
-              placeholder="Search admins..."
+              placeholder="Search admins by name, ID, email, or phone..."
               value={searchQuery}
               onChange={handleSearch}
             />
@@ -243,7 +341,7 @@ export default function ManageAdmins() {
           <thead>
             <tr>
               <th>Name</th>
-              <th>ID</th>
+              <th>ID No</th>
               <th>Email</th>
               <th>Phone</th>
               <th>Gender</th>
@@ -253,7 +351,13 @@ export default function ManageAdmins() {
             </tr>
           </thead>
           <tbody>
-            {currentUsers.length > 0 ? (
+            {loading ? (
+              <tr>
+                <td colSpan={8} style={{ textAlign: 'center', padding: '32px', color: '#6b7280' }}>
+                  Loading admins...
+                </td>
+              </tr>
+            ) : currentUsers.length > 0 ? (
               currentUsers.map(renderTableRow)
             ) : (
               <tr>
@@ -304,7 +408,7 @@ export default function ManageAdmins() {
                     value={formData.gender}
                     onChange={(e) => setFormData({...formData, gender: e.target.value})}
                   >
-                    <option value="">Select gender</option>
+                    <option value="" disabled>Select Gender</option>
                     <option value="Male">Male</option>
                     <option value="Female">Female</option>
                     <option value="Other">Other</option>
@@ -324,9 +428,9 @@ export default function ManageAdmins() {
                     <label>ID No</label>
                     <input 
                       type="text" 
-                      placeholder="e.g. ADM-105"
+                      disabled
                       value={formData.idNo}
-                      onChange={(e) => setFormData({...formData, idNo: e.target.value})}
+                      style={{ backgroundColor: '#f1f5f9', cursor: 'not-allowed' }}
                     />
                   </div>
                 )}
@@ -337,26 +441,37 @@ export default function ManageAdmins() {
                   <label>Email Address</label>
                   <input 
                     type="email" 
-                    placeholder="Enter email address"
+                    placeholder="Enter email address (e.g. admin@example.com)"
                     value={formData.email}
                     onChange={(e) => setFormData({...formData, email: e.target.value})}
                   />
+                  {formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim()) && (
+                    <small style={{ color: '#ef4444', fontSize: '12px', marginTop: '4px', display: 'block' }}>
+                      Please enter a valid email address
+                    </small>
+                  )}
                 </div>
                 <div className="modal-form-group">
                   <label>Phone Number</label>
                   <input 
                     type="tel" 
-                    placeholder="Enter phone number"
+                    placeholder="Enter 10-digit phone number"
                     value={formData.phone}
-                    onChange={(e) => setFormData({...formData, phone: e.target.value})}
+                    maxLength={10}
+                    onChange={handlePhoneChange}
                   />
+                  {formData.phone && formData.phone.length > 0 && formData.phone.length < 10 && (
+                    <small style={{ color: '#ef4444', fontSize: '12px', marginTop: '4px', display: 'block' }}>
+                      Phone number must be 10 digits ({formData.phone.length}/10)
+                    </small>
+                  )}
                 </div>
               </div>
             </div>
             <div className="layout-modal-footer">
               <button className="modal-cancel-btn" onClick={closeModal}>Cancel</button>
-              <button className="modal-submit-btn" onClick={handleSaveAdmin}>
-                {editingAdmin ? 'Save Changes' : 'Create Admin'}
+              <button className="modal-submit-btn" onClick={handleSaveAdmin} disabled={submitting}>
+                {submitting ? 'Saving...' : editingAdmin ? 'Save Changes' : 'Create Admin'}
               </button>
             </div>
           </div>
@@ -372,11 +487,44 @@ export default function ManageAdmins() {
             </div>
             <h3 style={{ fontSize: '20px', marginBottom: '12px', color: '#1e293b' }}>Delete Admin?</h3>
             <p style={{ color: '#64748b', marginBottom: '24px', lineHeight: '1.5', fontSize: '14px' }}>
-              Are you sure you want to delete <strong>{deletingAdmin.name}</strong>? This action cannot be undone.
+              Are you sure you want to delete <strong>{deletingAdmin.first_name} {deletingAdmin.last_name}</strong>? This action cannot be undone.
             </p>
             <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
               <button className="modal-cancel-btn" onClick={() => setDeletingAdmin(null)} style={{ flex: 1, padding: '10px 0' }}>Cancel</button>
               <button className="modal-submit-btn" onClick={confirmDelete} style={{ flex: 1, padding: '10px 0', backgroundColor: '#ef4444', borderColor: '#ef4444' }}>Delete</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* STATUS TOGGLE CONFIRMATION MODAL */}
+      {togglingAdmin && (
+        <div className="layout-modal-overlay" onClick={() => setTogglingAdmin(null)}>
+          <div className="layout-modal-card" style={{ maxWidth: '420px', textAlign: 'center', padding: '32px' }} onClick={e => e.stopPropagation()}>
+            <div style={{ margin: '0 auto 20px', width: '60px', height: '60px', backgroundColor: togglingAdmin.targetStatus ? '#dcfce7' : '#fee2e2', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: togglingAdmin.targetStatus ? '#16a34a' : '#dc2626' }}>
+              {togglingAdmin.targetStatus ? <ShieldCheck size={28} /> : <AlertTriangle size={28} />}
+            </div>
+            <h3 style={{ fontSize: '20px', marginBottom: '12px', color: '#1e293b' }}>
+              {togglingAdmin.targetStatus ? 'Activate Admin?' : 'Deactivate Admin?'}
+            </h3>
+            <p style={{ color: '#64748b', marginBottom: '24px', lineHeight: '1.5', fontSize: '14px' }}>
+              Are you sure you want to set status of <strong>{togglingAdmin.admin.first_name} {togglingAdmin.admin.last_name}</strong> to <strong>{togglingAdmin.targetStatus ? 'Active' : 'Inactive'}</strong>?
+              {!togglingAdmin.targetStatus && ' Inactive users will not be allowed to log into the application.'}
+            </p>
+            <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
+              <button className="modal-cancel-btn" onClick={() => setTogglingAdmin(null)} style={{ flex: 1, padding: '10px 0' }}>Cancel</button>
+              <button 
+                className="modal-submit-btn" 
+                onClick={confirmToggleStatus} 
+                style={{ 
+                  flex: 1, 
+                  padding: '10px 0', 
+                  backgroundColor: togglingAdmin.targetStatus ? '#16a34a' : '#dc2626', 
+                  borderColor: togglingAdmin.targetStatus ? '#16a34a' : '#dc2626' 
+                }}
+              >
+                Yes, {togglingAdmin.targetStatus ? 'Activate' : 'Deactivate'}
+              </button>
             </div>
           </div>
         </div>

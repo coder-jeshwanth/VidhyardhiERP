@@ -1,4 +1,5 @@
 import { useRoutes } from 'react-router-dom'
+import { getUserName } from '../utils/apiService'
 import ParentLayout from '../components/ParentLayout'
 import Dashboard from './parent/Dashboard'
 import Attendance from './parent/Attendance'
@@ -10,7 +11,7 @@ import HelpQueries from './parent/HelpQueries'
 import Events from './parent/Events'
 
 export default function ParentSide() {
-  const username = 'John Doe' // This should come from auth context or props
+  const username = getUserName() || 'Parent User'
 
   const routes = useRoutes([
     {

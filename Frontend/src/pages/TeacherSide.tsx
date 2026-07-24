@@ -1,4 +1,5 @@
 import { useRoutes } from 'react-router-dom'
+import { getUserName } from '../utils/apiService'
 import TeacherLayout from '../components/TeacherLayout'
 import Dashboard from './teacher/Dashboard'
 import Classes from './teacher/Classes'
@@ -9,7 +10,7 @@ import LeaveApproval from './teacher/LeaveApproval'
 import AssignmentApprovals from './teacher/AssignmentApprovals'
 
 export default function TeacherSide() {
-  const username = 'Jane Smith' // This should come from auth context or props
+  const username = getUserName() || 'Teacher User'
 
   const routes = useRoutes([
     {

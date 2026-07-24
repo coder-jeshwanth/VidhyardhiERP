@@ -79,8 +79,11 @@ public class AuthService {
         }
         
         User user = userOptional.get();
+        if (Boolean.TRUE.equals(user.getIsDeleted())) {
+            return new ApiResponse(403, "User account has been deleted.");
+        }
         if (Boolean.FALSE.equals(user.getIsActive())) {
-            return new ApiResponse(403, "user has been blocked");
+            return new ApiResponse(403, "User account is inactive or blocked.");
         }
 
         OtpType otpType = identifier.contains("@") ? OtpType.email : OtpType.phone_number;
@@ -111,6 +114,12 @@ public class AuthService {
             return new ApiResponse(404, "User not found.");
         }
         User user = userOptional.get();
+        if (Boolean.TRUE.equals(user.getIsDeleted())) {
+            return new ApiResponse(403, "User account has been deleted.");
+        }
+        if (Boolean.FALSE.equals(user.getIsActive())) {
+            return new ApiResponse(403, "User account is inactive or blocked.");
+        }
 
         Optional<Otp> otpOptional = otpRepository.findTopByTargetValueOrderByCreatedAtDesc(identifier);
         if (otpOptional.isEmpty()) {
@@ -148,6 +157,6 @@ public class AuthService {
         tokenEntity.setLoggedOut(false);
         tokenRepository.save(tokenEntity);
 
-        return new ApiResponse(200, "otp has been verified", user.getRole().name(), jwtToken);
+        return new ApiResponse(200, "otp has been verified", user.getRole().name(), jwtToken, user.getFirstName(), user.getLastName());
     }
 }

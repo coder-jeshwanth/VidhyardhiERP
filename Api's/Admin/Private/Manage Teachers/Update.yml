@@ -18,7 +18,7 @@ http:
         "email": "hema@gmail.com",
         "id_no": "1245470F",
         "academic_year_id": 1,
-        "class_section_subject_id": [1, 2,7],
+        "class_section_subject_id": [3],
         "is_active": true
       }
   auth:

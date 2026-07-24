@@ -1,15 +1,39 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { sendOtp, verifyOtp } from '../utils/apiService'
 import '../styles/Login.css'
+
+interface ToastState {
+  type: 'success' | 'error'
+  message: string
+}
 
 export default function Login() {
   const [email, setEmail] = useState('')
   const [otp, setOtp] = useState('')
   const [otpSent, setOtpSent] = useState(false)
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [toast, setToast] = useState<ToastState | null>(null)
   const navigate = useNavigate()
 
-  const handleSendOtp = (e: React.FormEvent) => {
+  const showToast = (type: 'success' | 'error', message: string) => {
+    setToast({ type, message })
+    setTimeout(() => {
+      setToast(null)
+    }, 4000)
+  }
+
+  useEffect(() => {
+    const authError = sessionStorage.getItem('auth_error')
+    if (authError) {
+      sessionStorage.removeItem('auth_error')
+      setError(authError)
+      showToast('error', authError)
+    }
+  }, [])
+
+  const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
 
@@ -18,7 +42,18 @@ export default function Login() {
       return
     }
 
-    setOtpSent(true)
+    setLoading(true)
+    try {
+      const response = await sendOtp(email.trim())
+      setLoading(false)
+      setOtpSent(true)
+      showToast('success', response.message || 'otp has been sent successfully')
+    } catch (err: any) {
+      setLoading(false)
+      const msg = err?.message || 'Failed to send OTP. Please try again.'
+      setError(msg)
+      showToast('error', msg)
+    }
   }
 
   const handleEditEmail = () => {
@@ -27,29 +62,53 @@ export default function Login() {
     setOtpSent(false)
   }
 
-  const handleVerifyOtp = (e: React.FormEvent) => {
+  const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
 
-    // Demo OTP flow
-    if (otp !== '123456') {
-      setError('Invalid OTP. Please try again.')
+    if (!otp) {
+      setError('Please enter the OTP.')
       return
     }
 
-    if (email === 'admin@vidhyardhi.com') {
-      navigate('/admin')
-    } else if (email === 'teacher@vidhyardhi.com') {
-      navigate('/teacher')
-    } else if (email === 'parent@vidhyardhi.com') {
-      navigate('/parent')
-    } else {
-      setError('Invalid email address. Please try again.')
+    setLoading(true)
+    try {
+      const response = await verifyOtp(email.trim(), otp.trim())
+      setLoading(false)
+      showToast('success', response.message || 'otp has been verified')
+
+      const role = (response.role || '').toUpperCase()
+      if (role === 'ADMIN') {
+        navigate('/admin')
+      } else if (role === 'TEACHER') {
+        navigate('/teacher')
+      } else if (role === 'PARENT') {
+        navigate('/parent')
+      } else if (role === 'STUDENT') {
+        navigate('/student')
+      } else {
+        navigate('/admin')
+      }
+    } catch (err: any) {
+      setLoading(false)
+      const msg = err?.message || 'Failed to verify OTP. Please try again.'
+      setError(msg)
+      showToast('error', msg)
     }
   }
 
   return (
     <div className="login-container">
+      {/* Toast Notification Container */}
+      {toast && (
+        <div className="toast-container">
+          <div className={`toast toast-${toast.type}`}>
+            <span>{toast.type === 'success' ? '✓' : '✕'}</span>
+            <span>{toast.message}</span>
+          </div>
+        </div>
+      )}
+
       <div className="login-card">
         {/* Logo Section */}
         <div className="logo-section">
@@ -79,7 +138,7 @@ export default function Login() {
               placeholder="Enter your email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              disabled={otpSent}
+              disabled={otpSent || loading}
               required
             />
           </div>
@@ -96,12 +155,14 @@ export default function Login() {
                 placeholder="Enter the OTP"
                 value={otp}
                 onChange={(e) => setOtp(e.target.value)}
+                disabled={loading}
                 required
               />
               <button
                 type="button"
                 className="edit-email-link"
                 onClick={handleEditEmail}
+                disabled={loading}
               >
                 Edit email address
               </button>
@@ -110,12 +171,12 @@ export default function Login() {
 
           <div className="login-actions">
             {!otpSent ? (
-              <button type="submit" className="login-button">
-                Send OTP
+              <button type="submit" className="login-button" disabled={loading}>
+                {loading ? 'Sending OTP...' : 'Send OTP'}
               </button>
             ) : (
-              <button type="submit" className="login-button">
-                Verify OTP
+              <button type="submit" className="login-button" disabled={loading}>
+                {loading ? 'Verifying OTP...' : 'Verify OTP'}
               </button>
             )}
           </div>

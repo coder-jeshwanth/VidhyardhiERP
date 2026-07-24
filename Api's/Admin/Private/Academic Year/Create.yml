@@ -10,8 +10,8 @@ http:
     type: json
     data: |-
       {
-        "from_timestamp": "2026-07-22T09:00:00",
-        "to_timestamp": "2027-03-31T18:00:00",
+        "from_timestamp": "2025-07-22T09:00:00",
+        "to_timestamp": "2024-03-31T18:00:00",
         "is_active": true
       }
   auth:

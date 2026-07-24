@@ -1,9 +1,8 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { 
   Search, 
   Plus, 
   Edit2, 
-  Trash2, 
   X, 
   AlertTriangle, 
   Calendar, 
@@ -12,62 +11,105 @@ import {
   Sparkles,
   Filter
 } from 'lucide-react'
+import { getAllAcademicYears, createAcademicYear, updateAcademicYear } from '../../utils/academicYear'
 import '../../styles/admin/ManageUsers.css'
 import '../../styles/admin/AcademicYear.css'
 
 export interface AcademicYearData {
-  id: string
+  id: string | number
   yearTitle: string
   fromDate: string
   toDate: string
   status: 'Active' | 'Upcoming' | 'Completed'
 }
 
-const mockAcademicYears: AcademicYearData[] = [
-  {
-    id: 'AY-2025-26',
-    yearTitle: '2025 - 2026',
-    fromDate: '2025-06-01',
-    toDate: '2026-05-31',
-    status: 'Active'
-  },
-  {
-    id: 'AY-2026-27',
-    yearTitle: '2026 - 2027',
-    fromDate: '2026-06-01',
-    toDate: '2027-05-31',
-    status: 'Upcoming'
-  },
-  {
-    id: 'AY-2024-25',
-    yearTitle: '2024 - 2025',
-    fromDate: '2024-06-01',
-    toDate: '2025-05-31',
-    status: 'Completed'
-  },
-  {
-    id: 'AY-2023-24',
-    yearTitle: '2023 - 2024',
-    fromDate: '2023-06-01',
-    toDate: '2024-05-31',
-    status: 'Completed'
+// Helper to get present date in Indian Standard Time (IST - Asia/Kolkata)
+const getISTDate = (): Date => {
+  const now = new Date()
+  const istDateStr = now.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' })
+  return new Date(istDateStr)
+}
+
+// Derive Academic Year title automatically from dates (e.g. 2025 - 2026)
+const deriveTitle = (from: string, to: string): string => {
+  if (!from || !to) return ''
+  const startYear = new Date(from).getFullYear()
+  const endYear = new Date(to).getFullYear()
+  if (isNaN(startYear) || isNaN(endYear)) return ''
+  return `${startYear} - ${endYear}`
+}
+
+// Derive status automatically based on dates and IST present date
+const deriveStatusFromIST = (from: string, to: string): 'Active' | 'Upcoming' | 'Completed' => {
+  if (!from || !to) return 'Upcoming'
+  const istToday = getISTDate()
+  const istTime = new Date(istToday.getFullYear(), istToday.getMonth(), istToday.getDate()).getTime()
+
+  const startDate = new Date(from)
+  const startTimestamp = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate()).getTime()
+
+  const endDate = new Date(to)
+  const endTimestamp = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate(), 23, 59, 59).getTime()
+
+  if (istTime >= startTimestamp && istTime <= endTimestamp) {
+    return 'Active'
+  } else if (istTime < startTimestamp) {
+    return 'Upcoming'
+  } else {
+    return 'Completed'
   }
-]
+}
 
 export default function ManageAcademicYear() {
-  const [academicYears, setAcademicYears] = useState<AcademicYearData[]>(mockAcademicYears)
+  const [academicYears, setAcademicYears] = useState<AcademicYearData[]>([])
+  const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('All')
   
   // Modals state
   const [showModal, setShowModal] = useState(false)
   const [editingYear, setEditingYear] = useState<AcademicYearData | null>(null)
-  const [deletingYear, setDeletingYear] = useState<AcademicYearData | null>(null)
 
   // Form State (Only From & To dates)
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
   const [formError, setFormError] = useState('')
+
+  // Fetch academic years exclusively from backend database API
+  const fetchAcademicYears = async () => {
+    try {
+      setLoading(true)
+      const res = await getAllAcademicYears()
+      const list = res.data || res.message || res
+      if (Array.isArray(list)) {
+        const mapped: AcademicYearData[] = list.map((item: any) => {
+          const from = item.from_timestamp ? item.from_timestamp.split('T')[0] : ''
+          const to = item.to_timestamp ? item.to_timestamp.split('T')[0] : ''
+          const title = deriveTitle(from, to)
+          const computedStatus = deriveStatusFromIST(from, to)
+          return {
+            id: item.id,
+            yearTitle: title || `Year ${item.id}`,
+            fromDate: from,
+            toDate: to,
+            status: computedStatus
+          }
+        })
+        setAcademicYears(mapped)
+      } else {
+        setAcademicYears([])
+      }
+    } catch (err) {
+      console.error('Error fetching academic years from database:', err)
+      setAcademicYears([])
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchAcademicYears()
+  }, [])
 
   // Stats calculations
   const totalYears = academicYears.length
@@ -90,44 +132,7 @@ export default function ManageAcademicYear() {
     setShowModal(true)
   }
 
-  const handleDeleteClick = (item: AcademicYearData) => {
-    setDeletingYear(item)
-  }
-
-  const confirmDelete = () => {
-    if (deletingYear) {
-      setAcademicYears(prev => prev.filter(y => y.id !== deletingYear.id))
-      setDeletingYear(null)
-    }
-  }
-
-  // Derive Academic Year title automatically from dates (e.g. 2025 - 2026)
-  const deriveTitle = (from: string, to: string): string => {
-    if (!from || !to) return ''
-    const startYear = new Date(from).getFullYear()
-    const endYear = new Date(to).getFullYear()
-    if (isNaN(startYear) || isNaN(endYear)) return ''
-    return `${startYear} - ${endYear}`
-  }
-
-  // Derive status automatically based on dates
-  const deriveStatus = (from: string, to: string): 'Active' | 'Upcoming' | 'Completed' => {
-    if (!from || !to) return 'Upcoming'
-    const today = new Date()
-    const start = new Date(from)
-    const end = new Date(to)
-    end.setHours(23, 59, 59, 999)
-
-    if (today >= start && today <= end) {
-      return 'Active'
-    } else if (today < start) {
-      return 'Upcoming'
-    } else {
-      return 'Completed'
-    }
-  }
-
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
 
     if (!fromDate || !toDate) {
@@ -140,40 +145,31 @@ export default function ManageAcademicYear() {
       return
     }
 
-    const title = deriveTitle(fromDate, toDate)
-    const computedStatus = deriveStatus(fromDate, toDate)
+    const computedStatus = deriveStatusFromIST(fromDate, toDate)
+    const fromTimestamp = `${fromDate}T00:00:00`
+    const toTimestamp = `${toDate}T23:59:59`
+    const isActive = computedStatus === 'Active'
 
-    let updatedYearsList = [...academicYears]
-    if (computedStatus === 'Active') {
-      updatedYearsList = updatedYearsList.map(y => {
-        if (y.status === 'Active' && (!editingYear || y.id !== editingYear.id)) {
-          return { ...y, status: 'Completed' as const }
-        }
-        return y
-      })
-    }
-
-    if (editingYear) {
-      setAcademicYears(
-        updatedYearsList.map(y => 
-          y.id === editingYear.id 
-            ? { ...y, yearTitle: title, fromDate, toDate, status: computedStatus }
-            : y
-        )
-      )
-    } else {
-      const newId = `AY-${Date.now()}`
-      const newYear: AcademicYearData = {
-        id: newId,
-        yearTitle: title,
-        fromDate,
-        toDate,
-        status: computedStatus
+    try {
+      if (editingYear) {
+        await updateAcademicYear(editingYear.id, {
+          from_timestamp: fromTimestamp,
+          to_timestamp: toTimestamp,
+          is_active: isActive
+        })
+      } else {
+        await createAcademicYear({
+          from_timestamp: fromTimestamp,
+          to_timestamp: toTimestamp,
+          is_active: isActive
+        })
       }
-      setAcademicYears([newYear, ...updatedYearsList])
+      setShowModal(false)
+      fetchAcademicYears()
+    } catch (err: any) {
+      console.error('Error saving academic year:', err)
+      setFormError(err?.message || 'Failed to save academic year in database.')
     }
-
-    setShowModal(false)
   }
 
   const formatDateString = (dateStr: string) => {
@@ -283,7 +279,13 @@ export default function ManageAcademicYear() {
               </tr>
             </thead>
             <tbody>
-              {filteredAcademicYears.length > 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan={5} className="empty-table-cell" style={{ textAlign: 'center', padding: '32px', color: '#64748b' }}>
+                    Loading academic years from database...
+                  </td>
+                </tr>
+              ) : filteredAcademicYears.length > 0 ? (
                 filteredAcademicYears.map((item) => (
                   <tr key={item.id} className={item.status === 'Active' ? 'row-active' : ''}>
                     <td>
@@ -306,20 +308,13 @@ export default function ManageAcademicYear() {
                       </span>
                     </td>
                     <td className="text-right">
-                      <div className="action-buttons-group">
+                      <div className="user-action-buttons" style={{ justifyContent: 'flex-end' }}>
                         <button 
-                          className="action-icon-btn edit" 
+                          className="user-action-btn edit" 
                           onClick={() => handleEditClick(item)} 
                           title="Edit Academic Year"
                         >
-                          <Edit2 size={16} />
-                        </button>
-                        <button 
-                          className="action-icon-btn delete" 
-                          onClick={() => handleDeleteClick(item)} 
-                          title="Delete Academic Year"
-                        >
-                          <Trash2 size={16} />
+                          <Edit2 size={14} />
                         </button>
                       </div>
                     </td>
@@ -328,7 +323,7 @@ export default function ManageAcademicYear() {
               ) : (
                 <tr>
                   <td colSpan={5} className="empty-table-cell">
-                    No academic years found matching your search.
+                    No academic years found.
                   </td>
                 </tr>
               )}
@@ -401,34 +396,6 @@ export default function ManageAcademicYear() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-
-      {/* Delete Confirmation Modal */}
-      {deletingYear && (
-        <div className="layout-modal-overlay">
-          <div className="delete-modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="delete-modal-header">
-              <div className="delete-icon-wrapper">
-                <AlertTriangle size={24} />
-              </div>
-              <h3>Confirm Delete</h3>
-            </div>
-            <div className="delete-modal-body">
-              <p>
-                Are you sure you want to delete Academic Year <strong>"{deletingYear.yearTitle}"</strong>?
-              </p>
-              <p className="delete-subtext">This action cannot be undone.</p>
-            </div>
-            <div className="delete-modal-footer">
-              <button className="modal-cancel-btn" onClick={() => setDeletingYear(null)}>
-                Cancel
-              </button>
-              <button className="confirm-delete-btn" onClick={confirmDelete}>
-                Delete Year
-              </button>
-            </div>
           </div>
         </div>
       )}

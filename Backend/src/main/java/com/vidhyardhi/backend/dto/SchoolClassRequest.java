@@ -11,9 +11,6 @@ public class SchoolClassRequest {
     @JsonProperty("academic_year_id")
     private Long academicYearId;
 
-    @JsonProperty("is_active")
-    private Boolean isActive;
-
     @JsonProperty("section_names")
     private List<String> sectionNames;
 
@@ -45,9 +42,6 @@ public class SchoolClassRequest {
 
     public Long getAcademicYearId() { return academicYearId; }
     public void setAcademicYearId(Long academicYearId) { this.academicYearId = academicYearId; }
-
-    public Boolean getIsActive() { return isActive; }
-    public void setIsActive(Boolean isActive) { this.isActive = isActive; }
 
     public List<String> getSectionNames() { return sectionNames; }
     public void setSectionNames(List<String> sectionNames) { this.sectionNames = sectionNames; }

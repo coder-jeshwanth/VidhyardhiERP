@@ -105,7 +105,7 @@ public class SchoolClassService {
 
         AcademicYear academicYear = academicYearOpt.get();
 
-        if (schoolClassRepository.existsByNameAndAcademicYearAndIsActiveTrue(request.getName(), academicYear)) {
+        if (schoolClassRepository.existsByNameAndAcademicYear(request.getName(), academicYear)) {
             return new ApiResponse(400, "School class already exists for this academic year");
         }
 
@@ -116,7 +116,7 @@ public class SchoolClassService {
         }
 
         Teacher classTeacher = resolveTeacher(request.getTeacherId());
-        SchoolClass schoolClass = new SchoolClass(academicYear, request.getName(), request.getIsActive(), request.getIsSame(), hasSections, classTeacher);
+        SchoolClass schoolClass = new SchoolClass(academicYear, request.getName(), request.getIsSame(), hasSections, classTeacher);
         schoolClass = schoolClassRepository.save(schoolClass);
 
         if (Boolean.FALSE.equals(hasSections)) {
@@ -211,7 +211,6 @@ public class SchoolClassService {
         SchoolClass schoolClass = schoolClassOpt.get();
 
         if (request.getName() != null) schoolClass.setName(request.getName());
-        if (request.getIsActive() != null) schoolClass.setIsActive(request.getIsActive());
         if (request.getIsSame() != null) schoolClass.setIsSame(request.getIsSame());
         if (request.getHasSections() != null) schoolClass.setHasSections(request.getHasSections());
         if (request.getTeacherId() != null) schoolClass.setClassTeacher(resolveTeacher(request.getTeacherId()));
@@ -376,7 +375,7 @@ public class SchoolClassService {
     }
 
     public ApiResponse getAllSchoolClasses() {
-        List<SchoolClass> classes = schoolClassRepository.findByIsActiveTrue();
+        List<SchoolClass> classes = schoolClassRepository.findAll();
 
         List<SchoolClassResponseDto> dtos = classes.stream().map(sc -> {
             List<ClassSection> activeSections = classSectionRepository.findBySchoolClassIdAndIsActiveTrue(sc.getId());
@@ -461,7 +460,6 @@ public class SchoolClassService {
                     sc.getName(),
                     from,
                     to,
-                    sc.getIsActive(),
                     sc.getIsSame(),
                     sc.getHasSections() != null ? sc.getHasSections() : true,
                     teacherId,

@@ -339,7 +339,7 @@ export default function ManageAcademicYear() {
 
       {/* Add / Edit Modal */}
       {showModal && (
-        <div className="layout-modal-overlay" onClick={() => setShowModal(false)}>
+        <div className="layout-modal-overlay">
           <div className="academic-modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="layout-modal-header">
               <div className="modal-header-title">
@@ -407,7 +407,7 @@ export default function ManageAcademicYear() {
 
       {/* Delete Confirmation Modal */}
       {deletingYear && (
-        <div className="layout-modal-overlay" onClick={() => setDeletingYear(null)}>
+        <div className="layout-modal-overlay">
           <div className="delete-modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="delete-modal-header">
               <div className="delete-icon-wrapper">

@@ -1010,7 +1010,7 @@ export default function ManageClasses() {
 
       {/* ADD / EDIT CLASS MODAL */}
       {showModal && (
-        <div className="layout-modal-overlay" onClick={() => setShowModal(false)}>
+        <div className="layout-modal-overlay">
           <div className="layout-modal-card class-modal-card" style={{ maxWidth: '860px' }} onClick={e => e.stopPropagation()}>
             <div className="layout-modal-header">
               <div className="modal-header-title">
@@ -1356,7 +1356,7 @@ export default function ManageClasses() {
 
       {/* DELETE CONFIRMATION MODAL */}
       {deletingClass && (
-        <div className="layout-modal-overlay" onClick={() => setDeletingClass(null)}>
+        <div className="layout-modal-overlay">
           <div className="delete-modal-card" onClick={e => e.stopPropagation()}>
             <div className="delete-modal-header">
               <div className="delete-icon-wrapper">

@@ -34,9 +34,8 @@ public class AddAdminRequest {
     @JsonProperty("email")
     private String email;
     
-    @NotNull(message = "isActive is required")
     @JsonProperty("is_active")
-    private Boolean isActive;
+    private Boolean isActive = true;
 
     public AddAdminRequest() {}
 

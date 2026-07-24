@@ -17,15 +17,11 @@ public class AcademicYear {
     @Column(name = "to_timestamp")
     private LocalDateTime toTimestamp;
 
-    @Column(name = "is_active")
-    private Boolean isActive;
-
     public AcademicYear() {}
 
-    public AcademicYear(LocalDateTime fromTimestamp, LocalDateTime toTimestamp, Boolean isActive) {
+    public AcademicYear(LocalDateTime fromTimestamp, LocalDateTime toTimestamp) {
         this.fromTimestamp = fromTimestamp;
         this.toTimestamp = toTimestamp;
-        this.isActive = isActive;
     }
 
     public Long getId() { return id; }
@@ -36,7 +32,4 @@ public class AcademicYear {
 
     public LocalDateTime getToTimestamp() { return toTimestamp; }
     public void setToTimestamp(LocalDateTime toTimestamp) { this.toTimestamp = toTimestamp; }
-
-    public Boolean getIsActive() { return isActive; }
-    public void setIsActive(Boolean isActive) { this.isActive = isActive; }
 }

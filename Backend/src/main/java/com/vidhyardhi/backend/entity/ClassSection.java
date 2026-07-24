@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 
 @Entity
 @Table(name = "class_sections")
-public class ClassSection {
+public class ClassSection { // we are not using
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

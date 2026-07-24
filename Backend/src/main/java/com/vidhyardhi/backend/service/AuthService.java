@@ -56,7 +56,7 @@ public class AuthService {
         user.setDateOfBirth(request.getDateOfBirth());
         user.setPhoneNumber(request.getPhoneNumber());
         user.setEmail(request.getEmail());
-        user.setIsActive(request.getIsActive());
+        user.setIsActive(request.getIsActive() != null ? request.getIsActive() : true);
         user.setRole(Role.Admin);
         
         user = userRepository.save(user);

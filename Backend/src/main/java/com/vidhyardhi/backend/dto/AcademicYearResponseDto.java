@@ -13,16 +13,12 @@ public class AcademicYearResponseDto {
     @JsonProperty("to_timestamp")
     private LocalDateTime toTimestamp;
 
-    @JsonProperty("is_active")
-    private Boolean isActive;
-
     public AcademicYearResponseDto() {}
 
-    public AcademicYearResponseDto(Long id, LocalDateTime fromTimestamp, LocalDateTime toTimestamp, Boolean isActive) {
+    public AcademicYearResponseDto(Long id, LocalDateTime fromTimestamp, LocalDateTime toTimestamp) {
         this.id = id;
         this.fromTimestamp = fromTimestamp;
         this.toTimestamp = toTimestamp;
-        this.isActive = isActive;
     }
 
     public Long getId() { return id; }
@@ -33,7 +29,4 @@ public class AcademicYearResponseDto {
 
     public LocalDateTime getToTimestamp() { return toTimestamp; }
     public void setToTimestamp(LocalDateTime toTimestamp) { this.toTimestamp = toTimestamp; }
-
-    public Boolean getIsActive() { return isActive; }
-    public void setIsActive(Boolean isActive) { this.isActive = isActive; }
 }

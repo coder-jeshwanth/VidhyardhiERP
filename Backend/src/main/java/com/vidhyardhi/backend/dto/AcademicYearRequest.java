@@ -11,9 +11,6 @@ public class AcademicYearRequest {
     @JsonProperty("to_timestamp")
     private LocalDateTime toTimestamp;
 
-    @JsonProperty("is_active")
-    private Boolean isActive;
-
     public AcademicYearRequest() {}
 
     public LocalDateTime getFromTimestamp() { return fromTimestamp; }
@@ -21,7 +18,4 @@ public class AcademicYearRequest {
 
     public LocalDateTime getToTimestamp() { return toTimestamp; }
     public void setToTimestamp(LocalDateTime toTimestamp) { this.toTimestamp = toTimestamp; }
-
-    public Boolean getIsActive() { return isActive; }
-    public void setIsActive(Boolean isActive) { this.isActive = isActive; }
 }

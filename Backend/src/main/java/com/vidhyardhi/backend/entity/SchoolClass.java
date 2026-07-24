@@ -16,9 +16,6 @@ public class SchoolClass {
 
     private String name;
 
-    @Column(name = "is_active")
-    private Boolean isActive;
-
     @Column(name = "is_same")
     private Boolean isSame;
 
@@ -31,26 +28,23 @@ public class SchoolClass {
 
     public SchoolClass() {}
 
-    public SchoolClass(AcademicYear academicYear, String name, Boolean isActive, Boolean isSame) {
+    public SchoolClass(AcademicYear academicYear, String name, Boolean isSame) {
         this.academicYear = academicYear;
         this.name = name;
-        this.isActive = isActive;
         this.isSame = isSame;
         this.hasSections = true;
     }
 
-    public SchoolClass(AcademicYear academicYear, String name, Boolean isActive, Boolean isSame, Boolean hasSections) {
+    public SchoolClass(AcademicYear academicYear, String name, Boolean isSame, Boolean hasSections) {
         this.academicYear = academicYear;
         this.name = name;
-        this.isActive = isActive;
         this.isSame = isSame;
         this.hasSections = hasSections;
     }
 
-    public SchoolClass(AcademicYear academicYear, String name, Boolean isActive, Boolean isSame, Boolean hasSections, Teacher classTeacher) {
+    public SchoolClass(AcademicYear academicYear, String name, Boolean isSame, Boolean hasSections, Teacher classTeacher) {
         this.academicYear = academicYear;
         this.name = name;
-        this.isActive = isActive;
         this.isSame = isSame;
         this.hasSections = hasSections;
         this.classTeacher = classTeacher;
@@ -64,9 +58,6 @@ public class SchoolClass {
 
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
-
-    public Boolean getIsActive() { return isActive; }
-    public void setIsActive(Boolean isActive) { this.isActive = isActive; }
 
     public Boolean getIsSame() { return isSame; }
     public void setIsSame(Boolean isSame) { this.isSame = isSame; }

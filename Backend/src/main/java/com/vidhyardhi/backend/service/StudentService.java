@@ -72,15 +72,31 @@ public class StudentService {
 
         if (request.getParentDetails() != null) {
             ParentDetailsDto parentDetails = request.getParentDetails();
-            if (parentDetails.getFather() != null && parentDetails.getFather().getName() != null && !parentDetails.getFather().getName().trim().isEmpty()) {
+            boolean hasFather = parentDetails.getFather() != null && parentDetails.getFather().getName() != null && !parentDetails.getFather().getName().trim().isEmpty();
+            boolean hasMother = parentDetails.getMother() != null && parentDetails.getMother().getName() != null && !parentDetails.getMother().getName().trim().isEmpty();
+            boolean hasGuardian = parentDetails.getGuardian() != null && parentDetails.getGuardian().getName() != null && !parentDetails.getGuardian().getName().trim().isEmpty();
+
+            if (hasGuardian && (hasFather || hasMother)) {
+                return new ApiResponse(400, "Guardian cannot be provided when father or mother details are present");
+            }
+            if (!hasFather && !hasMother && !hasGuardian) {
+                return new ApiResponse(400, "At least father, mother, or guardian details must be provided");
+            }
+
+            if (hasFather) {
                 ParentInfo fatherInfo = parentDetails.getFather();
                 Parent father = new Parent(student, ParentType.father, fatherInfo.getName(), fatherInfo.getEmail(), fatherInfo.getPhoneNumber());
                 student.addParent(father);
             }
-            if (parentDetails.getMother() != null && parentDetails.getMother().getName() != null && !parentDetails.getMother().getName().trim().isEmpty()) {
+            if (hasMother) {
                 ParentInfo motherInfo = parentDetails.getMother();
                 Parent mother = new Parent(student, ParentType.mother, motherInfo.getName(), motherInfo.getEmail(), motherInfo.getPhoneNumber());
                 student.addParent(mother);
+            }
+            if (hasGuardian) {
+                ParentInfo guardianInfo = parentDetails.getGuardian();
+                Parent guardian = new Parent(student, ParentType.guardian, guardianInfo.getName(), guardianInfo.getEmail(), guardianInfo.getPhoneNumber());
+                student.addParent(guardian);
             }
             studentRepository.save(student);
         }
@@ -123,17 +139,33 @@ public class StudentService {
         }
 
         if (request.getParentDetails() != null) {
-            student.getParents().clear();
             ParentDetailsDto parentDetails = request.getParentDetails();
-            if (parentDetails.getFather() != null && parentDetails.getFather().getName() != null && !parentDetails.getFather().getName().trim().isEmpty()) {
+            boolean hasFather = parentDetails.getFather() != null && parentDetails.getFather().getName() != null && !parentDetails.getFather().getName().trim().isEmpty();
+            boolean hasMother = parentDetails.getMother() != null && parentDetails.getMother().getName() != null && !parentDetails.getMother().getName().trim().isEmpty();
+            boolean hasGuardian = parentDetails.getGuardian() != null && parentDetails.getGuardian().getName() != null && !parentDetails.getGuardian().getName().trim().isEmpty();
+
+            if (hasGuardian && (hasFather || hasMother)) {
+                return new ApiResponse(400, "Guardian cannot be provided when father or mother details are present");
+            }
+            if (!hasFather && !hasMother && !hasGuardian) {
+                return new ApiResponse(400, "At least father, mother, or guardian details must be provided");
+            }
+
+            student.getParents().clear();
+            if (hasFather) {
                 ParentInfo fatherInfo = parentDetails.getFather();
                 Parent father = new Parent(student, ParentType.father, fatherInfo.getName(), fatherInfo.getEmail(), fatherInfo.getPhoneNumber());
                 student.addParent(father);
             }
-            if (parentDetails.getMother() != null && parentDetails.getMother().getName() != null && !parentDetails.getMother().getName().trim().isEmpty()) {
+            if (hasMother) {
                 ParentInfo motherInfo = parentDetails.getMother();
                 Parent mother = new Parent(student, ParentType.mother, motherInfo.getName(), motherInfo.getEmail(), motherInfo.getPhoneNumber());
                 student.addParent(mother);
+            }
+            if (hasGuardian) {
+                ParentInfo guardianInfo = parentDetails.getGuardian();
+                Parent guardian = new Parent(student, ParentType.guardian, guardianInfo.getName(), guardianInfo.getEmail(), guardianInfo.getPhoneNumber());
+                student.addParent(guardian);
             }
         }
 
@@ -144,6 +176,15 @@ public class StudentService {
 
     public Map<String, Object> getAllStudents() {
         List<Student> students = studentRepository.findAllNonDeletedStudents();
+        return convertToResponseMap(students);
+    }
+
+    public Map<String, Object> getStudentsBySchoolClass(Long classId) {
+        List<Student> students = studentRepository.findAllBySchoolClassId(classId);
+        return convertToResponseMap(students);
+    }
+
+    private Map<String, Object> convertToResponseMap(List<Student> students) {
         List<StudentResponseDto> dtos = new ArrayList<>();
 
         for (Student student : students) {
@@ -180,6 +221,7 @@ public class StudentService {
         response.put("students", dtos);
         return response;
     }
+
 
     @Transactional
     public ApiResponse deleteStudent(Long id) {

@@ -9,8 +9,6 @@ SERVICE_NAME="springboot"
 
 cd "$REPO_DIR"
 
-sudo systemctl stop "$SERVICE_NAME"
-
 echo "===== Checkout Vinaykv ====="
 git checkout Vinaykv
 git pull origin Vinaykv
@@ -38,6 +36,8 @@ fi
 
 git commit -m "Sync backend from Vinaykv (preserve application.properties)"
 git push origin main
+
+sudo systemctl stop "$SERVICE_NAME"
 
 echo "===== Build ====="
 cd "$REPO_DIR/$BACKEND"

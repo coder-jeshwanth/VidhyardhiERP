@@ -372,7 +372,7 @@ export default function ManageAdmins() {
 
       {/* ADD / EDIT MODAL */}
       {showModal && (
-        <div className="layout-modal-overlay" onClick={closeModal}>
+        <div className="layout-modal-overlay">
           <div className="layout-modal-card student-modal-card" onClick={e => e.stopPropagation()}>
             <div className="layout-modal-header">
               <h3>{editingAdmin ? 'Edit Admin' : 'Add New Admin'}</h3>
@@ -480,7 +480,7 @@ export default function ManageAdmins() {
 
       {/* DELETE CONFIRMATION MODAL */}
       {deletingAdmin && (
-        <div className="layout-modal-overlay" onClick={() => setDeletingAdmin(null)}>
+        <div className="layout-modal-overlay">
           <div className="layout-modal-card" style={{ maxWidth: '400px', textAlign: 'center', padding: '32px' }} onClick={e => e.stopPropagation()}>
             <div style={{ margin: '0 auto 20px', width: '60px', height: '60px', backgroundColor: '#fee2e2', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ef4444' }}>
               <AlertTriangle size={28} />
@@ -499,7 +499,7 @@ export default function ManageAdmins() {
 
       {/* STATUS TOGGLE CONFIRMATION MODAL */}
       {togglingAdmin && (
-        <div className="layout-modal-overlay" onClick={() => setTogglingAdmin(null)}>
+        <div className="layout-modal-overlay">
           <div className="layout-modal-card" style={{ maxWidth: '420px', textAlign: 'center', padding: '32px' }} onClick={e => e.stopPropagation()}>
             <div style={{ margin: '0 auto 20px', width: '60px', height: '60px', backgroundColor: togglingAdmin.targetStatus ? '#dcfce7' : '#fee2e2', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: togglingAdmin.targetStatus ? '#16a34a' : '#dc2626' }}>
               {togglingAdmin.targetStatus ? <ShieldCheck size={28} /> : <AlertTriangle size={28} />}

@@ -62,9 +62,17 @@ export const sendOtp = async (identifier: string): Promise<SendOtpResponse> => {
     body: JSON.stringify({ identifier }),
   });
 
-  const data = await response.json();
-  if (!response.ok) {
-    throw new Error(data.message || 'Failed to send OTP');
+  const contentType = response.headers.get('content-type');
+  let data: any = {};
+  if (contentType && contentType.includes('application/json')) {
+    data = await response.json();
+  } else {
+    const text = await response.text();
+    data = { message: text || `Server error (${response.status})` };
+  }
+
+  if (!response.ok || (data.status_code && data.status_code >= 400) || (data.statusCode && data.statusCode >= 400)) {
+    throw new Error(typeof data.message === 'string' ? data.message : 'Failed to send OTP');
   }
 
   return data;
@@ -84,9 +92,17 @@ export const verifyOtp = async (identifier: string, otp: string | number): Promi
     }),
   });
 
-  const data = await response.json();
-  if (!response.ok) {
-    throw new Error(data.message || 'Failed to verify OTP');
+  const contentType = response.headers.get('content-type');
+  let data: any = {};
+  if (contentType && contentType.includes('application/json')) {
+    data = await response.json();
+  } else {
+    const text = await response.text();
+    data = { message: text || `Server error (${response.status})` };
+  }
+
+  if (!response.ok || (data.status_code && data.status_code >= 400) || (data.statusCode && data.statusCode >= 400)) {
+    throw new Error(typeof data.message === 'string' ? data.message : 'Failed to verify OTP');
   }
 
   if (data.token) {

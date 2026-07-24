@@ -126,10 +126,6 @@ export default function ManageTeachers() {
       const list = res.data || res.message || res
       if (Array.isArray(list)) {
         const mapped: Teacher[] = list.map((item: any) => {
-          const ayFrom = item.academic_year_from ? new Date(item.academic_year_from).getFullYear() : ''
-          const ayTo = item.academic_year_to ? new Date(item.academic_year_to).getFullYear() : ''
-          const ayTitle = (ayFrom && ayTo) ? `${ayFrom} - ${ayTo}` : ''
-
           return {
             id: item.teacher_id || item.user_id || item.id,
             userId: item.user_id || item.id,

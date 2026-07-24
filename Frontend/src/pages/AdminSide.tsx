@@ -10,6 +10,7 @@ import ManageClasses from './admin/ManageClasses'
 import ManageTimetable from './admin/ManageTimetable'
 import ManageAttendance from './admin/ManageAttendance'
 import ManageAssessments from './admin/ManageAssessments'
+import ManageMarks from './admin/ManageMarks'
 import ManageAssignments from './admin/ManageAssignments'
 import ManageLeave from './admin/ManageLeave'
 import ManageEvents from './admin/ManageEvents'
@@ -60,6 +61,10 @@ export default function AdminSide() {
     {
       path: 'assessments',
       element: <AdminLayout username={username}><ManageAssessments /></AdminLayout>
+    },
+    {
+      path: 'marks',
+      element: <AdminLayout username={username}><ManageMarks /></AdminLayout>
     },
     {
       path: 'assignments',

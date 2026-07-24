@@ -1,0 +1,31 @@
+info:
+  name: Promote teacher
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: http://localhost:8081/api/v1/admin/teacher/promote
+  body:
+    type: json
+    data: |-
+      // single teacher
+      {
+        "from_academic_year_id": 2,
+        "to_academic_year_id": 1,
+        "teacher_id": 3
+      }
+
+      //multiple teacher
+      // {
+      //   "from_academic_year_id": 1,
+      //   "to_academic_year_id": 2,
+      //   "teacher_ids": [3, 4, 5]
+      // }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

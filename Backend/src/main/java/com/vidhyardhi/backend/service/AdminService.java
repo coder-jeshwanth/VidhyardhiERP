@@ -32,17 +32,24 @@ public class AdminService {
             return new ApiResponse(404, "User not found");
         }
         User user = userOptional.get();
-        // Assume Admin ID is required, we find the Admin entity by User
-        // But since we just need User details mapped to AdminResponseDto as per requirement:
+        if (Boolean.TRUE.equals(user.getIsDeleted())) {
+            return new ApiResponse(403, "User account has been deleted.");
+        }
+        if (Boolean.FALSE.equals(user.getIsActive())) {
+            return new ApiResponse(403, "User account is inactive or blocked.");
+        }
+        Optional<Admin> adminOpt = adminRepository.findByUser(user);
+        String idNo = adminOpt.map(Admin::getIdNo).orElse(null);
         AdminResponseDto dto = new AdminResponseDto(
-                user.getId(), // the requirement shows id=1 etc., could be User ID or Admin ID. We use User ID here.
+                user.getId(),
                 user.getFirstName(),
                 user.getLastName(),
                 user.getGender(),
                 user.getDateOfBirth(),
                 user.getPhoneNumber(),
                 user.getEmail(),
-                user.getIsActive()
+                user.getIsActive(),
+                idNo
         );
         return new ApiResponse(200, dto);
     }
@@ -59,7 +66,8 @@ public class AdminService {
                     user != null ? user.getDateOfBirth() : null,
                     user != null ? user.getPhoneNumber() : null,
                     user != null ? user.getEmail() : null,
-                    user != null ? user.getIsActive() : true
+                    user != null ? user.getIsActive() : true,
+                    admin.getIdNo()
             );
         }).collect(Collectors.toList());
 

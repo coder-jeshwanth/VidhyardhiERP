@@ -8,7 +8,7 @@ http:
   url: http://localhost:8081/api/v1/admin
   auth:
     type: bearer
-    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJhbm4hbWsYWplc92h3YW50aEBnbWFpbC5jb20iLCJyb2xlIjoiQWRtaW4iLCJpYXQiOjE3ODQ2OTYzOTksImV4cCI6MjEwMDA1NjM5OX0.8yjRcr2i-gWwSGpy1R2MvPqXoexTp7bKcSPwxr27DRW4qaBH6A9Sa13o8Iqpe11w3_Shku72U6-QqCq2yOEFhg
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJoZW1hQGdtYWlsLmNvbSIsInJvbGUiOiJUZWFjaGVyIiwiaWF0IjoxNzg0ODg4MjA2LCJleHAiOjIxMDAyNDgyMDZ9.bIuVnGKFyu1P9bRpnogJSozlBRqWP7xln7-s9JrJ0txw9_pSLSQn1On4I4D4eJ9K3Z1QEfCrRMXQhK7IaR7B3A
 
 settings:
   encodeUrl: true

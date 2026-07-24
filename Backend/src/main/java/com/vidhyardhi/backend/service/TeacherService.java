@@ -18,6 +18,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.vidhyardhi.backend.dto.TeacherSubjectMappingDto;
+import com.vidhyardhi.backend.dto.TeacherSummaryDto;
+import com.vidhyardhi.backend.dto.PromoteTeacherRequest;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -48,6 +52,16 @@ public class TeacherService {
             return new ApiResponse(404, "Academic year not found");
         }
 
+        List<ClassSectionSubject> subjectsToMap = new ArrayList<>();
+        if (request.getClassSectionSubjectId() != null && !request.getClassSectionSubjectId().isEmpty()) {
+            subjectsToMap = classSectionSubjectRepository.findAllById(request.getClassSectionSubjectId());
+            for (ClassSectionSubject sub : subjectsToMap) {
+                if (sub.getAcademicYear() != null && !sub.getAcademicYear().getId().equals(request.getAcademicYearId())) {
+                    return new ApiResponse(400, "Subject/class assignment (ID: " + sub.getId() + ") belongs to academic year " + sub.getAcademicYear().getId() + ", but teacher is assigned to academic year " + request.getAcademicYearId());
+                }
+            }
+        }
+
         User user = new User(
                 request.getFirstName(),
                 request.getLastName(),
@@ -63,15 +77,9 @@ public class TeacherService {
         Teacher teacher = new Teacher(user, request.getIdNo(), academicYearOpt.get());
         teacher = teacherRepository.save(teacher);
 
-        if (request.getClassSectionSubjectId() != null && !request.getClassSectionSubjectId().isEmpty()) {
-            List<ClassSectionSubject> subjects = classSectionSubjectRepository.findAllById(request.getClassSectionSubjectId());
-            for (ClassSectionSubject sub : subjects) {
-                sub.setTeacher(teacher);
-                classSectionSubjectRepository.save(sub);
-
-                TeacherSubjectMapping mapping = new TeacherSubjectMapping(teacher, sub);
-                teacherSubjectMappingRepository.save(mapping);
-            }
+        for (ClassSectionSubject sub : subjectsToMap) {
+            TeacherSubjectMapping mapping = new TeacherSubjectMapping(teacher, sub);
+            teacherSubjectMappingRepository.save(mapping);
         }
 
         return new ApiResponse(200, "teacher created successfully");
@@ -86,6 +94,18 @@ public class TeacherService {
 
         Teacher teacher = teacherOpt.get();
         User user = teacher.getUser();
+
+        Long targetAyId = request.getAcademicYearId() != null ? request.getAcademicYearId() : (teacher.getAcademicYear() != null ? teacher.getAcademicYear().getId() : null);
+
+        List<ClassSectionSubject> incomingSubjects = new ArrayList<>();
+        if (request.getClassSectionSubjectId() != null && !request.getClassSectionSubjectId().isEmpty()) {
+            incomingSubjects = classSectionSubjectRepository.findAllById(request.getClassSectionSubjectId());
+            for (ClassSectionSubject sub : incomingSubjects) {
+                if (sub.getAcademicYear() != null && targetAyId != null && !sub.getAcademicYear().getId().equals(targetAyId)) {
+                    return new ApiResponse(400, "Subject/class assignment (ID: " + sub.getId() + ") belongs to academic year " + sub.getAcademicYear().getId() + ", but teacher belongs to academic year " + targetAyId);
+                }
+            }
+        }
 
         if (request.getFirstName() != null) user.setFirstName(request.getFirstName());
         if (request.getLastName() != null) user.setLastName(request.getLastName());
@@ -109,26 +129,11 @@ public class TeacherService {
         teacherRepository.save(teacher);
 
         if (request.getClassSectionSubjectId() != null) {
-            List<ClassSectionSubject> currentlyAssigned = classSectionSubjectRepository.findByTeacherId(teacher.getId());
-            
-            // Unassign subjects that are omitted
-            for (ClassSectionSubject sub : currentlyAssigned) {
-                if (!request.getClassSectionSubjectId().contains(sub.getId())) {
-                    sub.setTeacher(null);
-                    classSectionSubjectRepository.save(sub);
-                }
-            }
-
-            // Sync teacher_subject_mapping table
+            // Delete existing mappings from teacher_subject_mapping table
             teacherSubjectMappingRepository.deleteByTeacherId(teacher.getId());
 
-            // Assign new subjects
-            List<ClassSectionSubject> incomingSubjects = classSectionSubjectRepository.findAllById(request.getClassSectionSubjectId());
+            // Save new mappings in teacher_subject_mapping table ONLY
             for (ClassSectionSubject sub : incomingSubjects) {
-                if (sub.getTeacher() == null || !sub.getTeacher().getId().equals(teacher.getId())) {
-                    sub.setTeacher(teacher);
-                    classSectionSubjectRepository.save(sub);
-                }
                 TeacherSubjectMapping mapping = new TeacherSubjectMapping(teacher, sub);
                 teacherSubjectMappingRepository.save(mapping);
             }
@@ -143,20 +148,40 @@ public class TeacherService {
 
         for (Teacher teacher : teachers) {
             User user = teacher.getUser();
-            List<Long> assignedSubjects = teacherSubjectMappingRepository.findByTeacherId(teacher.getId())
-                    .stream()
-                    .map(m -> m.getClassSectionSubject().getId())
-                    .collect(Collectors.toList());
+            AcademicYear ay = teacher.getAcademicYear();
+            LocalDateTime from = ay != null ? ay.getFromTimestamp() : null;
+            LocalDateTime to = ay != null ? ay.getToTimestamp() : null;
 
-            if (assignedSubjects.isEmpty()) {
-                assignedSubjects = classSectionSubjectRepository.findByTeacherId(teacher.getId())
-                        .stream()
-                        .map(ClassSectionSubject::getId)
-                        .collect(Collectors.toList());
+            List<TeacherSubjectMapping> mappings = teacherSubjectMappingRepository.findByTeacherId(teacher.getId());
+            List<TeacherSubjectMappingDto> mappingDtos = new ArrayList<>();
+
+            for (TeacherSubjectMapping m : mappings) {
+                ClassSectionSubject css = m.getClassSectionSubject();
+                if (css != null) {
+                    Long schoolClassId = css.getSchoolClass() != null ? css.getSchoolClass().getId() : (css.getClassSection() != null && css.getClassSection().getSchoolClass() != null ? css.getClassSection().getSchoolClass().getId() : null);
+                    String className = css.getSchoolClass() != null ? css.getSchoolClass().getName() : (css.getClassSection() != null && css.getClassSection().getSchoolClass() != null ? css.getClassSection().getSchoolClass().getName() : null);
+                    String sectionName = css.getClassSection() != null ? css.getClassSection().getSectionName() : null;
+                    String subjectName = css.getSubject() != null ? css.getSubject().getSubjectName() : null;
+
+                    mappingDtos.add(new TeacherSubjectMappingDto(schoolClassId, className, sectionName, subjectName, css.getId()));
+                }
+            }
+
+            if (mappingDtos.isEmpty()) {
+                List<ClassSectionSubject> fallbackList = classSectionSubjectRepository.findByTeacherId(teacher.getId());
+                for (ClassSectionSubject css : fallbackList) {
+                    Long schoolClassId = css.getSchoolClass() != null ? css.getSchoolClass().getId() : (css.getClassSection() != null && css.getClassSection().getSchoolClass() != null ? css.getClassSection().getSchoolClass().getId() : null);
+                    String className = css.getSchoolClass() != null ? css.getSchoolClass().getName() : (css.getClassSection() != null && css.getClassSection().getSchoolClass() != null ? css.getClassSection().getSchoolClass().getName() : null);
+                    String sectionName = css.getClassSection() != null ? css.getClassSection().getSectionName() : null;
+                    String subjectName = css.getSubject() != null ? css.getSubject().getSubjectName() : null;
+
+                    mappingDtos.add(new TeacherSubjectMappingDto(schoolClassId, className, sectionName, subjectName, css.getId()));
+                }
             }
 
             dtos.add(new TeacherResponseDto(
                     user != null ? user.getId() : null,
+                    teacher.getId(),
                     user != null ? user.getFirstName() : null,
                     user != null ? user.getLastName() : null,
                     user != null ? user.getGender() : null,
@@ -164,13 +189,126 @@ public class TeacherService {
                     user != null ? user.getPhoneNumber() : null,
                     user != null ? user.getEmail() : null,
                     teacher.getIdNo(),
-                    teacher.getAcademicYear() != null ? teacher.getAcademicYear().getId() : null,
-                    assignedSubjects,
+                    from,
+                    to,
+                    mappingDtos,
                     user != null ? user.getIsActive() : true
             ));
         }
 
         return new ApiResponse(200, dtos);
+    }
+
+    public ApiResponse getTeacherSummary() {
+        List<Teacher> teachers = teacherRepository.findAllNonDeletedTeachers();
+        List<TeacherSummaryDto> dtos = new ArrayList<>();
+
+        for (Teacher teacher : teachers) {
+            User user = teacher.getUser();
+            AcademicYear ay = teacher.getAcademicYear();
+            LocalDateTime from = ay != null ? ay.getFromTimestamp() : null;
+            LocalDateTime to = ay != null ? ay.getToTimestamp() : null;
+
+            String teacherName = user != null ? ((user.getFirstName() != null ? user.getFirstName() : "") + " " + (user.getLastName() != null ? user.getLastName() : "")).trim() : null;
+            String email = user != null ? user.getEmail() : null;
+            String phoneNumber = user != null ? user.getPhoneNumber() : null;
+            Long userId = user != null ? user.getId() : null;
+
+            dtos.add(new TeacherSummaryDto(
+                    teacher.getId(),
+                    userId,
+                    teacherName,
+                    from,
+                    to,
+                    email,
+                    phoneNumber
+            ));
+        }
+
+        return new ApiResponse(200, dtos);
+    }
+
+    public ApiResponse getTeacherSummaryById(Long id) {
+        Optional<Teacher> teacherOpt = teacherRepository.findByUserIdOrId(id);
+        if (teacherOpt.isEmpty()) {
+            return new ApiResponse(404, "Teacher not found");
+        }
+
+        Teacher teacher = teacherOpt.get();
+        User user = teacher.getUser();
+        AcademicYear ay = teacher.getAcademicYear();
+        LocalDateTime from = ay != null ? ay.getFromTimestamp() : null;
+        LocalDateTime to = ay != null ? ay.getToTimestamp() : null;
+
+        String teacherName = user != null ? ((user.getFirstName() != null ? user.getFirstName() : "") + " " + (user.getLastName() != null ? user.getLastName() : "")).trim() : null;
+        String email = user != null ? user.getEmail() : null;
+        String phoneNumber = user != null ? user.getPhoneNumber() : null;
+        Long userId = user != null ? user.getId() : null;
+
+        TeacherSummaryDto dto = new TeacherSummaryDto(
+                teacher.getId(),
+                userId,
+                teacherName,
+                from,
+                to,
+                email,
+                phoneNumber
+        );
+
+        return new ApiResponse(200, dto);
+    }
+
+    @Transactional
+    public ApiResponse promoteTeacher(PromoteTeacherRequest request) {
+        if (request.getFromAcademicYearId() == null || request.getToAcademicYearId() == null) {
+            return new ApiResponse(400, "Both from_academic_year_id and to_academic_year_id are required");
+        }
+
+        Optional<AcademicYear> fromAyOpt = academicYearRepository.findById(request.getFromAcademicYearId());
+        if (fromAyOpt.isEmpty()) {
+            return new ApiResponse(404, "From Academic year not found");
+        }
+
+        Optional<AcademicYear> toAyOpt = academicYearRepository.findById(request.getToAcademicYearId());
+        if (toAyOpt.isEmpty()) {
+            return new ApiResponse(404, "To Academic year not found");
+        }
+
+        AcademicYear toAcademicYear = toAyOpt.get();
+
+        List<Long> targetTeacherIds = new ArrayList<>();
+        if (request.getTeacherId() != null) {
+            targetTeacherIds.add(request.getTeacherId());
+        }
+        if (request.getTeacherIds() != null) {
+            for (Long tId : request.getTeacherIds()) {
+                if (!targetTeacherIds.contains(tId)) {
+                    targetTeacherIds.add(tId);
+                }
+            }
+        }
+
+        if (targetTeacherIds.isEmpty()) {
+            return new ApiResponse(400, "At least one teacher_id or teacher_ids must be provided");
+        }
+
+        int promotedCount = 0;
+        for (Long tId : targetTeacherIds) {
+            Optional<Teacher> existingTeacherOpt = teacherRepository.findByUserIdOrId(tId);
+            if (existingTeacherOpt.isPresent()) {
+                Teacher existingTeacher = existingTeacherOpt.get();
+                User user = existingTeacher.getUser();
+
+                Optional<Teacher> alreadyInToAy = teacherRepository.findByUserIdAndAcademicYearId(user.getId(), toAcademicYear.getId());
+                if (alreadyInToAy.isEmpty()) {
+                    Teacher newTeacher = new Teacher(user, existingTeacher.getIdNo(), toAcademicYear);
+                    teacherRepository.save(newTeacher);
+                    promotedCount++;
+                }
+            }
+        }
+
+        return new ApiResponse(200, promotedCount + " teacher(s) promoted successfully");
     }
 
     @Transactional

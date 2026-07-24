@@ -10,6 +10,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
+import com.vidhyardhi.backend.service.UserService;
+
 @RestController
 @RequestMapping("/api/v1/admin")
 public class AdminController {
@@ -17,10 +19,12 @@ public class AdminController {
     @Autowired
     private AdminService adminService;
 
+    @Autowired
+    private UserService userService;
+
     @GetMapping
-    public ResponseEntity<ApiResponse> getAdminDetails() {
-        String username = SecurityContextHolder.getContext().getAuthentication().getName();
-        ApiResponse response = adminService.getAdminDetails(username);
+    public ResponseEntity<ApiResponse> getAdminDetails(@RequestHeader(value = "Authorization", required = false) String authHeader) {
+        ApiResponse response = userService.getUserDetails(authHeader);
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
 

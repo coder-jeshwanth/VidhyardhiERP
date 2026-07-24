@@ -10,14 +10,14 @@ http:
     type: json
     data: |-
       {
-        "first_name": "Hema",
+        "first_name": "krishna",
         "last_name": "A",
-        "gender": "female",
-        "date_of_birth": "2003-05-20",
-        "phone_number": "8147269621",
-        "email": "hema@gmail.com",
-        "id_no": "1245470F",
-        "academic_year_id": 1,
+        "gender": "male",
+        "date_of_birth": "2002-05-20",
+        "phone_number": "9107269621",
+        "email": "krishna@gmail.com",
+        "id_no": "1241070M",
+        "academic_year_id": 2,
         "class_section_subject_id": [1],
         "is_active": true
       }

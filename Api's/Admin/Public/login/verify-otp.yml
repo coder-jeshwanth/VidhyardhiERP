@@ -10,8 +10,8 @@ http:
     type: json
     data: |-
       {
-        "identifier": "annamalajeshwanth@gmail.com",
-        "otp": 217082
+        "identifier": "hema@gmail.com",
+        "otp": 695554
       }
   auth: inherit
 

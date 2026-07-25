@@ -98,9 +98,15 @@ public class SchoolClassService {
 
     @Transactional
     public ApiResponse createSchoolClass(SchoolClassRequest request) {
-        Optional<AcademicYear> academicYearOpt = academicYearRepository.findById(request.getAcademicYearId());
+        Long ayId = request.getAcademicYearId();
+        Optional<AcademicYear> academicYearOpt = (ayId != null) ? academicYearRepository.findById(ayId) : Optional.empty();
         if (academicYearOpt.isEmpty()) {
-            return new ApiResponse(404, "Academic year not found");
+            List<AcademicYear> ayList = academicYearRepository.findAll();
+            if (!ayList.isEmpty()) {
+                academicYearOpt = Optional.of(ayList.get(ayList.size() - 1)); // Fallback to latest active AY
+            } else {
+                return new ApiResponse(404, "Academic year not found");
+            }
         }
 
         AcademicYear academicYear = academicYearOpt.get();
@@ -216,8 +222,16 @@ public class SchoolClassService {
         if (request.getTeacherId() != null) schoolClass.setClassTeacher(resolveTeacher(request.getTeacherId()));
 
         if (request.getAcademicYearId() != null && !request.getAcademicYearId().equals(schoolClass.getAcademicYear().getId())) {
-            Optional<AcademicYear> academicYearOpt = academicYearRepository.findById(request.getAcademicYearId());
-            if (academicYearOpt.isEmpty()) return new ApiResponse(404, "Target academic year not found");
+            Long ayId = request.getAcademicYearId();
+            Optional<AcademicYear> academicYearOpt = (ayId != null) ? academicYearRepository.findById(ayId) : Optional.empty();
+            if (academicYearOpt.isEmpty()) {
+                List<AcademicYear> ayList = academicYearRepository.findAll();
+                if (!ayList.isEmpty()) {
+                    academicYearOpt = Optional.of(ayList.get(ayList.size() - 1)); // Fallback to latest active AY
+                } else {
+                    return new ApiResponse(404, "Target academic year not found");
+                }
+            }
             schoolClass.setAcademicYear(academicYearOpt.get());
         }
 

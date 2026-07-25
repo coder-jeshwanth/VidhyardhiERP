@@ -16,7 +16,7 @@ public class Parent {
     private Student student;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "parent_type")
+    @Column(name = "parent_type", length = 50)
     private ParentType parentType;
 
     @Column(name = "parent_name")

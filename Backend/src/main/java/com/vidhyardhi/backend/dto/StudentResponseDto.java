@@ -26,7 +26,7 @@ public class StudentResponseDto {
     private String idNo;
 
     @JsonProperty("academic_year_id")
-    private Long academicYearId;
+    private Object academicYearId;
 
     @JsonProperty("school_class_id")
     private Long schoolClassId;
@@ -42,7 +42,7 @@ public class StudentResponseDto {
     public StudentResponseDto() {}
 
     public StudentResponseDto(Long userId, String firstName, String lastName, Gender gender, LocalDate dateOfBirth,
-                              String idNo, Long academicYearId, Long schoolClassId, Long classSectionId,
+                              String idNo, Object academicYearId, Long schoolClassId, Long classSectionId,
                               Boolean isActive, List<ParentResponseDto> parents) {
         this.userId = userId;
         this.firstName = firstName;
@@ -58,7 +58,7 @@ public class StudentResponseDto {
     }
 
     public StudentResponseDto(String firstName, String lastName, Gender gender, LocalDate dateOfBirth,
-                              String idNo, Long academicYearId, Long schoolClassId, Long classSectionId,
+                              String idNo, Object academicYearId, Long schoolClassId, Long classSectionId,
                               Boolean isActive, List<ParentResponseDto> parents) {
         this(null, firstName, lastName, gender, dateOfBirth, idNo, academicYearId, schoolClassId, classSectionId, isActive, parents);
     }
@@ -81,8 +81,8 @@ public class StudentResponseDto {
     public String getIdNo() { return idNo; }
     public void setIdNo(String idNo) { this.idNo = idNo; }
 
-    public Long getAcademicYearId() { return academicYearId; }
-    public void setAcademicYearId(Long academicYearId) { this.academicYearId = academicYearId; }
+    public Object getAcademicYearId() { return academicYearId; }
+    public void setAcademicYearId(Object academicYearId) { this.academicYearId = academicYearId; }
 
     public Long getSchoolClassId() { return schoolClassId; }
     public void setSchoolClassId(Long schoolClassId) { this.schoolClassId = schoolClassId; }

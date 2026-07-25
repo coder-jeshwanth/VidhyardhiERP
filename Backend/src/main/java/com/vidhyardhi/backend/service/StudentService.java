@@ -31,6 +31,36 @@ public class StudentService {
 
     @Transactional
     public ApiResponse createStudent(StudentRequest request) {
+        if (request.getRollNo() != null && !request.getRollNo().trim().isEmpty()) {
+            if (studentRepository.existsByRollNoAndNotDeleted(request.getRollNo().trim())) {
+                return new ApiResponse(400, "Roll number already exists");
+            }
+        }
+
+        if (request.getParentDetails() != null) {
+            ParentDetailsDto parentDetails = request.getParentDetails();
+            boolean hasFather = parentDetails.getFather() != null && parentDetails.getFather().getName() != null && !parentDetails.getFather().getName().trim().isEmpty();
+            boolean hasMother = parentDetails.getMother() != null && parentDetails.getMother().getName() != null && !parentDetails.getMother().getName().trim().isEmpty();
+            boolean hasGuardian = parentDetails.getGuardian() != null && parentDetails.getGuardian().getName() != null && !parentDetails.getGuardian().getName().trim().isEmpty();
+            Boolean isBoth = parentDetails.getIsBoth();
+
+            if (hasGuardian) {
+                if (hasFather || hasMother) {
+                    return new ApiResponse(400, "Guardian details cannot be provided when father or mother details are present");
+                }
+                if (isBoth != null && isBoth) {
+                    return new ApiResponse(400, "is_both cannot be true when guardian details are provided");
+                }
+            } else {
+                if (!hasFather || !hasMother) {
+                    return new ApiResponse(400, "Both father and mother details must be provided, or guardian details must be provided");
+                }
+                if (isBoth == null || !isBoth) {
+                    return new ApiResponse(400, "is_both must be set to true when father and mother details are provided");
+                }
+            }
+        }
+
         AcademicYear academicYear = null;
         if (request.getAcademicYearId() != null) {
             Optional<AcademicYear> ayOpt = academicYearRepository.findById(request.getAcademicYearId());
@@ -76,13 +106,6 @@ public class StudentService {
             boolean hasMother = parentDetails.getMother() != null && parentDetails.getMother().getName() != null && !parentDetails.getMother().getName().trim().isEmpty();
             boolean hasGuardian = parentDetails.getGuardian() != null && parentDetails.getGuardian().getName() != null && !parentDetails.getGuardian().getName().trim().isEmpty();
 
-            if (hasGuardian && (hasFather || hasMother)) {
-                return new ApiResponse(400, "Guardian cannot be provided when father or mother details are present");
-            }
-            if (!hasFather && !hasMother && !hasGuardian) {
-                return new ApiResponse(400, "At least father, mother, or guardian details must be provided");
-            }
-
             if (hasFather) {
                 ParentInfo fatherInfo = parentDetails.getFather();
                 Parent father = new Parent(student, ParentType.father, fatherInfo.getName(), fatherInfo.getEmail(), fatherInfo.getPhoneNumber());
@@ -112,6 +135,42 @@ public class StudentService {
         }
 
         Student student = studentOpt.get();
+
+        // Roll number uniqueness validation
+        if (request.getRollNo() != null) {
+            String newRollNo = request.getRollNo().trim();
+            if (!newRollNo.isEmpty() && !newRollNo.equals(student.getRollNo())) {
+                if (studentRepository.existsByRollNoAndNotDeletedExceptStudentId(newRollNo, student.getId())) {
+                    return new ApiResponse(400, "Roll number already exists");
+                }
+            }
+        }
+
+        // Parent validation
+        if (request.getParentDetails() != null) {
+            ParentDetailsDto parentDetails = request.getParentDetails();
+            boolean hasFather = parentDetails.getFather() != null && parentDetails.getFather().getName() != null && !parentDetails.getFather().getName().trim().isEmpty();
+            boolean hasMother = parentDetails.getMother() != null && parentDetails.getMother().getName() != null && !parentDetails.getMother().getName().trim().isEmpty();
+            boolean hasGuardian = parentDetails.getGuardian() != null && parentDetails.getGuardian().getName() != null && !parentDetails.getGuardian().getName().trim().isEmpty();
+            Boolean isBoth = parentDetails.getIsBoth();
+
+            if (hasGuardian) {
+                if (hasFather || hasMother) {
+                    return new ApiResponse(400, "Guardian details cannot be provided when father or mother details are present");
+                }
+                if (isBoth != null && isBoth) {
+                    return new ApiResponse(400, "is_both cannot be true when guardian details are provided");
+                }
+            } else {
+                if (!hasFather || !hasMother) {
+                    return new ApiResponse(400, "Both father and mother details must be provided, or guardian details must be provided");
+                }
+                if (isBoth == null || !isBoth) {
+                    return new ApiResponse(400, "is_both must be set to true when father and mother details are provided");
+                }
+            }
+        }
+
         User user = student.getUser();
         if (user != null) {
             if (request.getFirstName() != null) user.setFirstName(request.getFirstName());
@@ -143,13 +202,6 @@ public class StudentService {
             boolean hasFather = parentDetails.getFather() != null && parentDetails.getFather().getName() != null && !parentDetails.getFather().getName().trim().isEmpty();
             boolean hasMother = parentDetails.getMother() != null && parentDetails.getMother().getName() != null && !parentDetails.getMother().getName().trim().isEmpty();
             boolean hasGuardian = parentDetails.getGuardian() != null && parentDetails.getGuardian().getName() != null && !parentDetails.getGuardian().getName().trim().isEmpty();
-
-            if (hasGuardian && (hasFather || hasMother)) {
-                return new ApiResponse(400, "Guardian cannot be provided when father or mother details are present");
-            }
-            if (!hasFather && !hasMother && !hasGuardian) {
-                return new ApiResponse(400, "At least father, mother, or guardian details must be provided");
-            }
 
             student.getParents().clear();
             if (hasFather) {
@@ -201,6 +253,16 @@ public class StudentService {
                 }
             }
 
+            Object academicYearVal = null;
+            if (student.getAcademicYear() != null) {
+                AcademicYear ay = student.getAcademicYear();
+                if (ay.getFromTimestamp() != null && ay.getToTimestamp() != null) {
+                    academicYearVal = ay.getFromTimestamp().getYear() + "-" + ay.getToTimestamp().getYear();
+                } else {
+                    academicYearVal = ay.getId();
+                }
+            }
+
             StudentResponseDto dto = new StudentResponseDto(
                     user != null ? user.getId() : null,
                     user != null ? user.getFirstName() : null,
@@ -208,7 +270,7 @@ public class StudentService {
                     user != null ? user.getGender() : null,
                     user != null ? user.getDateOfBirth() : null,
                     student.getRollNo(),
-                    student.getAcademicYear() != null ? student.getAcademicYear().getId() : null,
+                    academicYearVal,
                     student.getSchoolClass() != null ? student.getSchoolClass().getId() : null,
                     student.getClassSection() != null ? student.getClassSection().getId() : null,
                     user != null ? user.getIsActive() : null,

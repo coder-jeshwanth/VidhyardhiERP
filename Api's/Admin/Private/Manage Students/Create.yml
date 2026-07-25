@@ -10,24 +10,39 @@ http:
     type: json
     data: |-
       {
-        "first_name": "Alice",
-        "last_name": "Smith",
-        "gender": "female",
+        "first_name": "vivek",
+        "last_name": "s",
+        "gender": "male",
         "date_of_birth": "2016-08-20",
-        "roll_no": "STD1025",
+        "roll_no": "ro11028",
         "academic_year_id": 1,
-        "school_class_id": 1,
+        "school_class_id": 3,
       //   "class_section_id": 3,
         "is_active": true,
         "parent_details": {
-          "is_both": false,
-          "father": null,
-          "mother": null,
-          "guardian": {
-            "name": "Mary Smith",
-            "phone_number": "+919988776655",
-            "email": "mary.smith@example.com"
-          }
+          "is_both": true,
+      //     "father": null,
+      //     "mother": null,
+          
+      //         "guardian":null,
+
+            "father":{
+              "name":"vivkRajesh",
+              "phone_number": "+919988776655",
+              "email":"rajesh@example.com" 
+            },
+          
+          "mother":{
+              "name":"vivikkiAunty",
+              "phone_number": "+919988776655",
+              "email":"rani@example.com" 
+            }
+          
+      //     "guardian": {
+      //       "name": "Mary Smith",
+      //       "phone_number": "+919988776655",
+      //       "email": "mary.smith@example.com"
+      //     }
         }
       }
   auth:

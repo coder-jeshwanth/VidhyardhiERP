@@ -33,12 +33,12 @@ http:
       // if is_same is true
 
       {
-        "name": "Class 1",
+        "name": "Class 4",
         "academic_year_id": 1,
-        "has_sections": false,
+        "has_sections": true,
         "is_same": true,
       //   "teacher_id": 3, //class teacher
-        "subjects": [1, 2]
+        "subjects": [1, 2,3]
       }
   auth:
     type: bearer

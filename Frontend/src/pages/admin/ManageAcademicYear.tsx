@@ -251,16 +251,22 @@ export default function ManageAcademicYear() {
       </div>
 
       {/* Actions / Filter Bar */}
-      <div className="academic-actions-bar">
-        <div className="search-box-wrapper">
-          <Search size={18} className="search-icon" />
-          <input
-            type="text"
-            placeholder="Search academic year..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="academic-search-input"
-          />
+      <div className="academic-actions-bar" style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap', width: '100%', marginBottom: '20px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, minWidth: '280px' }}>
+          <div className="search-box-wrapper" style={{ flex: 1, maxWidth: '100%' }}>
+            <Search size={18} className="search-icon" />
+            <input
+              type="text"
+              placeholder="Search academic year..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="academic-search-input"
+              style={{ width: '100%' }}
+            />
+          </div>
+          <button type="button" className="table-search-btn" style={{ padding: '9px 18px', backgroundColor: '#5F3568', color: '#ffffff', border: 'none', fontWeight: 600, fontSize: '13.5px', cursor: 'pointer', whiteSpace: 'nowrap', borderRadius: '8px' }}>
+            Search
+          </button>
         </div>
 
         <div className="filter-box-wrapper">

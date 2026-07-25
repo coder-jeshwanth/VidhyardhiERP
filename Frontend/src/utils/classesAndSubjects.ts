@@ -43,3 +43,51 @@ export const createClass = async (payload: any): Promise<any> => {
   }
   return data;
 };
+
+export const updateClass = async (id: number | string, payload: any): Promise<any> => {
+  const response = await authenticatedFetch(`/api/v1/admin/class-name/id/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to update class');
+  }
+  return data;
+};
+
+export const deleteClass = async (id: number | string): Promise<any> => {
+  const response = await authenticatedFetch(`/api/v1/admin/class-name/id/${id}`, {
+    method: 'DELETE',
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to delete class');
+  }
+  return data;
+};
+
+export const updateSubject = async (id: number | string, payload: { subject_name: string }): Promise<any> => {
+  const response = await authenticatedFetch(`/api/v1/public/subject/id/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to update subject');
+  }
+  return data;
+};
+
+export const deleteSubject = async (id: number | string): Promise<any> => {
+  const response = await authenticatedFetch(`/api/v1/public/subject/id/${id}`, {
+    method: 'DELETE',
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to delete subject');
+  }
+  return data;
+};

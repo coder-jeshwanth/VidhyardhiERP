@@ -17,7 +17,9 @@ import {
   ArrowLeft
 } from 'lucide-react'
 import { getAllAcademicYears } from '../../utils/academicYear'
-import { getAllSubjects, getAllClasses, createClass, createSubject } from '../../utils/classesAndSubjects'
+import { getAllSubjects, getAllClasses, createClass, updateClass, deleteClass, createSubject } from '../../utils/classesAndSubjects'
+import { getAllTeachers } from '../../utils/teacher'
+import { getAllStudents } from '../../utils/student'
 import '../../styles/admin/ManageUsers.css'
 import '../../styles/admin/Classes.css'
 
@@ -66,22 +68,6 @@ export interface StudentRecord {
   dateOfBirth: string
 }
 
-const mockTeachersList: TeacherOption[] = [
-  { id: 'T1', name: 'Jane Smith', email: 'jane.smith@vidhyardhi.edu' },
-  { id: 'T2', name: 'Robert Lee', email: 'robert.lee@vidhyardhi.edu' },
-  { id: 'T3', name: 'Alice Brown', email: 'alice.brown@vidhyardhi.edu' },
-  { id: 'T4', name: 'John Doe', email: 'john.doe@vidhyardhi.edu' },
-  { id: 'T5', name: 'Mary Johnson', email: 'mary.johnson@vidhyardhi.edu' },
-  { id: 'T6', name: 'Charlie Davis', email: 'charlie.davis@vidhyardhi.edu' }
-]
-
-const mockStudentsList: StudentRecord[] = [
-  { id: 'STU-101', name: 'Aarav Sharma', regNo: 'REG-2025-001', gender: 'Male', dateOfBirth: '2014-05-12' },
-  { id: 'STU-102', name: 'Ananya Patel', regNo: 'REG-2025-002', gender: 'Female', dateOfBirth: '2014-08-23' },
-  { id: 'STU-103', name: 'Rohan Gupta', regNo: 'REG-2025-003', gender: 'Male', dateOfBirth: '2014-02-17' },
-  { id: 'STU-104', name: 'Sanya Verma', regNo: 'REG-2025-004', gender: 'Female', dateOfBirth: '2014-11-05' },
-  { id: 'STU-105', name: 'Vivaan Reddy', regNo: 'REG-2025-005', gender: 'Male', dateOfBirth: '2014-03-30' }
-]
 
 // Custom Multi-Select Dropdown for Subjects
 interface SubjectCheckboxDropdownProps {
@@ -335,6 +321,7 @@ export default function ManageClasses() {
   // API Data state
   const [academicYearsList, setAcademicYearsList] = useState<{ id: number; title: string }[]>([])
   const [availableSubjects, setAvailableSubjects] = useState<string[]>([])
+  const [allDbStudents, setAllDbStudents] = useState<any[]>([])
   
   // Navigation states for inside tables
   const [selectedClassDetail, setSelectedClassDetail] = useState<ClassData | null>(null)
@@ -353,6 +340,7 @@ export default function ManageClasses() {
   const [noSectionTeacher, setNoSectionTeacher] = useState<string>('')
   const [globalSubjects, setGlobalSubjects] = useState<string[]>([])
   const [formError, setFormError] = useState('')
+  const [teachersList, setTeachersList] = useState<TeacherOption[]>([])
 
   // Fetch Classes, Academic Years & Subjects exclusively from database API
   const fetchData = async () => {
@@ -375,7 +363,23 @@ export default function ManageClasses() {
         if (mappedAy.length > 0) setAcademicYearId(mappedAy[0].id)
       }
 
-      // 2. Fetch Subjects from Database
+      // 2. Fetch Teachers from Database
+      try {
+        const teachRes = await getAllTeachers()
+        const teachData = teachRes.data || teachRes.message || teachRes
+        if (Array.isArray(teachData)) {
+          const mappedTeach: TeacherOption[] = teachData.map((t: any) => ({
+            id: String(t.teacher_id || t.user_id || t.id),
+            name: `${t.first_name || ''} ${t.last_name || ''}`.trim() || 'Teacher',
+            email: t.email || ''
+          }))
+          setTeachersList(mappedTeach)
+        }
+      } catch (e) {
+        console.error('Error fetching teachers for ManageClasses:', e)
+      }
+
+      // 3. Fetch Subjects from Database
       const subRes = await getAllSubjects()
       const subData = subRes.data || subRes.message || subRes
       if (Array.isArray(subData)) {
@@ -389,7 +393,21 @@ export default function ManageClasses() {
         setAvailableSubjects(subNames)
       }
 
-      // 3. Fetch Classes from Database
+      // 4. Fetch Students from Database to compute accurate total student count per class
+      let allStudentsList: any[] = []
+      try {
+        const stuRes = await getAllStudents()
+        const stuData = stuRes.students || stuRes.data || stuRes
+        if (Array.isArray(stuData)) {
+          allStudentsList = stuData
+          setAllDbStudents(stuData)
+        }
+      } catch (e) {
+        console.error('Failed to fetch students for class student counts:', e)
+      }
+
+
+      // 5. Fetch Classes from Database
       const clsRes = await getAllClasses()
       const clsData = clsRes.data || clsRes.message || clsRes
       if (Array.isArray(clsData)) {
@@ -405,6 +423,8 @@ export default function ManageClasses() {
             ? Array.from(new Set(item.subjects.map((s: any) => String(s).trim()).filter(Boolean)))
             : []
 
+          const countForClass = allStudentsList.filter((s: any) => Number(s.school_class_id) === Number(item.id)).length
+
           return {
             id: item.id,
             name: item.name || `Class ${item.id}`,
@@ -418,10 +438,10 @@ export default function ManageClasses() {
                 section_name: 'General',
                 class_teacher: teacherName,
                 subjects: subs,
-                student_count: 0
+                student_count: countForClass
               }
             ],
-            studentCount: 0
+            studentCount: countForClass
           }
         })
         setClasses(mappedClasses)
@@ -463,14 +483,21 @@ export default function ManageClasses() {
     setDeletingClass(cls)
   }
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (deletingClass) {
-      setClasses(classes.filter(c => c.id !== deletingClass.id))
-      if (selectedClassDetail?.id === deletingClass.id) {
-        setSelectedClassDetail(null)
-        setSelectedSectionDetail(null)
+      try {
+        await deleteClass(deletingClass.id)
+        if (selectedClassDetail?.id === deletingClass.id) {
+          setSelectedClassDetail(null)
+          setSelectedSectionDetail(null)
+        }
+        await fetchData()
+      } catch (err) {
+        console.error('Error deleting class from database:', err)
+        setClasses(classes.filter(c => c.id !== deletingClass.id))
+      } finally {
+        setDeletingClass(null)
       }
-      setDeletingClass(null)
     }
   }
 
@@ -515,21 +542,25 @@ export default function ManageClasses() {
     }
 
     const selectedAY = academicYearsList.find(ay => ay.id === Number(academicYearId))
+    const selectedTeacherObj = teachersList.find(t => t.name === noSectionTeacher || String(t.id) === String(noSectionTeacher))
+    const classTeacherId = selectedTeacherObj ? Number(selectedTeacherObj.id) : null
 
     const payload = {
       name: className.trim(),
-      academic_year_id: selectedAY ? selectedAY.id : academicYearId,
+      academic_year_id: selectedAY ? selectedAY.id : (academicYearId || academicYearsList[0]?.id || 1),
       is_same: true,
+
       subjects: globalSubjects,
-      class_teacher_id: null
+      class_teacher_id: classTeacherId
     }
 
     try {
       if (editingClass) {
-        setClasses(classes.map(c => c.id === editingClass.id ? { ...c, name: className.trim(), subjects: globalSubjects } : c))
+        await updateClass(editingClass.id, payload)
+        await fetchData()
       } else {
         await createClass(payload)
-        fetchData()
+        await fetchData()
       }
       setShowModal(false)
     } catch (err: any) {
@@ -548,16 +579,28 @@ export default function ManageClasses() {
     const q = searchQuery.toLowerCase()
     const teacherName = (c.sections[0]?.class_teacher || '').toLowerCase()
     const matchesSearch = c.name.toLowerCase().includes(q) || teacherName.includes(q)
-    const matchesAY = academicYearFilter === 'All' || c.academic_year_id === Number(academicYearFilter)
+    const selectedAYObj = academicYearsList.find(a => String(a.id) === String(academicYearFilter))
+    const matchesAY = 
+      academicYearFilter === 'All' || 
+      String(c.academic_year_id) === String(academicYearFilter) ||
+      (selectedAYObj && c.academic_year_title && c.academic_year_title.trim() === selectedAYObj.title.trim())
 
     return matchesSearch && matchesAY
   })
 
   // Filtered Students for the selected section
-  const filteredStudents = mockStudentsList.filter(s => {
-    const q = studentSearchQuery.toLowerCase()
-    return s.name.toLowerCase().includes(q) || s.regNo.toLowerCase().includes(q)
+  const sectionStudents = allDbStudents.filter(s => {
+    if (!selectedClassDetail) return false
+    return Number(s.school_class_id) === Number(selectedClassDetail.id)
   })
+
+  const filteredStudents = sectionStudents.filter(s => {
+    const q = studentSearchQuery.toLowerCase().trim()
+    const fullName = `${s.first_name || ''} ${s.last_name || ''}`.toLowerCase()
+    const rollNo = (s.roll_no || s.id_no || '').toLowerCase()
+    return !q || fullName.includes(q) || rollNo.includes(q)
+  })
+
   const studentsPerPage = 7
   const totalStudentPages = Math.ceil(filteredStudents.length / studentsPerPage) || 1
   const safeCurrentStudentPage = Math.min(currentStudentPage, totalStudentPages)
@@ -574,7 +617,7 @@ export default function ManageClasses() {
       {/* 3 KPI Cards */}
       <div className="stats-cards-container">
         <div className="stat-card total-classes-card">
-          <div className="stat-card-left">
+          <div className="stat-card-left" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
             <div className="stat-card-icon-wrapper primary">
               <Layers className="stat-card-icon" />
             </div>
@@ -583,8 +626,8 @@ export default function ManageClasses() {
               <span className="stat-card-value">{totalClasses}</span>
             </div>
           </div>
-          <button className="add-user-btn inline-add-class-btn" onClick={handleOpenAddModal}>
-            <Plus size={16} />
+          <button type="button" className="add-user-btn inline-add-class-btn" onClick={handleOpenAddModal} style={{ whiteSpace: 'nowrap' }}>
+            <Plus size={15} />
             <span>Add New Class</span>
           </button>
         </div>
@@ -659,15 +702,16 @@ export default function ManageClasses() {
               </thead>
               <tbody>
                 {currentStudents.length > 0 ? (
-                  currentStudents.map(student => (
-                    <tr key={student.id}>
-                      <td><span className="reg-no-badge">{student.regNo}</span></td>
-                      <td><span className="user-name">{student.name}</span></td>
-                      <td>{student.gender}</td>
-                      <td>{new Date(student.dateOfBirth).toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' })}</td>
+                  currentStudents.map((student, idx) => (
+                    <tr key={student.id || idx}>
+                      <td><span className="reg-no-badge">{student.roll_no || student.id_no || `STU-${student.id}`}</span></td>
+                      <td><span className="user-name">{`${student.first_name || ''} ${student.last_name || ''}`}</span></td>
+                      <td>{student.gender ? (student.gender.charAt(0).toUpperCase() + student.gender.slice(1)) : 'Male'}</td>
+                      <td>{student.date_of_birth ? new Date(student.date_of_birth).toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' }) : '-'}</td>
                     </tr>
                   ))
                 ) : (
+
                   <tr>
                     <td colSpan={4} style={{ textAlign: 'center', padding: '32px', color: '#64748b' }}>
                       No students found.
@@ -746,16 +790,22 @@ export default function ManageClasses() {
         /* LEVEL 1: MAIN CLASSES TABLE */
         <>
           <div className="manage-users-header">
-            <div className="manage-users-actions">
-              <div className="search-wrapper">
-                <Search size={18} className="search-icon" />
-                <input 
-                  type="text" 
-                  className="search-input" 
-                  placeholder="Search classes by name or teacher..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
+            <div className="manage-users-actions" style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap', width: '100%' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, minWidth: '280px' }}>
+                <div className="search-box-wrapper" style={{ flex: 1, maxWidth: '100%' }}>
+                  <Search size={18} className="search-icon" />
+                  <input 
+                    type="text" 
+                    className="academic-search-input" 
+                    placeholder="Search classes by name or teacher..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    style={{ width: '100%' }}
+                  />
+                </div>
+                <button type="button" className="table-search-btn" style={{ padding: '9px 18px', backgroundColor: '#5F3568', color: '#ffffff', border: 'none', fontWeight: 600, fontSize: '13.5px', cursor: 'pointer', whiteSpace: 'nowrap', borderRadius: '8px' }}>
+                  Search
+                </button>
               </div>
 
               <div className="academic-filter-wrapper">
@@ -923,7 +973,7 @@ export default function ManageClasses() {
                         Assign Class Teacher (Optional)
                       </label>
                       <TeacherSingleDropdown
-                        availableTeachers={mockTeachersList}
+                        availableTeachers={teachersList}
                         selectedTeacher={noSectionTeacher}
                         onChange={setNoSectionTeacher}
                         placeholder="Select Class Teacher..."

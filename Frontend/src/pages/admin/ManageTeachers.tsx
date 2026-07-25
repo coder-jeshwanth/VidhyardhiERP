@@ -10,9 +10,7 @@ import {
   User,
   Filter,
   AlertTriangle,
-  TrendingUp,
-  ChevronLeft,
-  ChevronRight
+  TrendingUp
 } from 'lucide-react'
 import { getAllTeachers, createTeacher, updateTeacher, deleteTeacher } from '../../utils/teacher'
 import { getAllAcademicYears } from '../../utils/academicYear'
@@ -26,31 +24,32 @@ const parseLocalDateTimeField = (val: any): string => {
     const [year, month, day] = val
     return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
   }
-  if (typeof val === 'string') return val.split('T')[0]
-  return ''
-}
-
-export interface TeachingAssignment {
-  id: string
-  className: string
-  section: string
-  subject: string
+  if (typeof val === 'string') {
+    return val.split('T')[0]
+  }
+  return String(val)
 }
 
 export interface Teacher {
   id: string | number
-  userId?: string | number
   firstName: string
   lastName: string
+  idNo: string
+  email: string
+  phone: string
   gender: string
   dateOfBirth: string
+  academicYearId: number
   academicYear: string
-  academicYearId?: number
-  idNo: string
-  phone: string
-  email: string
-  assignments: TeachingAssignment[]
   status: 'active' | 'inactive'
+}
+
+const formatGenderForBackend = (g?: string) => {
+  if (!g) return 'male'
+  const val = g.toLowerCase().trim()
+  if (val.includes('fem')) return 'female'
+  if (val.includes('oth')) return 'others'
+  return 'male'
 }
 
 export default function ManageTeachers() {
@@ -64,10 +63,6 @@ export default function ManageTeachers() {
   // Academic Years API state
   const [academicYearsList, setAcademicYearsList] = useState<{ id: number; title: string }[]>([])
   const [selectedAcademicYearId, setSelectedAcademicYearId] = useState<string>('All')
-
-  // Pagination State
-  const [currentPage, setCurrentPage] = useState(1)
-  const RECORDS_PER_PAGE = 7
 
   // Modals state
   const [viewingTeacher, setViewingTeacher] = useState<Teacher | null>(null)
@@ -223,7 +218,7 @@ export default function ManageTeachers() {
       await updateTeacher(teacher.id, {
         first_name: teacher.firstName,
         last_name: teacher.lastName,
-        gender: teacher.gender,
+        gender: formatGenderForBackend(teacher.gender),
         date_of_birth: teacher.dateOfBirth || null,
         phone_number: teacher.phone,
         email: teacher.email,
@@ -284,7 +279,7 @@ export default function ManageTeachers() {
     const payload = {
       first_name: firstName.trim(),
       last_name: lastName.trim(),
-      gender: gender,
+      gender: formatGenderForBackend(gender),
       date_of_birth: dateOfBirth || null,
       phone_number: phone.trim(),
       email: email.trim(),
@@ -309,13 +304,6 @@ export default function ManageTeachers() {
 
   const handleSearchExecute = () => {
     setAppliedSearchQuery(searchInputValue.trim())
-    setCurrentPage(1)
-  }
-
-  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
-      handleSearchExecute()
-    }
   }
 
   // Filtered List based on executed search & academic year dropdown
@@ -330,7 +318,12 @@ export default function ManageTeachers() {
       t.email.toLowerCase().includes(q) ||
       t.phone.includes(q)
 
-    const matchesAY = selectedAcademicYearId === 'All' || String(t.academicYearId) === String(selectedAcademicYearId)
+    const selectedAYObj = academicYearsList.find(a => String(a.id) === String(selectedAcademicYearId))
+    const matchesAY = 
+      selectedAcademicYearId === 'All' || 
+      String(t.academicYearId) === String(selectedAcademicYearId) ||
+      (selectedAYObj && t.academicYear && t.academicYear.trim() === selectedAYObj.title.trim())
+
 
     return matchesSearch && matchesAY
   })
@@ -351,25 +344,12 @@ export default function ManageTeachers() {
   const activeTeachers = teachers.filter(t => t.status === 'active').length
   const inactiveTeachers = teachers.filter(t => t.status === 'inactive').length
 
-  // Pagination calculations
-  const totalPages = Math.ceil(filteredTeachers.length / RECORDS_PER_PAGE) || 1
-  const safeCurrentPage = Math.min(currentPage, totalPages)
-  const indexOfLastRecord = safeCurrentPage * RECORDS_PER_PAGE
-  const indexOfFirstRecord = indexOfLastRecord - RECORDS_PER_PAGE
-  const currentTeachers = filteredTeachers.slice(indexOfFirstRecord, indexOfLastRecord)
-
-  const handlePageChange = (page: number) => {
-    if (page >= 1 && page <= totalPages) {
-      setCurrentPage(page)
-    }
-  }
-
   return (
     <div className="manage-users-container">
       {/* 3 Stats Cards */}
       <div className="stats-cards-container">
-        <div className="teacher-stat-card">
-          <div className="stat-card-left">
+        <div className="stat-card total-classes-card">
+          <div className="stat-card-left" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
             <div className="stat-card-icon-wrapper primary">
               <Users className="stat-card-icon" />
             </div>
@@ -378,62 +358,60 @@ export default function ManageTeachers() {
               <span className="stat-card-value">{totalTeachers}</span>
             </div>
           </div>
-          <button className="add-teacher-btn" onClick={handleOpenAddModal}>
+          <button type="button" className="add-user-btn inline-add-class-btn" onClick={handleOpenAddModal} style={{ whiteSpace: 'nowrap' }}>
             <Plus size={15} />
             <span>Add New Teacher</span>
           </button>
         </div>
 
-        <div className="teacher-stat-card">
-          <div className="stat-card-left">
-            <div className="stat-card-icon-wrapper success">
-              <UserCheck className="stat-card-icon" />
-            </div>
-            <div className="stat-card-content">
-              <span className="stat-card-title">Active Teachers</span>
-              <span className="stat-card-value">{activeTeachers}</span>
-            </div>
+        <div className="stat-card">
+          <div className="stat-card-icon-wrapper success">
+            <UserCheck className="stat-card-icon" />
+          </div>
+          <div className="stat-card-content">
+            <span className="stat-card-title">Active Teachers</span>
+            <span className="stat-card-value">{activeTeachers}</span>
           </div>
         </div>
 
-        <div className="teacher-stat-card">
-          <div className="stat-card-left">
-            <div className="stat-card-icon-wrapper danger">
-              <AlertTriangle className="stat-card-icon" />
-            </div>
-            <div className="stat-card-content">
-              <span className="stat-card-title">Inactive Teachers</span>
-              <span className="stat-card-value">{inactiveTeachers}</span>
-            </div>
+        <div className="stat-card">
+          <div className="stat-card-icon-wrapper danger">
+            <AlertTriangle className="stat-card-icon" />
+          </div>
+          <div className="stat-card-content">
+            <span className="stat-card-title">Inactive Teachers</span>
+            <span className="stat-card-value">{inactiveTeachers}</span>
           </div>
         </div>
       </div>
 
       {/* Action / Search / Academic Year Filter Bar */}
       <div className="manage-users-header">
-        <div className="manage-users-actions">
-          {/* Search Box */}
-          <div className="teacher-search-wrapper">
-            <Search size={16} className="search-icon" />
-            <input 
-              type="text" 
-              className="search-input" 
-              placeholder="Search teachers by name, ID, email..."
-              value={searchInputValue}
-              onChange={(e) => setSearchInputValue(e.target.value)}
-              onKeyDown={handleSearchKeyDown}
-            />
-            <button className="search-execute-btn" onClick={handleSearchExecute} title="Search">
+        <div className="manage-users-actions" style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap', width: '100%' }}>
+          {/* Search Box with Search Button next to it */}
+          <form onSubmit={(e) => { e.preventDefault(); handleSearchExecute(); }} style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, minWidth: '280px' }}>
+            <div className="search-box-wrapper" style={{ flex: 1, maxWidth: '100%' }}>
+              <Search size={18} className="search-icon" />
+              <input 
+                type="text" 
+                className="academic-search-input" 
+                placeholder="Search teachers by name, ID, email..."
+                value={searchInputValue}
+                onChange={(e) => setSearchInputValue(e.target.value)}
+                style={{ width: '100%' }}
+              />
+            </div>
+            <button type="submit" className="table-search-btn" style={{ padding: '9px 18px', backgroundColor: '#5F3568', color: '#ffffff', border: 'none', fontWeight: 600, fontSize: '13.5px', cursor: 'pointer', whiteSpace: 'nowrap', borderRadius: '8px' }}>
               Search
             </button>
-          </div>
+          </form>
 
           {/* Academic Year Filter Dropdown */}
           <div className="academic-filter-wrapper">
             <Filter size={16} className="filter-icon" />
             <select 
               value={selectedAcademicYearId}
-              onChange={(e) => { setSelectedAcademicYearId(e.target.value); setCurrentPage(1); }}
+              onChange={(e) => setSelectedAcademicYearId(e.target.value)}
               className="academic-filter-select"
             >
               <option value="All">All Academic Years</option>
@@ -472,8 +450,8 @@ export default function ManageTeachers() {
                   Loading teachers from database...
                 </td>
               </tr>
-            ) : currentTeachers.length > 0 ? (
-              currentTeachers.map(teacher => (
+            ) : filteredTeachers.length > 0 ? (
+              filteredTeachers.map(teacher => (
                 <tr 
                   key={teacher.id} 
                   className="clickable-table-row"
@@ -536,42 +514,6 @@ export default function ManageTeachers() {
             )}
           </tbody>
         </table>
-
-        {/* Table Pagination Bar */}
-        {filteredTeachers.length > 0 && (
-          <div className="table-pagination-container">
-            <span className="pagination-info">
-              Showing {indexOfFirstRecord + 1} to {Math.min(indexOfLastRecord, filteredTeachers.length)} of {filteredTeachers.length} entries
-            </span>
-            <div className="pagination-buttons">
-              <button 
-                className="pagination-btn" 
-                onClick={() => handlePageChange(safeCurrentPage - 1)}
-                disabled={safeCurrentPage === 1}
-              >
-                <ChevronLeft size={16} /> Prev
-              </button>
-              
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
-                <button
-                  key={page}
-                  className={`pagination-num-btn ${safeCurrentPage === page ? 'active' : ''}`}
-                  onClick={() => handlePageChange(page)}
-                >
-                  {page}
-                </button>
-              ))}
-
-              <button 
-                className="pagination-btn" 
-                onClick={() => handlePageChange(safeCurrentPage + 1)}
-                disabled={safeCurrentPage === totalPages}
-              >
-                Next <ChevronRight size={16} />
-              </button>
-            </div>
-          </div>
-        )}
       </div>
 
       {/* VIEW TEACHER SIDE DRAWER */}

@@ -8,35 +8,46 @@ http:
   url: http://localhost:8081/api/v1/admin/student/new
   body:
     type: json
-    data: |
+    data: |-
       {
-        "first_name": "prasad",
-        "last_name": "A",
-        "gender": "female",
-        "date_of_birth": "2003-05-20",
-        "roll_no": "12454700",
+        "first_name": "vivek",
+        "last_name": "s",
+        "gender": "male",
+        "date_of_birth": "2016-08-20",
+        "roll_no": "ro11028",
         "academic_year_id": 1,
-        "school_class_id": 1,
-      //   "class_section_id": 1,
+        "school_class_id": 3,
+      //   "class_section_id": 3,
         "is_active": true,
-
         "parent_details": {
           "is_both": true,
-          "father": {
-            "name": "Arun",
-            "phone_number": "9876543215",
-            "email": "ar@gmail.com"
-          },
-          "mother": {
-            "name": "Arun",
-            "phone_number": "9876501230",
-            "email": "laksi@gmail.com"
-          }
+      //     "father": null,
+      //     "mother": null,
+          
+      //         "guardian":null,
+
+            "father":{
+              "name":"vivkRajesh",
+              "phone_number": "+919988776655",
+              "email":"rajesh@example.com" 
+            },
+          
+          "mother":{
+              "name":"vivikkiAunty",
+              "phone_number": "+919988776655",
+              "email":"rani@example.com" 
+            }
+          
+      //     "guardian": {
+      //       "name": "Mary Smith",
+      //       "phone_number": "+919988776655",
+      //       "email": "mary.smith@example.com"
+      //     }
         }
       }
   auth:
     type: bearer
-    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJhbm5hbWFsYWplc2h3YW50aEBnbWFpbC5jb20iLCJyb2xlIjoiQWRtaW4iLCJpYXQiOjE3ODQ4MDU0NzMsImV4cCI6MjEwMDE2NTQ3M30.Vz8EMUFcfK5fBSFTyll9rB8_IU3IyafBYGwS-My65Kcf-y4hbHkacTO-lmcVVLkZ3QkFHCc7_-d1B2PLsfxjfg
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJ2aW5heXVub2ZmaWNhbDIwMDNAZ21haWwuY29tIiwicm9sZSI6IkFkbWluIiwiaWF0IjoxNzg0OTAxNzE5LCJleHAiOjIxMDAyNjE3MTl9.d4nou9R8-12G5La2CVEH_Mnx27agmbPWxS0mOzPaNLrus2oVtOaHzL7DzxFLOMiToZ99gk6-U8uSYqUgBjPZ9A
 
 settings:
   encodeUrl: true

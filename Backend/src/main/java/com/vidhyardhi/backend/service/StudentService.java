@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.*;
 
 @Service
@@ -42,23 +43,17 @@ public class StudentService {
             boolean hasFather = parentDetails.getFather() != null && parentDetails.getFather().getName() != null && !parentDetails.getFather().getName().trim().isEmpty();
             boolean hasMother = parentDetails.getMother() != null && parentDetails.getMother().getName() != null && !parentDetails.getMother().getName().trim().isEmpty();
             boolean hasGuardian = parentDetails.getGuardian() != null && parentDetails.getGuardian().getName() != null && !parentDetails.getGuardian().getName().trim().isEmpty();
-            Boolean isBoth = parentDetails.getIsBoth();
 
-            if (hasGuardian) {
-                if (hasFather || hasMother) {
-                    return new ApiResponse(400, "Guardian details cannot be provided when father or mother details are present");
-                }
-                if (isBoth != null && isBoth) {
-                    return new ApiResponse(400, "is_both cannot be true when guardian details are provided");
-                }
-            } else {
-                if (!hasFather || !hasMother) {
-                    return new ApiResponse(400, "Both father and mother details must be provided, or guardian details must be provided");
-                }
-                if (isBoth == null || !isBoth) {
-                    return new ApiResponse(400, "is_both must be set to true when father and mother details are provided");
-                }
+            if (!hasFather && !hasMother && !hasGuardian) {
+                return new ApiResponse(400, "At least one parent (Father, Mother) or Guardian details must be provided");
             }
+
+            if (hasGuardian && (hasFather || hasMother)) {
+                return new ApiResponse(400, "Guardian details cannot be provided when father or mother details are present");
+            }
+
+            boolean isBothCalc = hasFather && hasMother;
+            parentDetails.setIsBoth(isBothCalc);
         }
 
         AcademicYear academicYear = null;
@@ -152,23 +147,17 @@ public class StudentService {
             boolean hasFather = parentDetails.getFather() != null && parentDetails.getFather().getName() != null && !parentDetails.getFather().getName().trim().isEmpty();
             boolean hasMother = parentDetails.getMother() != null && parentDetails.getMother().getName() != null && !parentDetails.getMother().getName().trim().isEmpty();
             boolean hasGuardian = parentDetails.getGuardian() != null && parentDetails.getGuardian().getName() != null && !parentDetails.getGuardian().getName().trim().isEmpty();
-            Boolean isBoth = parentDetails.getIsBoth();
 
-            if (hasGuardian) {
-                if (hasFather || hasMother) {
-                    return new ApiResponse(400, "Guardian details cannot be provided when father or mother details are present");
-                }
-                if (isBoth != null && isBoth) {
-                    return new ApiResponse(400, "is_both cannot be true when guardian details are provided");
-                }
-            } else {
-                if (!hasFather || !hasMother) {
-                    return new ApiResponse(400, "Both father and mother details must be provided, or guardian details must be provided");
-                }
-                if (isBoth == null || !isBoth) {
-                    return new ApiResponse(400, "is_both must be set to true when father and mother details are provided");
-                }
+            if (!hasFather && !hasMother && !hasGuardian) {
+                return new ApiResponse(400, "At least one parent (Father, Mother) or Guardian details must be provided");
             }
+
+            if (hasGuardian && (hasFather || hasMother)) {
+                return new ApiResponse(400, "Guardian details cannot be provided when father or mother details are present");
+            }
+
+            boolean isBothCalc = hasFather && hasMother;
+            parentDetails.setIsBoth(isBothCalc);
         }
 
         User user = student.getUser();
@@ -253,24 +242,28 @@ public class StudentService {
                 }
             }
 
-            Object academicYearVal = null;
+            Long ayId = null;
+            LocalDateTime ayFrom = null;
+            LocalDateTime ayTo = null;
+
             if (student.getAcademicYear() != null) {
                 AcademicYear ay = student.getAcademicYear();
-                if (ay.getFromTimestamp() != null && ay.getToTimestamp() != null) {
-                    academicYearVal = ay.getFromTimestamp().getYear() + "-" + ay.getToTimestamp().getYear();
-                } else {
-                    academicYearVal = ay.getId();
-                }
+                ayId = ay.getId();
+                ayFrom = ay.getFromTimestamp();
+                ayTo = ay.getToTimestamp();
             }
 
             StudentResponseDto dto = new StudentResponseDto(
+                    student.getId(),
                     user != null ? user.getId() : null,
                     user != null ? user.getFirstName() : null,
                     user != null ? user.getLastName() : null,
                     user != null ? user.getGender() : null,
                     user != null ? user.getDateOfBirth() : null,
                     student.getRollNo(),
-                    academicYearVal,
+                    ayId,
+                    ayFrom,
+                    ayTo,
                     student.getSchoolClass() != null ? student.getSchoolClass().getId() : null,
                     student.getClassSection() != null ? student.getClassSection().getId() : null,
                     user != null ? user.getIsActive() : null,

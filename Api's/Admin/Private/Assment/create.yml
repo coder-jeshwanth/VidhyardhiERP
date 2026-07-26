@@ -1,0 +1,60 @@
+info:
+  name: create
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: http://localhost:8081/api/v1/admin/assessment/new
+  body:
+    type: json
+    data: |-
+      {
+        "academic_year_id": 1,
+        "assessment_name": "FA-1",
+        "max_marks": 100,
+        "start_date": "2025-08-01",
+        "end_date": "2026-08-10",
+        "school_class_id": [1, 2],
+        "grades": [
+          {
+            "grade_name": "A+",
+            "from_num": 85,
+            "to_num": 100,
+            "grade_description": "Outstanding"
+          },
+          {
+            "grade_name": "B",
+            "from_num": 70,
+            "to_num": 85,
+            "grade_description": "Excellent"
+          },
+          {
+            "grade_name": "C+",
+            "from_num": 60,
+            "to_num": 70,
+            "grade_description": "Very Good"
+          },
+          {
+            "grade_name": "C",
+            "from_num": 35,
+            "to_num": 59,
+            "grade_description": "Good"
+          },
+          {
+            "grade_name": "F",
+            "from_num": 0,
+            "to_num": 35,
+            "grade_description": "Fail"
+          }
+        ]
+      }
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJ2aW5heXVub2ZmaWNpYWwyMDAzQGdtYWlsLmNvbSIsInJvbGUiOiJBZG1pbiIsImlhdCI6MTc4NDkxMDg5NywiZXhwIjoyMTAwMjcwODk3fQ.CsWJbz8pE7bTNbbp9TleKIeNv01Bi7P-3IUaDqlhR9AOwj_zS-9bbPqPJRnYCHY5UF_bJaJqiLmHzG0Gx5vH_Q
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

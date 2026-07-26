@@ -9,16 +9,16 @@ http:
   body:
     type: json
     data: |-
-      //if is_same is true
-      {
-        "name": "Class 10",
-        "academic_year_id": 1,
-        "is_active": true,
-        "has_sections": false,
-        "is_same": true,
-        "teacher_id": 1,
-        "subjects": [1, 2, 3]
-      }
+      // //if is_same is true
+      // {
+      //   "name": "Class 10",
+      //   "academic_year_id": 1,
+      //   "is_active": true,
+      //   "has_sections": false,
+      //   "is_same": true,
+      //   "teacher_id": 1,
+      //   "subjects": [1, 2, 3]
+      // }
 
       // if is_same is false
 
@@ -38,6 +38,17 @@ http:
       //     }
       //   ]
       // }
+
+
+      {
+        "name": "Class 12",
+        "academic_year_id": 1,
+        "is_active": true,
+        "has_sections": false,
+        "is_same": true,
+        "teacher_id": 1, //class teacher
+        "subjects": [1, 2, 3]
+      }
   auth:
     type: bearer
     token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJhbm5hbWFsYWplc2h3YW50aEBnbWFpbC5jb20iLCJyb2xlIjoiQWRtaW4iLCJpYXQiOjE3ODQ2OTYzOTksImV4cCI6MjEwMDA1NjM5OX0.8yjRcr2i-gWwSGpy1R2MvPqXoexTp7bKcSPwxr27DRW4qaBH6A9Sa13o8Iqpe11w3_Shku72U6-QqCq2yOEFhg

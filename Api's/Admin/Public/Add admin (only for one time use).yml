@@ -10,12 +10,12 @@ http:
     type: json
     data: |-
       {
-        "first_name": "jeshy",
-        "last_name": "a",
+        "first_name": "vinay",
+        "last_name": "raj",
         "gender": "male",
         "date_of_birth": "2003-05-20",
-        "phone_number": "8147269627",
-        "email": "annamalajeshwanth@gmail.com",
+        "phone_number": "8147769627",
+        "email": "vinayunofficial2003@gmail.com",
         "is_active": true
       }
   auth: inherit

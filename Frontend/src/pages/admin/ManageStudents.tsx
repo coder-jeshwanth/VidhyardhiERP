@@ -3,7 +3,6 @@ import {
   Search, 
   Plus, 
   Edit2, 
-  Trash2, 
   X, 
   Users, 
   CalendarCheck, 
@@ -19,7 +18,7 @@ import {
   ChevronDown
 } from 'lucide-react'
 import { getAllStudents, createStudent, updateStudent, deleteStudent } from '../../utils/student'
-import { getAllClasses } from '../../utils/classesAndSubjects'
+import { getAllClasses, getClassSummaryByAcademicYear } from '../../utils/classesAndSubjects'
 import { getAllAcademicYears } from '../../utils/academicYear'
 import '../../styles/admin/ManageUsers.css'
 import '../../styles/admin/Teachers.css'
@@ -47,13 +46,17 @@ const formatGenderForBackend = (g?: string) => {
 
 export interface Student {
   id?: number | string
+  user_id?: number | string
+  student_id?: number | string
   first_name: string
   last_name: string
   gender: string
   date_of_birth: string
   roll_no: string
   id_no?: string
-  academic_year_id: number
+  academic_year_id: number | string
+  academic_year_from?: string
+  academic_year_to?: string
   school_class_id: number
   class_section_id: number
   is_active: boolean
@@ -69,6 +72,8 @@ export interface Student {
 export interface DropdownOption {
   id: number
   label: string
+  academic_year_id?: number | string
+  academic_year_label?: string
 }
 
 const defaultAcademicYears: DropdownOption[] = []
@@ -355,7 +360,45 @@ export default function ManageStudents() {
 
   const [academicYearsList, setAcademicYearsList] = useState<DropdownOption[]>(defaultAcademicYears)
   const [classesList, setClassesList] = useState<DropdownOption[]>(defaultClasses)
+  const [modalClassesList, setModalClassesList] = useState<DropdownOption[]>([])
   const [sectionsList] = useState<DropdownOption[]>(defaultSections)
+
+  const fetchClassesForModal = async (ayId: number | string): Promise<DropdownOption[]> => {
+    if (!ayId) {
+      setModalClassesList([])
+      return []
+    }
+    try {
+      const res = await getClassSummaryByAcademicYear(ayId)
+      const list = res.data || res.message || res
+      if (Array.isArray(list)) {
+        const mapped: DropdownOption[] = list.map((c: any) => ({
+          id: Number(c.id),
+          label: c.name || `Class ${c.id}`
+        }))
+        setModalClassesList(mapped)
+        return mapped
+      }
+    } catch (err) {
+      console.error('Error fetching classes for academic year in student modal:', err)
+    }
+    setModalClassesList([])
+    return []
+  }
+
+  const handleAcademicYearChangeInModal = (ayIdVal: string) => {
+    const ayId = ayIdVal ? Number(ayIdVal) : ('' as any)
+    setFormData(prev => ({
+      ...prev,
+      academic_year_id: ayId,
+      school_class_id: '' as any
+    }))
+    if (ayId) {
+      fetchClassesForModal(ayId)
+    } else {
+      setModalClassesList([])
+    }
+  }
 
   const [viewingStudent, setViewingStudent] = useState<Student | null>(null)
   const [showModal, setShowModal] = useState(false)
@@ -377,7 +420,11 @@ export default function ManageStudents() {
       const data = await getAllStudents()
       const list = data.students || data.data || data
       if (Array.isArray(list)) {
-        setStudents(list)
+        const mapped = list.map((st: any) => ({
+          ...st,
+          id: st.id || st.student_id || st.user_id
+        }))
+        setStudents(mapped)
       }
     } catch (err) {
       console.error('Failed to fetch students from API:', err)
@@ -392,10 +439,23 @@ export default function ManageStudents() {
         const res = await getAllClasses()
         const data = res.data || res.message || res
         if (Array.isArray(data) && data.length > 0) {
-          const mapped: DropdownOption[] = data.map((c: any) => ({
-            id: Number(c.id),
-            label: c.name || `Class ${c.id}`
-          }))
+          const mapped: DropdownOption[] = data.map((c: any) => {
+            const ayId = c.academic_year_id || c.academicYearId || c.academic_year?.id
+            let ayLabel = ''
+            if (c.academic_year_from && c.academic_year_to) {
+              const fYear = new Date(c.academic_year_from).getFullYear()
+              const tYear = new Date(c.academic_year_to).getFullYear()
+              if (!isNaN(fYear) && !isNaN(tYear)) {
+                ayLabel = `${fYear} - ${tYear}`
+              }
+            }
+            return {
+              id: Number(c.id),
+              label: c.name || `Class ${c.id}`,
+              academic_year_id: ayId,
+              academic_year_label: ayLabel
+            }
+          })
           setClassesList(mapped)
         }
       } catch (err) {
@@ -518,21 +578,23 @@ export default function ManageStudents() {
   // Toggle active/inactive status switch
   const handleToggleStatus = async (student: Student, e: React.MouseEvent) => {
     e.stopPropagation()
+    const targetId = student.id || student.student_id || student.user_id
     const updatedActiveState = !student.is_active
 
     const updatedStudents = students.map(s => {
-      if ((s.id && s.id === student.id) || (s.roll_no && s.roll_no === student.roll_no)) {
+      const sId = s.id || s.student_id || s.user_id
+      if ((sId && targetId && sId === targetId) || (s.roll_no && s.roll_no === student.roll_no)) {
         return { ...s, is_active: updatedActiveState }
       }
       return s
     })
     setStudents(updatedStudents)
 
-    if (viewingStudent && ((viewingStudent.id && viewingStudent.id === student.id) || viewingStudent.roll_no === student.roll_no)) {
+    if (viewingStudent && ((viewingStudent.id && targetId && viewingStudent.id === targetId) || viewingStudent.roll_no === student.roll_no)) {
       setViewingStudent({ ...viewingStudent, is_active: updatedActiveState })
     }
 
-    if (student.id) {
+    if (targetId) {
       try {
         const father = student.parent_details?.father || student.parents?.find(p => p.relation === 'father')
         const mother = student.parent_details?.mother || student.parents?.find(p => p.relation === 'mother')
@@ -560,7 +622,7 @@ export default function ManageStudents() {
             }
           }
         }
-        await updateStudent(student.id, payload)
+        await updateStudent(targetId, payload)
       } catch (err) {
         console.error('Failed to update student status:', err)
       }
@@ -571,13 +633,15 @@ export default function ManageStudents() {
     setEditingStudent(null)
     setFormData({
       ...emptyFormState,
-      school_class_id: selectedClassGroup ? selectedClassGroup.id : ('' as unknown as number),
-      class_section_id: selectedSectionGroup ? selectedSectionGroup.id : 1
+      academic_year_id: '' as unknown as number,
+      school_class_id: '' as unknown as number,
+      class_section_id: 1
     })
+    setModalClassesList([])
     setShowModal(true)
   }
 
-  const handleEditClick = (student: Student, e?: React.MouseEvent) => {
+  const handleEditClick = async (student: Student, e?: React.MouseEvent) => {
     if (e) e.stopPropagation()
     let fatherData: ParentInfo = { name: '', phone_number: '', email: '' }
     let motherData: ParentInfo = { name: '', phone_number: '', email: '' }
@@ -589,7 +653,7 @@ export default function ManageStudents() {
       fatherData = student.parent_details.father ? { ...student.parent_details.father } : { name: '', phone_number: '', email: '' }
       motherData = student.parent_details.mother ? { ...student.parent_details.mother } : { name: '', phone_number: '', email: '' }
       guardianData = student.parent_details.guardian ? { ...student.parent_details.guardian } : { name: '', phone_number: '', email: '' }
-      isBoth = student.parent_details.is_both
+      isBoth = Boolean(student.parent_details.is_both)
       if (isBoth) {
         parentOption = 'both'
       } else if (guardianData.name) {
@@ -618,14 +682,17 @@ export default function ManageStudents() {
       }
     }
 
+    const ayId = student.academic_year_id ? Number(student.academic_year_id) : ('' as any)
+    const clsId = student.school_class_id ? Number(student.school_class_id) : ('' as any)
+
     setFormData({
       first_name: student.first_name || '',
       last_name: student.last_name || '',
       gender: student.gender || 'female',
       date_of_birth: student.date_of_birth || '',
       roll_no: student.roll_no || student.id_no || '',
-      academic_year_id: student.academic_year_id || 1,
-      school_class_id: student.school_class_id || 1,
+      academic_year_id: ayId,
+      school_class_id: clsId,
       class_section_id: student.class_section_id || 1,
       is_active: student.is_active !== undefined ? student.is_active : true,
       parent_option: parentOption,
@@ -637,14 +704,22 @@ export default function ManageStudents() {
       }
     })
 
+    if (ayId) {
+      await fetchClassesForModal(ayId)
+    } else {
+      setModalClassesList([])
+    }
+
     setEditingStudent(student)
     setShowModal(true)
   }
 
-  const handleDeleteClick = (student: Student, e: React.MouseEvent) => {
+  /*
+  const _handleDeleteClick = (student: Student, e: React.MouseEvent) => {
     e.stopPropagation()
     setDeletingStudent(student)
   }
+  */
 
   const confirmDelete = async () => {
     if (deletingStudent) {
@@ -690,50 +765,109 @@ export default function ManageStudents() {
     const showFather = formData.parent_option === 'father' || formData.parent_option === 'both'
     const showMother = formData.parent_option === 'mother' || formData.parent_option === 'both'
     const showGuardian = formData.parent_option === 'guardian'
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+    if (showFather) {
+      const father = formData.parent_details?.father
+      if (!father?.name?.trim()) {
+        alert("Father's Name must be provided.")
+        return
+      }
+      const fatherPhoneDigits = (father?.phone_number || '').replace(/\D/g, '')
+      if (fatherPhoneDigits.length !== 10) {
+        alert("Father's phone number must be exactly 10 digits.")
+        return
+      }
+      if (!emailRegex.test((father?.email || '').trim())) {
+        alert("Please enter a valid Father email address.")
+        return
+      }
+    }
+
+    if (showMother) {
+      const mother = formData.parent_details?.mother
+      if (!mother?.name?.trim()) {
+        alert("Mother's Name must be provided.")
+        return
+      }
+      const motherPhoneDigits = (mother?.phone_number || '').replace(/\D/g, '')
+      if (motherPhoneDigits.length !== 10) {
+        alert("Mother's phone number must be exactly 10 digits.")
+        return
+      }
+      if (!emailRegex.test((mother?.email || '').trim())) {
+        alert("Please enter a valid Mother email address.")
+        return
+      }
+    }
+
+    if (showGuardian) {
+      const guardian = formData.parent_details?.guardian
+      if (!guardian?.name?.trim()) {
+        alert("Guardian's Name must be provided.")
+        return
+      }
+      const guardianPhoneDigits = (guardian?.phone_number || '').replace(/\D/g, '')
+      if (guardianPhoneDigits.length !== 10) {
+        alert("Guardian's phone number must be exactly 10 digits.")
+        return
+      }
+      if (!emailRegex.test((guardian?.email || '').trim())) {
+        alert("Please enter a valid Guardian email address.")
+        return
+      }
+    }
+
+    const fatherObj = showFather ? {
+      name: formData.parent_details.father.name.trim(),
+      phone_number: formData.parent_details.father.phone_number.trim(),
+      email: formData.parent_details.father.email.trim()
+    } : null
+
+    const motherObj = showMother ? {
+      name: formData.parent_details.mother.name.trim(),
+      phone_number: formData.parent_details.mother.phone_number.trim(),
+      email: formData.parent_details.mother.email.trim()
+    } : null
+
+    const guardianObj = showGuardian ? {
+      name: formData.parent_details.guardian.name.trim(),
+      phone_number: formData.parent_details.guardian.phone_number.trim(),
+      email: formData.parent_details.guardian.email.trim()
+    } : null
 
     const payload = {
-      first_name: formData.first_name,
-      last_name: formData.last_name,
+      first_name: formData.first_name.trim(),
+      last_name: formData.last_name.trim(),
       gender: formatGenderForBackend(formData.gender),
-      date_of_birth: formData.date_of_birth,
-      roll_no: formData.roll_no,
-      academic_year_id: formData.academic_year_id,
-      school_class_id: formData.school_class_id,
-      class_section_id: formData.class_section_id || 1,
-      is_active: true,
+      date_of_birth: formData.date_of_birth || null,
+      roll_no: formData.roll_no.trim() || undefined,
+      academic_year_id: Number(formData.academic_year_id),
+      school_class_id: Number(formData.school_class_id),
+      is_active: editingStudent ? (editingStudent.is_active !== false) : true,
       parent_details: {
         is_both: isBoth,
-        father: showFather ? {
-          name: formData.parent_details.father.name,
-          phone_number: formData.parent_details.father.phone_number,
-          email: formData.parent_details.father.email
-        } : { name: '', phone_number: '', email: '' },
-        mother: showMother ? {
-          name: formData.parent_details.mother.name,
-          phone_number: formData.parent_details.mother.phone_number,
-          email: formData.parent_details.mother.email
-        } : { name: '', phone_number: '', email: '' },
-        guardian: showGuardian ? {
-          name: formData.parent_details.guardian.name,
-          phone_number: formData.parent_details.guardian.phone_number,
-          email: formData.parent_details.guardian.email
-        } : { name: '', phone_number: '', email: '' }
+        father: fatherObj,
+        mother: motherObj,
+        guardian: guardianObj
       }
     }
 
     if (editingStudent && editingStudent.id) {
       try {
         await updateStudent(editingStudent.id, payload)
-        fetchStudents()
-      } catch (err) {
+        await fetchStudents()
+      } catch (err: any) {
         console.error('Failed to update student:', err)
+        alert(err?.message || 'Failed to update student.')
       }
     } else {
       try {
         await createStudent(payload)
-        fetchStudents()
-      } catch (err) {
+        await fetchStudents()
+      } catch (err: any) {
         console.error('Failed to create student:', err)
+        alert(err?.message || 'Failed to create student.')
       }
     }
 
@@ -783,9 +917,20 @@ export default function ManageStudents() {
     currentPage * RECORDS_PER_PAGE
   )
 
-  const totalStudents = students.length
-  const activeStudents = students.filter(s => s.is_active).length
-  const inactiveStudents = students.filter(s => !s.is_active).length
+  const displayStudentsList = students.filter(s => {
+    const matchesAY = selectedAcademicYear === 'All' || String(s.academic_year_id) === String(selectedAcademicYear)
+    const matchesClass = !selectedClassGroup || Number(s.school_class_id) === Number(selectedClassGroup.id)
+    return matchesAY && matchesClass
+  })
+
+  const totalStudents = displayStudentsList.length
+  const activeStudents = displayStudentsList.filter(s => s.is_active).length
+  const inactiveStudents = displayStudentsList.filter(s => !s.is_active).length
+
+  const filteredClassesList = classesList.filter(cls => {
+    if (selectedAcademicYear === 'All') return true
+    return String(cls.academic_year_id) === String(selectedAcademicYear)
+  })
 
   const getClassLabel = (classId: number) => {
     const found = classesList.find(c => c.id === classId)
@@ -797,13 +942,23 @@ export default function ManageStudents() {
     return found ? found.label : `Section ${secId}`
   }
 
-  const getAcademicYearLabel = (ayId: number) => {
-    const found = academicYearsList.find(ay => ay.id === ayId)
+  const getAcademicYearLabel = (ayId: number | string) => {
+    const found = academicYearsList.find(ay => Number(ay.id) === Number(ayId))
     return found ? found.label : `AY ${ayId}`
   }
 
+  const getAcademicYearLabelForClass = (cls: DropdownOption) => {
+    if (cls.academic_year_label) return cls.academic_year_label
+    if (cls.academic_year_id) return getAcademicYearLabel(cls.academic_year_id)
+    return 'N/A'
+  }
+
   const countStudentsInClass = (classId: number) => {
-    return students.filter(s => Number(s.school_class_id) === Number(classId)).length
+    return students.filter(s => {
+      const matchesClass = Number(s.school_class_id) === Number(classId)
+      const matchesAY = selectedAcademicYear === 'All' || String(s.academic_year_id) === String(selectedAcademicYear)
+      return matchesClass && matchesAY
+    }).length
   }
 
   return (
@@ -892,20 +1047,6 @@ export default function ManageStudents() {
             </form>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-              <div className="filter-box-wrapper">
-                <Filter size={16} className="filter-icon" />
-                <select 
-                  value={selectedAcademicYear} 
-                  onChange={(e) => { setSelectedAcademicYear(e.target.value); setCurrentPage(1); }}
-                  className="academic-status-select"
-                >
-                  <option value="All">All Academic Years</option>
-                  {academicYearsList.map(ay => (
-                    <option key={ay.id} value={ay.id}>{ay.label}</option>
-                  ))}
-                </select>
-              </div>
-
               {/* Promote Students Button */}
               <button 
                 type="button"
@@ -940,6 +1081,7 @@ export default function ManageStudents() {
                 <tr>
                   <th style={{ textAlign: 'left' }}>Student Name</th>
                   <th style={{ textAlign: 'left' }}>Roll No</th>
+                  {selectedAcademicYear === 'All' && <th style={{ textAlign: 'left' }}>Academic Year</th>}
                   <th style={{ textAlign: 'left' }}>Gender & DOB</th>
                   <th style={{ textAlign: 'left' }}>Status</th>
                   <th className="text-right">Actions</th>
@@ -967,6 +1109,13 @@ export default function ManageStudents() {
                       <td style={{ textAlign: 'left' }}>
                         <span className="reg-no-badge">{st.roll_no || st.id_no}</span>
                       </td>
+                      {selectedAcademicYear === 'All' && (
+                        <td style={{ textAlign: 'left' }}>
+                          <span className="meta-badge purple" style={{ fontSize: '12.5px', fontWeight: 600 }}>
+                            {getAcademicYearLabel(st.academic_year_id)}
+                          </span>
+                        </td>
+                      )}
                       <td style={{ textAlign: 'left' }}>
                         <div style={{ display: 'flex', flexDirection: 'column', fontSize: '13px' }}>
                           <span style={{ textTransform: 'capitalize', fontWeight: 500, color: '#1e293b' }}>{st.gender}</span>
@@ -1001,16 +1150,13 @@ export default function ManageStudents() {
                           <button className="user-action-btn edit" title="Edit Student" onClick={(e) => handleEditClick(st, e)}>
                             <Edit2 size={14} />
                           </button>
-                          <button className="user-action-btn delete" title="Delete Student" onClick={(e) => handleDeleteClick(st, e)}>
-                            <Trash2 size={14} />
-                          </button>
                         </div>
                       </td>
                     </tr>
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={5} style={{ textAlign: 'center', padding: '32px', color: '#6b7280' }}>
+                    <td colSpan={selectedAcademicYear === 'All' ? 6 : 5} style={{ textAlign: 'center', padding: '32px', color: '#6b7280' }}>
                       No students enrolled in {selectedClassGroup.label}.
                     </td>
                   </tr>
@@ -1135,44 +1281,60 @@ export default function ManageStudents() {
               <thead>
                 <tr>
                   <th style={{ textAlign: 'left' }}>School Class</th>
+                  {selectedAcademicYear === 'All' && <th style={{ textAlign: 'left' }}>Academic Year</th>}
                   <th style={{ textAlign: 'left' }}>Total Enrolled Students</th>
                   <th className="text-right">Action</th>
                 </tr>
               </thead>
               <tbody>
-                {classesList.map((cls) => {
-                  const totalStudentsInClass = countStudentsInClass(cls.id)
-                  return (
-                    <tr 
-                      key={cls.id}
-                      className="clickable-class-row"
-                      onClick={() => { setSelectedClassGroup(cls); setCurrentPage(1); }}
-                      title={`Click to view students in ${cls.label}`}
-                    >
-                      <td style={{ textAlign: 'left' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                          <div className="user-avatar-placeholder" style={{ backgroundColor: '#5F3568', color: '#fff', width: '34px', height: '34px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: '13.5px' }}>
-                            {cls.label.charAt(0)}
+                {filteredClassesList.length > 0 ? (
+                  filteredClassesList.map((cls) => {
+                    const totalStudentsInClass = countStudentsInClass(cls.id)
+                    return (
+                      <tr 
+                        key={cls.id}
+                        className="clickable-class-row"
+                        onClick={() => { setSelectedClassGroup(cls); setCurrentPage(1); }}
+                        title={`Click to view students in ${cls.label}`}
+                      >
+                        <td style={{ textAlign: 'left' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                            <div className="user-avatar-placeholder" style={{ backgroundColor: '#5F3568', color: '#fff', width: '34px', height: '34px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: '13.5px' }}>
+                              {cls.label.charAt(0)}
+                            </div>
+                            <span className="user-name class-link-text" style={{ fontWeight: 600, color: '#5F3568', fontSize: '14.5px' }}>
+                              {cls.label}
+                            </span>
                           </div>
-                          <span className="user-name class-link-text" style={{ fontWeight: 600, color: '#5F3568', fontSize: '14.5px' }}>
-                            {cls.label}
+                        </td>
+                        {selectedAcademicYear === 'All' && (
+                          <td style={{ textAlign: 'left' }}>
+                            <span className="meta-badge purple" style={{ fontSize: '12.5px', fontWeight: 600 }}>
+                              {getAcademicYearLabelForClass(cls)}
+                            </span>
+                          </td>
+                        )}
+                        <td style={{ textAlign: 'left' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, color: '#1f2937' }}>
+                            <Users size={15} style={{ color: '#059669' }} />
+                            <span>{totalStudentsInClass} Students</span>
+                          </div>
+                        </td>
+                        <td className="text-right">
+                          <span style={{ fontSize: '13px', color: '#5F3568', fontWeight: 600 }}>
+                            View Student List →
                           </span>
-                        </div>
-                      </td>
-                      <td style={{ textAlign: 'left' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, color: '#1f2937' }}>
-                          <Users size={15} style={{ color: '#059669' }} />
-                          <span>{totalStudentsInClass} Students</span>
-                        </div>
-                      </td>
-                      <td className="text-right">
-                        <span style={{ fontSize: '13px', color: '#5F3568', fontWeight: 600 }}>
-                          View Student List →
-                        </span>
-                      </td>
-                    </tr>
-                  )
-                })}
+                        </td>
+                      </tr>
+                    )
+                  })
+                ) : (
+                  <tr>
+                    <td colSpan={selectedAcademicYear === 'All' ? 4 : 3} style={{ textAlign: 'center', padding: '32px', color: '#6b7280' }}>
+                      No classes found for the selected Academic Year.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -1503,8 +1665,8 @@ export default function ManageStudents() {
                 <div className="modal-form-group">
                   <label style={{ color: '#1e293b', fontWeight: 600 }}>Academic Year *</label>
                   <select 
-                    value={formData.academic_year_id}
-                    onChange={(e) => setFormData({...formData, academic_year_id: e.target.value ? Number(e.target.value) : ('' as any)})}
+                    value={formData.academic_year_id || ''}
+                    onChange={(e) => handleAcademicYearChangeInModal(e.target.value)}
                     required
                   >
                     <option value="">-- Select Academic Year --</option>
@@ -1517,12 +1679,12 @@ export default function ManageStudents() {
                 <div className="modal-form-group">
                   <label style={{ color: '#1e293b', fontWeight: 600 }}>School Class *</label>
                   <select 
-                    value={formData.school_class_id}
+                    value={formData.school_class_id || ''}
                     onChange={(e) => setFormData({...formData, school_class_id: e.target.value ? Number(e.target.value) : ('' as any)})}
                     required
                   >
                     <option value="">-- Select Class --</option>
-                    {classesList.map(c => (
+                    {modalClassesList.map(c => (
                       <option key={c.id} value={c.id}>{c.label}</option>
                     ))}
                   </select>
@@ -1659,10 +1821,10 @@ export default function ManageStudents() {
                         onChange={(e) => setFormData({
                           ...formData,
                           parent_details: {
-                            is_both: formData.parent_details?.is_both || false,
+                            is_both: true,
                             father: { ...(formData.parent_details?.father || { name: '', phone_number: '', email: '' }), name: e.target.value },
                             mother: formData.parent_details?.mother || { name: '', phone_number: '', email: '' },
-                            guardian: formData.parent_details?.guardian || { name: '', phone_number: '', email: '' }
+                            guardian: { name: '', phone_number: '', email: '' }
                           }
                         })}
                       />
@@ -1677,13 +1839,18 @@ export default function ManageStudents() {
                         onChange={(e) => setFormData({
                           ...formData,
                           parent_details: {
-                            is_both: formData.parent_details?.is_both || false,
-                            father: { ...(formData.parent_details?.father || { name: '', phone_number: '', email: '' }), phone_number: e.target.value },
+                            is_both: true,
+                            father: { ...(formData.parent_details?.father || { name: '', phone_number: '', email: '' }), phone_number: e.target.value.replace(/\D/g, '').slice(0, 10) },
                             mother: formData.parent_details?.mother || { name: '', phone_number: '', email: '' },
-                            guardian: formData.parent_details?.guardian || { name: '', phone_number: '', email: '' }
+                            guardian: { name: '', phone_number: '', email: '' }
                           }
                         })}
                       />
+                      {formData.parent_details?.father?.phone_number && formData.parent_details.father.phone_number.length !== 10 && (
+                        <span style={{ color: '#ef4444', fontSize: '12px', marginTop: '4px', display: 'block' }}>
+                          Phone number must be exactly 10 digits ({formData.parent_details.father.phone_number.length}/10)
+                        </span>
+                      )}
                     </div>
 
                     <div className="modal-form-group form-group-full">
@@ -1695,13 +1862,18 @@ export default function ManageStudents() {
                         onChange={(e) => setFormData({
                           ...formData,
                           parent_details: {
-                            is_both: formData.parent_details?.is_both || false,
+                            is_both: true,
                             father: { ...(formData.parent_details?.father || { name: '', phone_number: '', email: '' }), email: e.target.value },
                             mother: formData.parent_details?.mother || { name: '', phone_number: '', email: '' },
-                            guardian: formData.parent_details?.guardian || { name: '', phone_number: '', email: '' }
+                            guardian: { name: '', phone_number: '', email: '' }
                           }
                         })}
                       />
+                      {formData.parent_details?.father?.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.parent_details.father.email.trim()) && (
+                        <span style={{ color: '#ef4444', fontSize: '12px', marginTop: '4px', display: 'block' }}>
+                          Please enter a valid email address (e.g. father@gmail.com)
+                        </span>
+                      )}
                     </div>
                   </>
                 )}
@@ -1722,10 +1894,10 @@ export default function ManageStudents() {
                         onChange={(e) => setFormData({
                           ...formData,
                           parent_details: {
-                            is_both: formData.parent_details?.is_both || false,
+                            is_both: true,
                             father: formData.parent_details?.father || { name: '', phone_number: '', email: '' },
                             mother: { ...(formData.parent_details?.mother || { name: '', phone_number: '', email: '' }), name: e.target.value },
-                            guardian: formData.parent_details?.guardian || { name: '', phone_number: '', email: '' }
+                            guardian: { name: '', phone_number: '', email: '' }
                           }
                         })}
                       />
@@ -1740,13 +1912,18 @@ export default function ManageStudents() {
                         onChange={(e) => setFormData({
                           ...formData,
                           parent_details: {
-                            is_both: formData.parent_details?.is_both || false,
+                            is_both: true,
                             father: formData.parent_details?.father || { name: '', phone_number: '', email: '' },
-                            mother: { ...(formData.parent_details?.mother || { name: '', phone_number: '', email: '' }), phone_number: e.target.value },
-                            guardian: formData.parent_details?.guardian || { name: '', phone_number: '', email: '' }
+                            mother: { ...(formData.parent_details?.mother || { name: '', phone_number: '', email: '' }), phone_number: e.target.value.replace(/\D/g, '').slice(0, 10) },
+                            guardian: { name: '', phone_number: '', email: '' }
                           }
                         })}
                       />
+                      {formData.parent_details?.mother?.phone_number && formData.parent_details.mother.phone_number.length !== 10 && (
+                        <span style={{ color: '#ef4444', fontSize: '12px', marginTop: '4px', display: 'block' }}>
+                          Phone number must be exactly 10 digits ({formData.parent_details.mother.phone_number.length}/10)
+                        </span>
+                      )}
                     </div>
 
                     <div className="modal-form-group form-group-full">
@@ -1758,13 +1935,18 @@ export default function ManageStudents() {
                         onChange={(e) => setFormData({
                           ...formData,
                           parent_details: {
-                            is_both: formData.parent_details?.is_both || false,
+                            is_both: true,
                             father: formData.parent_details?.father || { name: '', phone_number: '', email: '' },
                             mother: { ...(formData.parent_details?.mother || { name: '', phone_number: '', email: '' }), email: e.target.value },
-                            guardian: formData.parent_details?.guardian || { name: '', phone_number: '', email: '' }
+                            guardian: { name: '', phone_number: '', email: '' }
                           }
                         })}
                       />
+                      {formData.parent_details?.mother?.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.parent_details.mother.email.trim()) && (
+                        <span style={{ color: '#ef4444', fontSize: '12px', marginTop: '4px', display: 'block' }}>
+                          Please enter a valid email address (e.g. mother@gmail.com)
+                        </span>
+                      )}
                     </div>
                   </>
                 )}
@@ -1785,9 +1967,9 @@ export default function ManageStudents() {
                         onChange={(e) => setFormData({
                           ...formData,
                           parent_details: {
-                            is_both: formData.parent_details?.is_both || false,
-                            father: formData.parent_details?.father || { name: '', phone_number: '', email: '' },
-                            mother: formData.parent_details?.mother || { name: '', phone_number: '', email: '' },
+                            is_both: false,
+                            father: { name: '', phone_number: '', email: '' },
+                            mother: { name: '', phone_number: '', email: '' },
                             guardian: { ...(formData.parent_details?.guardian || { name: '', phone_number: '', email: '' }), name: e.target.value }
                           }
                         })}
@@ -1803,13 +1985,18 @@ export default function ManageStudents() {
                         onChange={(e) => setFormData({
                           ...formData,
                           parent_details: {
-                            is_both: formData.parent_details?.is_both || false,
-                            father: formData.parent_details?.father || { name: '', phone_number: '', email: '' },
-                            mother: formData.parent_details?.mother || { name: '', phone_number: '', email: '' },
-                            guardian: { ...(formData.parent_details?.guardian || { name: '', phone_number: '', email: '' }), phone_number: e.target.value }
+                            is_both: false,
+                            father: { name: '', phone_number: '', email: '' },
+                            mother: { name: '', phone_number: '', email: '' },
+                            guardian: { ...(formData.parent_details?.guardian || { name: '', phone_number: '', email: '' }), phone_number: e.target.value.replace(/\D/g, '').slice(0, 10) }
                           }
                         })}
                       />
+                      {formData.parent_details?.guardian?.phone_number && formData.parent_details.guardian.phone_number.length !== 10 && (
+                        <span style={{ color: '#ef4444', fontSize: '12px', marginTop: '4px', display: 'block' }}>
+                          Phone number must be exactly 10 digits ({formData.parent_details.guardian.phone_number.length}/10)
+                        </span>
+                      )}
                     </div>
 
                     <div className="modal-form-group form-group-full">
@@ -1821,13 +2008,18 @@ export default function ManageStudents() {
                         onChange={(e) => setFormData({
                           ...formData,
                           parent_details: {
-                            is_both: formData.parent_details?.is_both || false,
-                            father: formData.parent_details?.father || { name: '', phone_number: '', email: '' },
-                            mother: formData.parent_details?.mother || { name: '', phone_number: '', email: '' },
+                            is_both: false,
+                            father: { name: '', phone_number: '', email: '' },
+                            mother: { name: '', phone_number: '', email: '' },
                             guardian: { ...(formData.parent_details?.guardian || { name: '', phone_number: '', email: '' }), email: e.target.value }
                           }
                         })}
                       />
+                      {formData.parent_details?.guardian?.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.parent_details.guardian.email.trim()) && (
+                        <span style={{ color: '#ef4444', fontSize: '12px', marginTop: '4px', display: 'block' }}>
+                          Please enter a valid email address (e.g. guardian@gmail.com)
+                        </span>
+                      )}
                     </div>
                   </>
                 )}

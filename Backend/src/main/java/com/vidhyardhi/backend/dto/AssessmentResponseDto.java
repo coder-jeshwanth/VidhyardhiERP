@@ -1,7 +1,10 @@
 package com.vidhyardhi.backend.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 
 public class AssessmentResponseDto {
@@ -48,26 +51,65 @@ public class AssessmentResponseDto {
         public void setSubjects(List<SubjectResponse> subjects) { this.subjects = subjects; }
     }
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     public static class SubjectResponse {
+        @JsonProperty("class_section_subject_id")
+        private Long classSectionSubjectId;
+
         @JsonProperty("subject_id")
         private Long subjectId;
 
-        @JsonProperty("from_timestamp")
-        private Long fromTimestamp;
+        @JsonProperty("subject_name")
+        private String subjectName;
 
-        @JsonProperty("to_timestamp")
-        private Long toTimestamp;
+        @JsonProperty("teacher_id")
+        private Long teacherId;
+
+        @JsonProperty("teacher_name")
+        private String teacherName;
+
+        @JsonProperty("from_date")
+        private LocalDate fromDate;
+
+        @JsonProperty("to_date")
+        private LocalDate toDate;
 
         public SubjectResponse() {}
+
+        public Long getClassSectionSubjectId() { return classSectionSubjectId; }
+        public void setClassSectionSubjectId(Long classSectionSubjectId) { this.classSectionSubjectId = classSectionSubjectId; }
 
         public Long getSubjectId() { return subjectId; }
         public void setSubjectId(Long subjectId) { this.subjectId = subjectId; }
 
-        public Long getFromTimestamp() { return fromTimestamp; }
-        public void setFromTimestamp(Long fromTimestamp) { this.fromTimestamp = fromTimestamp; }
+        public String getSubjectName() { return subjectName; }
+        public void setSubjectName(String subjectName) { this.subjectName = subjectName; }
 
-        public Long getToTimestamp() { return toTimestamp; }
-        public void setToTimestamp(Long toTimestamp) { this.toTimestamp = toTimestamp; }
+        public Long getTeacherId() { return teacherId; }
+        public void setTeacherId(Long teacherId) { this.teacherId = teacherId; }
+
+        public String getTeacherName() { return teacherName; }
+        public void setTeacherName(String teacherName) { this.teacherName = teacherName; }
+
+        public LocalDate getFromDate() { return fromDate; }
+        public void setFromDate(LocalDate fromDate) { this.fromDate = fromDate; }
+
+        /** Convenience: set from_date from epoch ms (from_timestamp stored in DB) */
+        public void setFromDateFromEpochMs(Long epochMs) {
+            if (epochMs != null) {
+                this.fromDate = Instant.ofEpochMilli(epochMs).atZone(ZoneOffset.UTC).toLocalDate();
+            }
+        }
+
+        public LocalDate getToDate() { return toDate; }
+        public void setToDate(LocalDate toDate) { this.toDate = toDate; }
+
+        /** Convenience: set to_date from epoch ms (to_timestamp stored in DB) */
+        public void setToDateFromEpochMs(Long epochMs) {
+            if (epochMs != null) {
+                this.toDate = Instant.ofEpochMilli(epochMs).atZone(ZoneOffset.UTC).toLocalDate();
+            }
+        }
     }
 
     public static class GradeResponse {

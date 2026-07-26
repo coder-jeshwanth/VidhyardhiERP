@@ -10,22 +10,22 @@ http:
     type: json
     data: |-
       {
-        "academic_year_id": 1,
+        "academic_year_id": 4,
         "assessment_name": "FA-1",
         "max_marks": 100,
-        "start_date": "2025-08-01",
-        "end_date": "2026-08-10",
-        "school_class_id": [1, 2],
+        "start_date": "2020-08-01",
+        "end_date": "2020-08-10",
+        "school_class_id": [7,8],
         "grades": [
           {
             "grade_name": "A+",
-            "from_num": 85,
+            "from_num": 86,
             "to_num": 100,
             "grade_description": "Outstanding"
           },
           {
             "grade_name": "B",
-            "from_num": 70,
+            "from_num": 71,
             "to_num": 85,
             "grade_description": "Excellent"
           },
@@ -37,7 +37,7 @@ http:
           },
           {
             "grade_name": "C",
-            "from_num": 35,
+            "from_num": 36,
             "to_num": 59,
             "grade_description": "Good"
           },

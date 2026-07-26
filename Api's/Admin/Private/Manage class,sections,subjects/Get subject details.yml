@@ -5,8 +5,10 @@ info:
 
 http:
   method: GET
-  url: /api/v1/admin/2/subject-details
-  auth: inherit
+  url: http://localhost:8081/api/v1/admin/2/subject-details
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJhbm5hbWFsYWplc2h3YW50aEBnbWFpbC5jb20iLCJyb2xlIjoiQWRtaW4iLCJpYXQiOjE3ODQ2OTYzOTksImV4cCI6MjEwMDA1NjM5OX0.8yjRcr2i-gWwSGpy1R2MvPqXoexTp7bKcSPwxr27DRW4qaBH6A9Sa13o8Iqpe11w3_Shku72U6-QqCq2yOEFhg
 
 settings:
   encodeUrl: true

@@ -20,6 +20,8 @@ import {
   Lock
 } from 'lucide-react'
 import { getAllAcademicYears } from '../../utils/academicYear'
+import { getAllClasses, getClassSummaryByAcademicYear } from '../../utils/classesAndSubjects'
+import { createAssessment, getAllAssessments, type AssessmentResponse } from '../../utils/assessment'
 import '../../styles/admin/Assessments.css'
 
 interface GradeRule {
@@ -61,21 +63,7 @@ interface AssessmentDef {
   classTimetables: ClassTimetableMap
 }
 
-// Pre-defined available classes
-const AVAILABLE_CLASSES = [
-  '1st Standard',
-  '2nd Standard',
-  '3rd Standard',
-  '4th Standard',
-  '5th Standard',
-  '6th Standard',
-  '7th Standard',
-  '8th Standard',
-  '9th Standard',
-  '10th Standard',
-  '11th Standard',
-  '12th Standard'
-]
+
 
 // Default subjects pool for class setup
 const DEFAULT_CLASS_SUBJECTS: { [cls: string]: string[] } = {
@@ -91,6 +79,20 @@ const DEFAULT_CLASS_SUBJECTS: { [cls: string]: string[] } = {
   '10th Standard': ['Mathematics', 'Physics', 'Chemistry', 'Biology', 'English Literature', 'Social Science'],
   '11th Standard': ['Mathematics', 'Physics', 'Chemistry', 'Computer Science', 'English Core'],
   '12th Standard': ['Mathematics', 'Physics', 'Chemistry', 'Computer Science', 'English Core']
+}
+
+// Keeps the first render safe while the API request is still in progress or returns no records.
+const EMPTY_ASSESSMENT: AssessmentDef = {
+  id: '',
+  name: '',
+  academicYear: '',
+  classes: [],
+  maxMarks: 0,
+  startDate: '',
+  endDate: '',
+  status: 'upcoming',
+  grades: [],
+  classTimetables: {},
 }
 
 // Helper to convert 12-hour AM/PM string to 24-hour time format "HH:MM" for <input type="time">
@@ -135,133 +137,187 @@ const parseTimeSlotTo24 = (timeSlotStr: string) => {
   return { from24, to24 }
 }
 
-// Mock Data
-const INITIAL_ASSESSMENTS: AssessmentDef[] = [
-  {
-    id: 'A1',
-    name: 'FA1 - Formative Assessment 1',
-    academicYear: '2026 - 2027',
-    classes: ['5th Standard', '6th Standard', '7th Standard', '8th Standard'],
-    maxMarks: 50,
-    startDate: '2026-08-10',
-    endDate: '2026-08-15',
-    status: 'completed',
-    grades: [
-      { id: 'g1', grade: 'A+', fromMarks: 45, toMarks: 50, description: 'Outstanding' },
-      { id: 'g2', grade: 'A', fromMarks: 40, toMarks: 44, description: 'Excellent' },
-      { id: 'g3', grade: 'B+', fromMarks: 35, toMarks: 39, description: 'Very Good' },
-      { id: 'g4', grade: 'B', fromMarks: 30, toMarks: 34, description: 'Good' },
-      { id: 'g5', grade: 'C+', fromMarks: 25, toMarks: 29, description: 'Above Average' },
-      { id: 'g6', grade: 'C', fromMarks: 20, toMarks: 24, description: 'Average' },
-      { id: 'g7', grade: 'F', fromMarks: 0, toMarks: 19, description: 'Needs Improvement' },
-    ],
-    classTimetables: {
-      '5th Standard': {
-        subjectsPool: ['Hindi / Regional'],
-        scheduledSlots: [
-          { id: 's5-1', subject: 'Mathematics', date: '2026-08-10', day: 'Monday', session: 'Morning', timeSlot: '09:00 AM - 12:00 PM', maxMarks: 50 },
-          { id: 's5-1b', subject: 'General Science', date: '2026-08-10', day: 'Monday', session: 'Afternoon', timeSlot: '02:00 PM - 05:00 PM', maxMarks: 50 },
-          { id: 's5-2', subject: 'English Language', date: '2026-08-11', day: 'Tuesday', session: 'Morning', timeSlot: '09:00 AM - 12:00 PM', maxMarks: 50 },
-          { id: 's5-3', subject: 'Social Studies', date: '2026-08-11', day: 'Tuesday', session: 'Afternoon', timeSlot: '02:00 PM - 05:00 PM', maxMarks: 50 }
-        ]
-      },
-      '6th Standard': {
-        subjectsPool: ['Third Language'],
-        scheduledSlots: [
-          { id: 's6-1', subject: 'Mathematics', date: '2026-08-10', day: 'Monday', session: 'Morning', timeSlot: '09:00 AM - 12:00 PM', maxMarks: 50 },
-          { id: 's6-2', subject: 'General Science', date: '2026-08-10', day: 'Monday', session: 'Afternoon', timeSlot: '02:00 PM - 05:00 PM', maxMarks: 50 },
-          { id: 's6-3', subject: 'English', date: '2026-08-11', day: 'Tuesday', session: 'Morning', timeSlot: '09:00 AM - 12:00 PM', maxMarks: 50 },
-          { id: 's6-4', subject: 'Social Studies', date: '2026-08-11', day: 'Tuesday', session: 'Afternoon', timeSlot: '02:00 PM - 05:00 PM', maxMarks: 50 }
-        ]
-      }
+const getDayFromIsoDate = (date: string): string => {
+  const parsed = new Date(`${date}T00:00:00`)
+  return Number.isNaN(parsed.getTime()) ? '' : parsed.toLocaleDateString('en-US', { weekday: 'long' })
+}
+
+const toAssessmentDef = (
+  assessment: AssessmentResponse,
+  academicYearNames: Record<number, string>,
+  classNames: Record<number, string>,
+  today: string
+): AssessmentDef => {
+  const classTimetables: ClassTimetableMap = {}
+  const classes = assessment.classes.map(classAssessment => {
+    const className = classNames[classAssessment.class_id] || `Class ${classAssessment.class_id}`
+    const scheduledSlots = classAssessment.subjects
+      .filter(subject => Boolean(subject.from_date))
+      .map(subject => ({
+        id: String(subject.class_section_subject_id),
+        subject: subject.subject_name,
+        date: subject.from_date!,
+        day: getDayFromIsoDate(subject.from_date!),
+        session: 'Morning' as const,
+        timeSlot: '09:00 AM - 12:00 PM',
+        maxMarks: assessment.max_marks,
+        roomNo: undefined,
+      }))
+    const scheduledSubjectIds = new Set(scheduledSlots.map(slot => slot.id))
+
+    classTimetables[className] = {
+      subjectsPool: classAssessment.subjects
+        .filter(subject => !scheduledSubjectIds.has(String(subject.class_section_subject_id)))
+        .map(subject => subject.subject_name),
+      scheduledSlots,
     }
-  },
-  {
-    id: 'A2',
-    name: 'SA1 - Summative Assessment 1',
-    academicYear: '2026 - 2027',
-    classes: ['1st Standard', '5th Standard', '8th Standard', '10th Standard'],
-    maxMarks: 100,
-    startDate: '2026-09-15',
-    endDate: '2026-09-25',
-    status: 'ongoing',
-    grades: [
-      { id: 'g1', grade: 'A+', fromMarks: 90, toMarks: 100, description: 'Outstanding' },
-      { id: 'g2', grade: 'A', fromMarks: 80, toMarks: 89, description: 'Excellent' },
-      { id: 'g3', grade: 'B+', fromMarks: 70, toMarks: 79, description: 'Very Good' },
-      { id: 'g4', grade: 'B', fromMarks: 60, toMarks: 69, description: 'Good' },
-      { id: 'g5', grade: 'C+', fromMarks: 50, toMarks: 59, description: 'Satisfactory' },
-      { id: 'g6', grade: 'C', fromMarks: 35, toMarks: 49, description: 'Pass' },
-      { id: 'g7', grade: 'F', fromMarks: 0, toMarks: 34, description: 'Fail' },
-    ],
-    classTimetables: {
-      '5th Standard': {
-        subjectsPool: ['Hindi / Regional'],
-        scheduledSlots: [
-          { id: 'sa1-5-1', subject: 'Mathematics', date: '2026-09-15', day: 'Tuesday', session: 'Morning', timeSlot: '09:00 AM - 12:00 PM', maxMarks: 100 },
-          { id: 'sa1-5-1b', subject: 'General Science', date: '2026-09-15', day: 'Tuesday', session: 'Afternoon', timeSlot: '02:00 PM - 05:00 PM', maxMarks: 100 },
-          { id: 'sa1-5-2', subject: 'English Language', date: '2026-09-17', day: 'Thursday', session: 'Morning', timeSlot: '09:00 AM - 12:00 PM', maxMarks: 100 },
-          { id: 'sa1-5-3', subject: 'Social Studies', date: '2026-09-17', day: 'Thursday', session: 'Afternoon', timeSlot: '02:00 PM - 05:00 PM', maxMarks: 100 }
-        ]
-      },
-      '10th Standard': {
-        subjectsPool: [],
-        scheduledSlots: [
-          { id: 'sa1-10-1', subject: 'Mathematics', date: '2026-09-15', day: 'Tuesday', session: 'Morning', timeSlot: '09:00 AM - 12:00 PM', maxMarks: 100 },
-          { id: 'sa1-10-2', subject: 'Physics', date: '2026-09-15', day: 'Tuesday', session: 'Afternoon', timeSlot: '02:00 PM - 05:00 PM', maxMarks: 100 },
-          { id: 'sa1-10-3', subject: 'Chemistry', date: '2026-09-17', day: 'Thursday', session: 'Morning', timeSlot: '09:00 AM - 12:00 PM', maxMarks: 100 },
-          { id: 'sa1-10-4', subject: 'Biology', date: '2026-09-17', day: 'Thursday', session: 'Afternoon', timeSlot: '02:00 PM - 05:00 PM', maxMarks: 100 }
-        ]
-      }
-    }
+
+    return className
+  })
+
+  let status: AssessmentDef['status'] = 'upcoming'
+  if (assessment.end_date && assessment.end_date < today) status = 'completed'
+  else if (assessment.start_date && assessment.start_date <= today) status = 'ongoing'
+
+  return {
+    id: String(assessment.assessment_id),
+    name: assessment.assessment_name,
+    academicYear: academicYearNames[assessment.academic_year_id] || `AY ${assessment.academic_year_id}`,
+    classes,
+    maxMarks: assessment.max_marks,
+    startDate: assessment.start_date || '',
+    endDate: assessment.end_date || '',
+    status,
+    grades: assessment.grades.map((grade, index) => ({
+      id: String(index + 1),
+      grade: grade.grade_name,
+      fromMarks: grade.from_num,
+      toMarks: grade.to_num,
+      description: grade.grade_description || '',
+    })),
+    classTimetables,
   }
-]
+}
+
+
 
 export default function ManageAssessments() {
-  const [assessments, setAssessments] = useState<AssessmentDef[]>(INITIAL_ASSESSMENTS)
+  const [assessments, setAssessments] = useState<AssessmentDef[]>([])
+  const [loadingAssessments, setLoadingAssessments] = useState(true)
   const [activeTab, setActiveTab] = useState<'definitions' | 'schedule'>('definitions')
 
   // Filter & Search State
   const [searchQuery, setSearchQuery] = useState('')
   const [filterAcademicYear, setFilterAcademicYear] = useState('ALL')
-  const [filterAssessmentId, setFilterAssessmentId] = useState('A2')
+  const [filterAssessmentId, setFilterAssessmentId] = useState('')
   const [selectedClassTab, setSelectedClassTab] = useState<string>('')
   // Overview Detail Modal State
   const [viewingOverviewAssessment, setViewingOverviewAssessment] = useState<AssessmentDef | null>(null)
 
-  // Dynamic Academic Years API state
-  const [academicYearsList, setAcademicYearsList] = useState<{ id: number; title: string }[]>([])
-
-  useEffect(() => {
-    const fetchAY = async () => {
-      try {
-        const res = await getAllAcademicYears()
-        const list = res.data || res.message || res
-        if (Array.isArray(list)) {
-          const mapped = list.map((ay: any) => {
-            const startYear = ay.from_timestamp ? new Date(ay.from_timestamp).getFullYear() : ''
-            const endYear = ay.to_timestamp ? new Date(ay.to_timestamp).getFullYear() : ''
-            const title = (startYear && endYear) ? `${startYear} - ${endYear}` : `AY ${ay.id}`
-            return { id: Number(ay.id), title }
-          })
-          setAcademicYearsList(mapped)
-        }
-      } catch (err) {
-        console.warn('Error fetching academic years:', err)
-      }
-    }
-    fetchAY()
-  }, [])
-
-  // Modal State for New/Edit Assessment
+  // Modal State for New/Edit Assessment — declared here so the useEffect below can reference them
   const [showModal, setShowModal] = useState(false)
   const [editingAssessmentId, setEditingAssessmentId] = useState<string | null>(null)
   const [newAcademicYear, setNewAcademicYear] = useState('2026 - 2027')
+  const [newAcademicYearId, setNewAcademicYearId] = useState<number | null>(null)
   const [newName, setNewName] = useState('')
   const [selectedClasses, setSelectedClasses] = useState<string[]>([])
+  const [selectedClassIds, setSelectedClassIds] = useState<number[]>([])
   const [maxMarks, setMaxMarks] = useState<number>(100)
   const [startDate, setStartDate] = useState<string>('2026-07-27')
   const [endDate, setEndDate] = useState<string>('2026-07-31')
+
+  // Dynamic Classes from API — filtered by selected academic year
+  const [classesFromApi, setClassesFromApi] = useState<{ id: number; label: string }[]>([])
+  const [loadingModalClasses, setLoadingModalClasses] = useState(false)
+
+  // Dynamic Academic Years API state
+  const [academicYearsList, setAcademicYearsList] = useState<{ id: number; title: string }[]>([])
+
+  // Fetch academic years on mount
+  useEffect(() => {
+    const initData = async () => {
+      setLoadingAssessments(true)
+      try {
+        // 1. Fetch academic years — build a local id→title map
+        const ayMap: { [id: number]: string } = {}
+        try {
+          const res = await getAllAcademicYears()
+          const list = res.data || res.message || res
+          if (Array.isArray(list)) {
+            const mapped = list.map((ay: any) => {
+              const startYear = ay.from_timestamp ? new Date(ay.from_timestamp).getFullYear() : ''
+              const endYear = ay.to_timestamp ? new Date(ay.to_timestamp).getFullYear() : ''
+              const title = (startYear && endYear) ? `${startYear} - ${endYear}` : `AY ${ay.id}`
+              ayMap[Number(ay.id)] = title
+              return { id: Number(ay.id), title }
+            })
+            setAcademicYearsList(mapped)
+          }
+        } catch (err) { console.warn('Error fetching academic years:', err) }
+
+        // 2. Fetch all classes — build a local id→name map
+        const classMap: { [id: number]: string } = {}
+        try {
+          const res = await getAllClasses()
+          const list = res.data || res.message || res
+          if (Array.isArray(list)) {
+            list.forEach((c: any) => {
+              classMap[Number(c.id)] = c.class_name || c.name || `Class ${c.id}`
+            })
+          }
+        } catch (err) { console.warn('Error fetching classes map:', err) }
+
+        // 3. Fetch assessments and map API response → AssessmentDef
+        const res = await getAllAssessments()
+        if (Array.isArray(res)) {
+          const today = new Date().toISOString().split('T')[0]
+          const mapped = res.map(assessment => toAssessmentDef(assessment, ayMap, classMap, today))
+          setAssessments(mapped)
+          if (mapped.length > 0) {
+            setFilterAssessmentId(mapped[0].id)
+          }
+        }
+      } catch (err) {
+        console.error('Error fetching assessments:', err)
+      } finally {
+        setLoadingAssessments(false)
+      }
+    }
+    initData()
+  }, [])
+
+  // When academic year changes in modal, fetch only the classes for that year
+  useEffect(() => {
+    if (!newAcademicYearId) {
+      setClassesFromApi([])
+      return
+    }
+    const fetchClassesForAY = async () => {
+      setLoadingModalClasses(true)
+      setClassesFromApi([])        // clear old list immediately
+      setSelectedClasses([])       // reset selections
+      setSelectedClassIds([])
+      try {
+        const res = await getClassSummaryByAcademicYear(newAcademicYearId)
+        const list = res.data || res.message || res
+        if (Array.isArray(list)) {
+          const mapped = list.map((c: any) => ({
+            id: Number(c.id),
+            label: c.name || c.class_name || `Class ${c.id}`
+          }))
+          setClassesFromApi(mapped)
+        }
+      } catch (err) {
+        console.warn('Error fetching classes for academic year:', err)
+        setClassesFromApi([])
+      } finally {
+        setLoadingModalClasses(false)
+      }
+    }
+    fetchClassesForAY()
+  }, [newAcademicYearId])
+
+
 
   // Date/Status helper to check if assessment is completed
   const isAssessmentCompleted = (assessment: AssessmentDef) => {
@@ -304,7 +360,7 @@ export default function ManageAssessments() {
   const [addAfternoonInModal, setAddAfternoonInModal] = useState<boolean>(false)
 
   // Current active assessment object
-  const activeAssessment = assessments.find(a => a.id === filterAssessmentId) || assessments[0]
+  const activeAssessment = assessments.find(a => a.id === filterAssessmentId) || assessments[0] || EMPTY_ASSESSMENT
   const isCurrentCompleted = isAssessmentCompleted(activeAssessment)
 
   // Ensure active class tab is valid when activeAssessment changes
@@ -328,20 +384,24 @@ export default function ManageAssessments() {
     setActiveTab('schedule')
   }
 
-  // Multi-select toggle helper for New Assessment
-  const toggleClassSelection = (cls: string) => {
-    if (selectedClasses.includes(cls)) {
-      setSelectedClasses(selectedClasses.filter(c => c !== cls))
+  // Multi-select toggle helper for New Assessment (name-based for display, id-based for API)
+  const toggleClassSelection = (cls: { id: number; label: string }) => {
+    if (selectedClasses.includes(cls.label)) {
+      setSelectedClasses(selectedClasses.filter(c => c !== cls.label))
+      setSelectedClassIds(selectedClassIds.filter(id => id !== cls.id))
     } else {
-      setSelectedClasses([...selectedClasses, cls])
+      setSelectedClasses([...selectedClasses, cls.label])
+      setSelectedClassIds([...selectedClassIds, cls.id])
     }
   }
 
   const handleSelectAllClasses = () => {
-    if (selectedClasses.length === AVAILABLE_CLASSES.length) {
+    if (selectedClassIds.length === classesFromApi.length) {
       setSelectedClasses([])
+      setSelectedClassIds([])
     } else {
-      setSelectedClasses([...AVAILABLE_CLASSES])
+      setSelectedClasses(classesFromApi.map(c => c.label))
+      setSelectedClassIds(classesFromApi.map(c => c.id))
     }
   }
 
@@ -363,8 +423,10 @@ export default function ManageAssessments() {
   const handleOpenNewModal = () => {
     setEditingAssessmentId(null)
     setNewName('')
-    setNewAcademicYear('2026 - 2027')
+    setNewAcademicYear(academicYearsList[0]?.title || '2026 - 2027')
+    setNewAcademicYearId(academicYearsList[0]?.id || null)
     setSelectedClasses([])
+    setSelectedClassIds([])
     setMaxMarks(100)
     setStartDate('2026-07-27')
     setEndDate('2026-07-31')
@@ -386,7 +448,15 @@ export default function ManageAssessments() {
     setEditingAssessmentId(assessment.id)
     setNewName(assessment.name)
     setNewAcademicYear(assessment.academicYear)
+    // Try to find the matching AY id
+    const matchedAY = academicYearsList.find(ay => ay.title === assessment.academicYear)
+    setNewAcademicYearId(matchedAY?.id || null)
     setSelectedClasses([...assessment.classes])
+    // Try to match class names to ids from API
+    const matchedIds = classesFromApi
+      .filter(c => assessment.classes.includes(c.label))
+      .map(c => c.id)
+    setSelectedClassIds(matchedIds)
     setMaxMarks(assessment.maxMarks)
     setStartDate(assessment.startDate)
     setEndDate(assessment.endDate)
@@ -395,23 +465,26 @@ export default function ManageAssessments() {
   }
 
   // Save New or Edited Assessment
-  const handleSaveAssessment = (e: React.FormEvent) => {
+  const handleSaveAssessment = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!newName.trim()) {
       alert('Please enter assessment name')
       return
     }
-    if (selectedClasses.length === 0) {
+    if (selectedClassIds.length === 0) {
       alert('Please select at least one class')
+      return
+    }
+    if (!newAcademicYearId) {
+      alert('Please select an academic year')
       return
     }
 
     if (editingAssessmentId) {
-      // UPDATE EXISTING ASSESSMENT
+      // UPDATE EXISTING ASSESSMENT (local state only for now)
       setAssessments(prev => prev.map(ass => {
         if (ass.id !== editingAssessmentId) return ass
 
-        // Retain existing class timetables, add empty timetables for newly added classes
         const updatedClassTimetables: ClassTimetableMap = { ...ass.classTimetables }
         selectedClasses.forEach(cls => {
           if (!updatedClassTimetables[cls]) {
@@ -439,62 +512,49 @@ export default function ManageAssessments() {
       return
     }
 
-    // CREATE NEW ASSESSMENT
-    const generatedSlots: ExamSlot[] = []
-    const start = new Date(startDate)
-    const end = new Date(endDate)
-
-    if (!isNaN(start.getTime()) && !isNaN(end.getTime()) && start <= end) {
-      let curr = new Date(start)
-      let count = 0
-      while (curr <= end && count < 30) {
-        const dateStr = curr.toISOString().split('T')[0]
-        const dayStr = curr.toLocaleDateString('en-US', { weekday: 'long' })
-
-        // Morning Session row by default
-        generatedSlots.push({
-          id: `slot-${Date.now()}-${count}-fn`,
-          subject: '',
-          date: dateStr,
-          day: dayStr,
-          session: 'Morning',
-          timeSlot: '09:00 AM - 12:00 PM',
-          maxMarks: maxMarks
-        })
-
-        curr.setDate(curr.getDate() + 1)
-        count++
-      }
+    // ── CREATE NEW ASSESSMENT via API ──
+    const payload = {
+      academic_year_id: newAcademicYearId,
+      assessment_name: newName.trim(),
+      max_marks: maxMarks,
+      start_date: startDate,
+      end_date: endDate,
+      school_class_id: selectedClassIds,
+      grades: gradeRules.map(g => ({
+        grade_name: g.grade,
+        from_num: g.fromMarks,
+        to_num: g.toMarks,
+        grade_description: g.description || ''
+      }))
     }
 
-    // Build initial per-class timetable map with generated rows
-    const newClassTimetables: ClassTimetableMap = {}
-    selectedClasses.forEach(cls => {
-      newClassTimetables[cls] = {
-        subjectsPool: DEFAULT_CLASS_SUBJECTS[cls] ? [...DEFAULT_CLASS_SUBJECTS[cls]] : ['Mathematics', 'Science', 'English'],
-        scheduledSlots: generatedSlots.map(s => ({ ...s, id: `${cls}-${s.id}` }))
+    try {
+      await createAssessment(payload)
+
+      // Add to local state so it shows up immediately
+      const createdItem: AssessmentDef = {
+        id: `A${Date.now()}`,
+        name: newName,
+        academicYear: newAcademicYear,
+        classes: selectedClasses,
+        maxMarks: maxMarks,
+        startDate: startDate,
+        endDate: endDate,
+        status: 'upcoming',
+        grades: [...gradeRules],
+        classTimetables: {}
       }
-    })
 
-    const createdItem: AssessmentDef = {
-      id: `A${Date.now()}`,
-      name: newName,
-      academicYear: newAcademicYear,
-      classes: selectedClasses,
-      maxMarks: maxMarks,
-      startDate: startDate,
-      endDate: endDate,
-      status: 'upcoming',
-      grades: [...gradeRules],
-      classTimetables: newClassTimetables
+      setAssessments([createdItem, ...assessments])
+      setFilterAssessmentId(createdItem.id)
+      if (selectedClasses.length > 0) setSelectedClassTab(selectedClasses[0])
+      setShowModal(false)
+      setNewName('')
+      setSelectedClasses([])
+      setSelectedClassIds([])
+    } catch (err: any) {
+      alert(`Failed to create assessment: ${err.message || 'Unknown error'}`)
     }
-
-    setAssessments([createdItem, ...assessments])
-    setFilterAssessmentId(createdItem.id)
-    setSelectedClassTab(selectedClasses[0])
-    setShowModal(false)
-    setNewName('')
-    setSelectedClasses([])
   }
 
   // ============================================================
@@ -899,7 +959,11 @@ export default function ManageAssessments() {
       {/* ===== OVERVIEW CARDS & DEFINITIONS (MAIN VIEW) ===== */}
       {activeTab === 'definitions' && (
         <div className="assessments-grid">
-          {filteredAssessments.length > 0 ? (
+          {loadingAssessments ? (
+            <div className="no-assessments-found-box">
+              <p>Loading assessments...</p>
+            </div>
+          ) : filteredAssessments.length > 0 ? (
             filteredAssessments.map(assessment => {
               const isCompleted = isAssessmentCompleted(assessment)
               const displayStatus = isCompleted ? 'completed' : assessment.status
@@ -1516,12 +1580,19 @@ export default function ManageAssessments() {
                       <label className="field-label">Academic Year <span className="req">*</span></label>
                       <select 
                         className="form-input" 
-                        value={newAcademicYear}
-                        onChange={e => setNewAcademicYear(e.target.value)}
+                        value={newAcademicYearId ?? ''}
+                        onChange={e => {
+                          const ayId = Number(e.target.value)
+                          setNewAcademicYearId(ayId)
+                          const ay = academicYearsList.find(a => a.id === ayId)
+                          setNewAcademicYear(ay?.title || '')
+                        }}
+                        required
                       >
-                        <option>2026 - 2027</option>
-                        <option>2025 - 2026</option>
-                        <option>2024 - 2025</option>
+                        <option value="" disabled>Select Academic Year...</option>
+                        {academicYearsList.map(ay => (
+                          <option key={ay.id} value={ay.id}>{ay.title}</option>
+                        ))}
                       </select>
                     </div>
 
@@ -1588,29 +1659,44 @@ export default function ManageAssessments() {
                       className="select-all-btn" 
                       onClick={handleSelectAllClasses}
                     >
-                      {selectedClasses.length === AVAILABLE_CLASSES.length ? 'Deselect All' : 'Select All'}
+                      {selectedClassIds.length === classesFromApi.length && classesFromApi.length > 0 ? 'Deselect All' : 'Select All'}
                     </button>
                   </div>
 
-                  <div className="classes-multiselect-grid" style={{ marginTop: '10px' }}>
-                    {AVAILABLE_CLASSES.map(cls => {
-                      const isSelected = selectedClasses.includes(cls)
-                      return (
-                        <div 
-                          key={cls} 
-                          className={`class-checkbox-pill ${isSelected ? 'selected' : ''}`}
-                          onClick={() => toggleClassSelection(cls)}
-                        >
-                          <input 
-                            type="checkbox" 
-                            checked={isSelected}
-                            onChange={() => {}}
-                          />
-                          <span>{cls}</span>
-                        </div>
-                      )
-                    })}
-                  </div>
+                  {loadingModalClasses ? (
+                    <p style={{ color: '#5F3568', fontSize: '13px', marginTop: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span style={{ display: 'inline-block', width: '14px', height: '14px', border: '2px solid #5F3568', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.6s linear infinite' }} />
+                      Loading classes for selected academic year...
+                    </p>
+                  ) : !newAcademicYearId ? (
+                    <p style={{ color: '#94a3b8', fontSize: '13px', marginTop: '10px', fontStyle: 'italic' }}>
+                      ← Please select an Academic Year first to see available classes.
+                    </p>
+                  ) : classesFromApi.length === 0 ? (
+                    <p style={{ color: '#ef4444', fontSize: '13px', marginTop: '10px' }}>
+                      No classes found for this academic year.
+                    </p>
+                  ) : (
+                    <div className="classes-multiselect-grid" style={{ marginTop: '10px' }}>
+                      {classesFromApi.map(cls => {
+                        const isSelected = selectedClassIds.includes(cls.id)
+                        return (
+                          <div 
+                            key={cls.id} 
+                            className={`class-checkbox-pill ${isSelected ? 'selected' : ''}`}
+                            onClick={() => toggleClassSelection(cls)}
+                          >
+                            <input 
+                              type="checkbox" 
+                              checked={isSelected}
+                              onChange={() => {}}
+                            />
+                            <span>{cls.label}</span>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 {/* SECTION 3: GRADE DETAILS / RANGE PRESETS */}

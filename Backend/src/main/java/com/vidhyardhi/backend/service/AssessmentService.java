@@ -37,6 +37,9 @@ public class AssessmentService {
     private ClassSectionSubjectRepository classSectionSubjectRepository;
 
     @Autowired
+    private TeacherSubjectMappingRepository teacherSubjectMappingRepository;
+
+    @Autowired
     private MapTimetableAssessmentRepository mapTimetableAssessmentRepository;
 
     @Transactional
@@ -126,7 +129,11 @@ public class AssessmentService {
                         ClassSectionSubject classSectionSubject = classSectionSubjectRepository.findById(tsr.getClassSectionSubjectId())
                                 .orElseThrow(() -> new AssessmentException(404, "ClassSectionSubject not found for ID: " + tsr.getClassSectionSubjectId()));
 
-                        // Find existing mapping or create
+                        // Resolve dates: from_date / to_date take priority over from_timestamp / to_timestamp
+                        Long resolvedFrom = tsr.resolvedFromTimestamp();
+                        Long resolvedTo   = tsr.resolvedToTimestamp();
+
+                        // Find existing mapping or create a new one
                         List<MapTimetableAssessment> existing = mapTimetableAssessmentRepository.findByAssessmentId(id);
                         Optional<MapTimetableAssessment> matched = existing.stream()
                                 .filter(m -> m.getSchoolClass().getId().equals(schoolClass.getId()) &&
@@ -135,18 +142,22 @@ public class AssessmentService {
 
                         if (matched.isPresent()) {
                             MapTimetableAssessment mta = matched.get();
-                            mta.setFromTimestamp(tsr.getFromTimestamp());
-                            mta.setToTimestamp(tsr.getToTimestamp());
-                            mta.setIsDeleted(false);
+                            // Update from/to dates if provided
+                            if (resolvedFrom != null) mta.setFromTimestamp(resolvedFrom);
+                            if (resolvedTo   != null) mta.setToTimestamp(resolvedTo);
+                            // Apply is_deleted if explicitly provided; default to false if not
+                            mta.setIsDeleted(tsr.getIsDeleted() != null ? tsr.getIsDeleted() : false);
                             mapTimetableAssessmentRepository.save(mta);
                         } else {
                             MapTimetableAssessment mta = new MapTimetableAssessment(
                                     assessment,
                                     schoolClass,
                                     classSectionSubject,
-                                    tsr.getFromTimestamp(),
-                                    tsr.getToTimestamp()
+                                    resolvedFrom,
+                                    resolvedTo
                             );
+                            // Honor is_deleted for new entries too (optional, defaults to false in entity)
+                            if (tsr.getIsDeleted() != null) mta.setIsDeleted(tsr.getIsDeleted());
                             mapTimetableAssessmentRepository.save(mta);
                         }
                     }
@@ -172,6 +183,7 @@ public class AssessmentService {
         return new ApiResponse(200, "assessment updated successfully");
     }
 
+    @Transactional(readOnly = true)
     public ApiResponse getAllAssessments() {
         List<Assessment> assessments = assessmentRepository.findByIsDeletedFalse();
         List<AssessmentResponseDto> responseList = new ArrayList<>();
@@ -187,29 +199,76 @@ public class AssessmentService {
                 dto.setAcademicYearId(assessment.getAcademicYear().getId());
             }
 
-            // Get mapped classes
+            // Get mapped classes for this assessment
             List<MappedAssessmentClass> mappedClasses = mappedAssessmentClassRepository.findByAssessmentId(assessment.getId());
             List<AssessmentResponseDto.ClassResponse> classResponses = new ArrayList<>();
 
-            // Get timetable mappings
-            List<MapTimetableAssessment> timetableList = mapTimetableAssessmentRepository.findByAssessmentIdAndIsDeletedFalse(assessment.getId());
-
             for (MappedAssessmentClass mc : mappedClasses) {
                 AssessmentResponseDto.ClassResponse cr = new AssessmentResponseDto.ClassResponse();
-                cr.setClassId(mc.getSchoolClass().getId());
+                Long classId = mc.getSchoolClass().getId();
+                cr.setClassId(classId);
 
-                List<AssessmentResponseDto.SubjectResponse> subjectResponses = timetableList.stream()
-                        .filter(t -> t.getSchoolClass().getId().equals(mc.getSchoolClass().getId()))
-                        .map(t -> {
-                            AssessmentResponseDto.SubjectResponse sr = new AssessmentResponseDto.SubjectResponse();
-                            if (t.getClassSectionSubject() != null && t.getClassSectionSubject().getSubject() != null) {
-                                sr.setSubjectId(t.getClassSectionSubject().getSubject().getId());
+                // Step 1: Fetch all active ClassSectionSubject records for this class_id
+                List<ClassSectionSubject> cssList = classSectionSubjectRepository.findBySchoolClassIdAndIsActiveTrue(classId);
+
+                List<AssessmentResponseDto.SubjectResponse> subjectResponses = new ArrayList<>();
+
+                for (ClassSectionSubject css : cssList) {
+                    AssessmentResponseDto.SubjectResponse sr = new AssessmentResponseDto.SubjectResponse();
+
+                    // Set class_section_subject_id
+                    sr.setClassSectionSubjectId(css.getId());
+
+                    // Step 2: Get subject details from class_section_subject -> subject
+                    Subject subject = css.getSubject();
+                    if (subject != null) {
+                        sr.setSubjectId(subject.getId());
+                        sr.setSubjectName(subject.getSubjectName());
+                    }
+
+                    // Step 3: Look up TeacherSubjectMapping by class_section_subject_id
+                    //         Then go teacher -> user to get the name
+                    List<TeacherSubjectMapping> tsmList = teacherSubjectMappingRepository.findByClassSectionSubjectId(css.getId());
+
+                    if (tsmList != null && !tsmList.isEmpty()) {
+                        // Prefer the active mapping
+                        TeacherSubjectMapping tsm = tsmList.stream()
+                                .filter(m -> Boolean.TRUE.equals(m.getIsActive()))
+                                .findFirst()
+                                .orElse(tsmList.get(0));
+
+                        Teacher teacher = tsm.getTeacher();
+                        if (teacher != null) {
+                            // Set teacher_id (primary key of teacher table)
+                            sr.setTeacherId(teacher.getId());
+
+                            // Get name from teacher -> user table
+                            User teacherUser = teacher.getUser();
+                            if (teacherUser != null) {
+                                String firstName = teacherUser.getFirstName() != null ? teacherUser.getFirstName() : "";
+                                String lastName = teacherUser.getLastName() != null ? teacherUser.getLastName() : "";
+                                sr.setTeacherName((firstName + " " + lastName).trim());
                             }
-                            sr.setFromTimestamp(t.getFromTimestamp());
-                            sr.setToTimestamp(t.getToTimestamp());
-                            return sr;
-                        })
-                        .collect(Collectors.toList());
+                        }
+                    }
+
+                    // Step 4: Look up MapTimetableAssessment for this assessment + CSS
+                    //         Only include from_date/to_date if the entry is NOT deleted
+                    List<MapTimetableAssessment> timetableList = mapTimetableAssessmentRepository.findByAssessmentId(assessment.getId());
+                    timetableList.stream()
+                            .filter(t -> t.getClassSectionSubject() != null
+                                    && t.getClassSectionSubject().getId().equals(css.getId())
+                                    && Boolean.FALSE.equals(t.getIsDeleted()))  // skip if is_deleted = true
+                            .findFirst()
+                            .ifPresent(t -> {
+                                sr.setFromDateFromEpochMs(t.getFromTimestamp());
+                                sr.setToDateFromEpochMs(t.getToTimestamp());
+                            });
+                    // If no active timetable entry found, from_date/to_date stay null
+                    // -> @JsonInclude(NON_NULL) on SubjectResponse will omit them from the JSON
+
+                    subjectResponses.add(sr);
+                }
 
                 cr.setSubjects(subjectResponses);
                 classResponses.add(cr);

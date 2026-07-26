@@ -472,6 +472,7 @@ public class SchoolClassService {
             return new SchoolClassResponseDto(
                     sc.getId(),
                     sc.getName(),
+                    ay != null ? ay.getId() : null,
                     from,
                     to,
                     sc.getIsSame(),
@@ -484,6 +485,58 @@ public class SchoolClassService {
                     nestedSections
             );
         }).collect(Collectors.toList());
+
+        return new ApiResponse(200, dtos);
+    }
+
+    public ApiResponse getSchoolClassSummary(Long academicYearId) {
+        List<SchoolClass> classes;
+        if (academicYearId != null) {
+            classes = schoolClassRepository.findByAcademicYearId(academicYearId);
+        } else {
+            classes = schoolClassRepository.findAll();
+        }
+
+        List<com.vidhyardhi.backend.dto.SchoolClassSummaryDto> dtos = classes.stream()
+                .map(sc -> new com.vidhyardhi.backend.dto.SchoolClassSummaryDto(
+                        sc.getId(),
+                        sc.getName()
+                ))
+                .collect(Collectors.toList());
+
+        return new ApiResponse(200, dtos);
+    }
+
+    public ApiResponse getSubjectsByClassId(Long classId) {
+        Optional<SchoolClass> schoolClassOpt = schoolClassRepository.findById(classId);
+        if (schoolClassOpt.isEmpty()) {
+            return new ApiResponse(404, "School class not found");
+        }
+
+        List<ClassSection> activeSections = classSectionRepository.findBySchoolClassIdAndIsActiveTrue(classId);
+        List<ClassSectionSubject> cssList;
+        if (!activeSections.isEmpty()) {
+            cssList = classSectionSubjectRepository.findByClassSectionInAndIsActiveTrue(activeSections);
+            if (cssList.isEmpty()) {
+                cssList = classSectionSubjectRepository.findBySchoolClassIdAndIsActiveTrue(classId);
+            }
+        } else {
+            cssList = classSectionSubjectRepository.findBySchoolClassIdAndIsActiveTrue(classId);
+        }
+
+        if (cssList.isEmpty()) {
+            cssList = classSectionSubjectRepository.findBySchoolClassId(classId);
+        }
+
+        List<com.vidhyardhi.backend.dto.SubjectResponseDto> dtos = cssList.stream()
+                .filter(css -> css.getSubject() != null)
+                .map(css -> new com.vidhyardhi.backend.dto.SubjectResponseDto(
+                        css.getSubject().getId(),
+                        css.getSubject().getSubjectName(),
+                        css.getSubject().getIsActive(),
+                        css.getId()
+                ))
+                .collect(Collectors.toList());
 
         return new ApiResponse(200, dtos);
     }

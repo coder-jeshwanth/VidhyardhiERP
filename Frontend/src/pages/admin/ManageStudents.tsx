@@ -79,11 +79,11 @@ const initialMockStudents: Student[] = []
 const emptyFormState = {
   first_name: '',
   last_name: '',
-  gender: 'female',
+  gender: '',
   date_of_birth: '',
   roll_no: '',
-  academic_year_id: 1,
-  school_class_id: 1,
+  academic_year_id: '' as unknown as number,
+  school_class_id: '' as unknown as number,
   class_section_id: 1,
   is_active: true,
   parent_option: 'father' as 'father' | 'mother' | 'guardian' | 'both',
@@ -571,7 +571,7 @@ export default function ManageStudents() {
     setEditingStudent(null)
     setFormData({
       ...emptyFormState,
-      school_class_id: selectedClassGroup ? selectedClassGroup.id : 1,
+      school_class_id: selectedClassGroup ? selectedClassGroup.id : ('' as unknown as number),
       class_section_id: selectedSectionGroup ? selectedSectionGroup.id : 1
     })
     setShowModal(true)
@@ -666,6 +666,26 @@ export default function ManageStudents() {
   }
 
   const handleSaveStudent = async () => {
+    if (!formData.academic_year_id) {
+      alert('Please select an Academic Year.')
+      return
+    }
+
+    if (!formData.school_class_id) {
+      alert('Please select a School Class.')
+      return
+    }
+
+    if (!formData.first_name.trim() || !formData.last_name.trim()) {
+      alert('Please enter First Name and Last Name.')
+      return
+    }
+
+    if (!formData.gender) {
+      alert('Please select a Gender.')
+      return
+    }
+
     const isBoth = formData.parent_option === 'both'
     const showFather = formData.parent_option === 'father' || formData.parent_option === 'both'
     const showMother = formData.parent_option === 'mother' || formData.parent_option === 'both'
@@ -1477,8 +1497,39 @@ export default function ManageStudents() {
             <div className="layout-modal-body" style={{ maxHeight: '72vh', overflowY: 'auto', padding: '24px' }}>
               <div className="user-form-grid">
                 
-                {/* Section 1: Student Information */}
-                <div className="form-section-title" style={{ marginTop: 0 }}>Student Information</div>
+                {/* Section 1: Academic Details Dropdowns */}
+                <div className="form-section-title" style={{ marginTop: 0 }}>Academic Details</div>
+
+                <div className="modal-form-group">
+                  <label style={{ color: '#1e293b', fontWeight: 600 }}>Academic Year *</label>
+                  <select 
+                    value={formData.academic_year_id}
+                    onChange={(e) => setFormData({...formData, academic_year_id: e.target.value ? Number(e.target.value) : ('' as any)})}
+                    required
+                  >
+                    <option value="">-- Select Academic Year --</option>
+                    {academicYearsList.map(ay => (
+                      <option key={ay.id} value={ay.id}>{ay.label}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="modal-form-group">
+                  <label style={{ color: '#1e293b', fontWeight: 600 }}>School Class *</label>
+                  <select 
+                    value={formData.school_class_id}
+                    onChange={(e) => setFormData({...formData, school_class_id: e.target.value ? Number(e.target.value) : ('' as any)})}
+                    required
+                  >
+                    <option value="">-- Select Class --</option>
+                    {classesList.map(c => (
+                      <option key={c.id} value={c.id}>{c.label}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Section 2: Student Information */}
+                <div className="form-section-title">Student Information</div>
 
                 <div className="modal-form-group">
                   <label style={{ color: '#1e293b', fontWeight: 600 }}>First Name *</label>
@@ -1505,7 +1556,9 @@ export default function ManageStudents() {
                   <select 
                     value={formData.gender}
                     onChange={(e) => setFormData({...formData, gender: e.target.value})}
+                    required
                   >
+                    <option value="">-- Select Gender --</option>
                     <option value="female">Female</option>
                     <option value="male">Male</option>
                     <option value="others">Others</option>
@@ -1529,33 +1582,6 @@ export default function ManageStudents() {
                     value={formData.roll_no}
                     onChange={(e) => setFormData({...formData, roll_no: e.target.value})}
                   />
-                </div>
-
-                {/* Section 2: Academic Details Dropdowns */}
-                <div className="form-section-title">Academic Details</div>
-
-                <div className="modal-form-group">
-                  <label style={{ color: '#1e293b', fontWeight: 600 }}>Academic Year *</label>
-                  <select 
-                    value={formData.academic_year_id}
-                    onChange={(e) => setFormData({...formData, academic_year_id: Number(e.target.value)})}
-                  >
-                    {academicYearsList.map(ay => (
-                      <option key={ay.id} value={ay.id}>{ay.label}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="modal-form-group">
-                  <label style={{ color: '#1e293b', fontWeight: 600 }}>School Class *</label>
-                  <select 
-                    value={formData.school_class_id}
-                    onChange={(e) => setFormData({...formData, school_class_id: Number(e.target.value)})}
-                  >
-                    {classesList.map(c => (
-                      <option key={c.id} value={c.id}>{c.label}</option>
-                    ))}
-                  </select>
                 </div>
 
                 {/* Section 3: Parent / Guardian Selection Options */}

@@ -43,4 +43,16 @@ public class SubjectController {
         ApiResponse response = subjectService.deleteSubject(id);
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
+
+    @GetMapping("/class/{classId}")
+    public ResponseEntity<ApiResponse> getSubjectsByClassId(@PathVariable Long classId) {
+        ApiResponse response = subjectService.getSubjectsByClassId(classId);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
+    @GetMapping("/by-class/{classId}")
+    public ResponseEntity<ApiResponse> getSubjectsByClassIdAlias(@PathVariable Long classId) {
+        ApiResponse response = subjectService.getSubjectsByClassId(classId);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
 }

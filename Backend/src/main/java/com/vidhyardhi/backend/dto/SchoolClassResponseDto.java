@@ -13,6 +13,9 @@ public class SchoolClassResponseDto {
     @JsonProperty("name")
     private String name;
 
+    @JsonProperty("academic_year_id")
+    private Long academicYearId;
+
     @JsonProperty("academic_year_from")
     private LocalDateTime academicYearFrom;
 
@@ -46,9 +49,10 @@ public class SchoolClassResponseDto {
 
     public SchoolClassResponseDto() {}
 
-    public SchoolClassResponseDto(Long id, String name, LocalDateTime academicYearFrom, LocalDateTime academicYearTo, Boolean isSame, Boolean hasSections, Long classTeacherId, String classTeacherName, List<String> sectionNames, List<String> subjects, List<SubjectDetailDto> subjectDetails, List<SectionDetailDto> sections) {
+    public SchoolClassResponseDto(Long id, String name, Long academicYearId, LocalDateTime academicYearFrom, LocalDateTime academicYearTo, Boolean isSame, Boolean hasSections, Long classTeacherId, String classTeacherName, List<String> sectionNames, List<String> subjects, List<SubjectDetailDto> subjectDetails, List<SectionDetailDto> sections) {
         this.id = id;
         this.name = name;
+        this.academicYearId = academicYearId;
         this.academicYearFrom = academicYearFrom;
         this.academicYearTo = academicYearTo;
         this.isSame = isSame;
@@ -66,6 +70,9 @@ public class SchoolClassResponseDto {
 
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
+
+    public Long getAcademicYearId() { return academicYearId; }
+    public void setAcademicYearId(Long academicYearId) { this.academicYearId = academicYearId; }
 
     public LocalDateTime getAcademicYearFrom() { return academicYearFrom; }
     public void setAcademicYearFrom(LocalDateTime academicYearFrom) { this.academicYearFrom = academicYearFrom; }

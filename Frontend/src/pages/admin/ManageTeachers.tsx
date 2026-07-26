@@ -3,17 +3,21 @@ import {
   Search, 
   Plus, 
   Edit2, 
-  Trash2, 
+  Trash2,
   X, 
   Users, 
   UserCheck,
   User,
   Filter,
   AlertTriangle,
-  TrendingUp
+  TrendingUp,
+  BookOpen,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react'
 import { getAllTeachers, createTeacher, updateTeacher, deleteTeacher } from '../../utils/teacher'
 import { getAllAcademicYears } from '../../utils/academicYear'
+import { getClassSummaryByAcademicYear, getSubjectsByClassId } from '../../utils/classesAndSubjects'
 import '../../styles/admin/ManageUsers.css'
 import '../../styles/admin/Teachers.css'
 
@@ -30,6 +34,14 @@ const parseLocalDateTimeField = (val: any): string => {
   return String(val)
 }
 
+export interface TeachingAssignment {
+  classId: string | number
+  className: string
+  subjectId: string | number
+  subjectName: string
+  availableSubjects?: { id: string | number; name: string }[]
+}
+
 export interface Teacher {
   id: string | number
   firstName: string
@@ -39,8 +51,10 @@ export interface Teacher {
   phone: string
   gender: string
   dateOfBirth: string
-  academicYearId: number
+  academicYearId?: number
+  academicYearFrom?: string
   academicYear: string
+  assignments?: TeachingAssignment[]
   status: 'active' | 'inactive'
 }
 
@@ -50,6 +64,15 @@ const formatGenderForBackend = (g?: string) => {
   if (val.includes('fem')) return 'female'
   if (val.includes('oth')) return 'others'
   return 'male'
+}
+
+const formatGenderForFrontend = (g?: string) => {
+  if (!g) return ''
+  const val = String(g).toLowerCase().trim()
+  if (val.includes('fem')) return 'Female'
+  if (val.includes('male')) return 'Male'
+  if (val.includes('oth')) return 'Others'
+  return ''
 }
 
 export default function ManageTeachers() {
@@ -63,6 +86,11 @@ export default function ManageTeachers() {
   // Academic Years API state
   const [academicYearsList, setAcademicYearsList] = useState<{ id: number; title: string }[]>([])
   const [selectedAcademicYearId, setSelectedAcademicYearId] = useState<string>('All')
+  const [currentPage, setCurrentPage] = useState(1)
+  const teachersPerPage = 7
+
+  // Additional dropdown lists for Teaching Assignments
+  const [availableClassesList, setAvailableClassesList] = useState<{ id: string | number; name: string }[]>([])
 
   // Modals state
   const [viewingTeacher, setViewingTeacher] = useState<Teacher | null>(null)
@@ -81,12 +109,122 @@ export default function ManageTeachers() {
   // Form State
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
-  const [gender, setGender] = useState('Male')
+  const [gender, setGender] = useState('')
   const [dateOfBirth, setDateOfBirth] = useState('')
-  const [academicYearId, setAcademicYearId] = useState<number>(1)
+  const [academicYearId, setAcademicYearId] = useState<number | ''>('')
   const [idNo, setIdNo] = useState('')
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
+  const [assignments, setAssignments] = useState<TeachingAssignment[]>([
+    { classId: '', className: '', subjectId: '', subjectName: '', availableSubjects: [] }
+  ])
+
+  // Fetch classes for specific academic year ID via GET /api/v1/admin/class-name/summary?academicYearId=X
+  const fetchClassesForAcademicYear = async (ayId: number | string): Promise<{ id: string | number; name: string }[]> => {
+    if (!ayId) {
+      setAvailableClassesList([])
+      return []
+    }
+    try {
+      const res = await getClassSummaryByAcademicYear(ayId)
+      const list = res.data || res.message || res
+      if (Array.isArray(list)) {
+        const mapped = list.map((c: any) => ({
+          id: c.id,
+          name: c.name || `Class ${c.id}`
+        }))
+        setAvailableClassesList(mapped)
+        return mapped
+      }
+    } catch (e) {
+      console.error('Error fetching class summary for AY:', e)
+    }
+    setAvailableClassesList([])
+    return []
+  }
+
+  // Handle Academic Year selection change
+  const handleAcademicYearChange = (newAyId: number | '') => {
+    setAcademicYearId(newAyId)
+    if (newAyId) {
+      fetchClassesForAcademicYear(newAyId)
+    } else {
+      setAvailableClassesList([])
+    }
+    setAssignments([{ classId: '', className: '', subjectId: '', subjectName: '', availableSubjects: [] }])
+  }
+
+  // Handle Class selection change in an assignment card
+  const handleClassChangeInAssignment = async (index: number, classId: string | number) => {
+    const selectedClassObj = availableClassesList.find(c => String(c.id) === String(classId))
+    const className = selectedClassObj ? selectedClassObj.name : ''
+
+    setAssignments(prev => {
+      const updated = [...prev]
+      updated[index] = {
+        ...updated[index],
+        classId: classId,
+        className: className,
+        subjectId: '',
+        subjectName: '',
+        availableSubjects: []
+      }
+      return updated
+    })
+
+    if (!classId) return
+
+    // Trigger API GET /api/v1/public/subject/by-class/{classId}
+    try {
+      const res = await getSubjectsByClassId(classId)
+      const list = res.message || res.data || res
+      if (Array.isArray(list)) {
+        const mappedSubs = list.map((s: any) => ({
+          id: s.class_section_subject_id || s.id,
+          subjectId: s.id,
+          classSectionSubjectId: s.class_section_subject_id || s.id,
+          name: s.subject_name || s.name || `Subject ${s.id}`
+        }))
+        setAssignments(prev => {
+          const updated = [...prev]
+          if (updated[index]) {
+            updated[index] = {
+              ...updated[index],
+              availableSubjects: mappedSubs
+            }
+          }
+          return updated
+        })
+      }
+    } catch (e) {
+      console.error('Error fetching subjects for class ID:', e)
+    }
+  }
+
+  // Handle Subject selection change in an assignment card
+  const handleSubjectChangeInAssignment = (index: number, subjectId: string | number) => {
+    setAssignments(prev => {
+      const updated = [...prev]
+      const curr = updated[index]
+      const selectedSubObj = curr.availableSubjects?.find(s => String(s.id) === String(subjectId))
+      updated[index] = {
+        ...curr,
+        subjectId: subjectId,
+        subjectName: selectedSubObj ? selectedSubObj.name : ''
+      }
+      return updated
+    })
+  }
+
+  const handleAddAssignment = () => {
+    setAssignments(prev => [...prev, { classId: '', className: '', subjectId: '', subjectName: '', availableSubjects: [] }])
+  }
+
+  const handleRemoveAssignment = (index: number) => {
+    if (assignments.length > 1) {
+      setAssignments(prev => prev.filter((_, i) => i !== index))
+    }
+  }
 
   // Fetch Academic Years & Teachers from Backend Database
   const fetchAcademicYearsData = async () => {
@@ -104,9 +242,9 @@ export default function ManageTeachers() {
         })
         setAcademicYearsList(mappedAy)
         if (mappedAy.length > 0) {
-          setAcademicYearId(mappedAy[0].id)
-          setPromoteFromAcademicYearId(mappedAy[0].id)
-          setPromoteTargetAcademicYearId(mappedAy[1]?.id || mappedAy[0].id)
+          const initialAyId = mappedAy[0].id
+          setPromoteFromAcademicYearId(initialAyId)
+          setPromoteTargetAcademicYearId(mappedAy[1]?.id || initialAyId)
         }
       }
     } catch (err) {
@@ -121,12 +259,24 @@ export default function ManageTeachers() {
       const list = res.data || res.message || res
       if (Array.isArray(list)) {
         const mapped: Teacher[] = list.map((item: any) => {
+          const mappedAssignments: TeachingAssignment[] = Array.isArray(item.school_class) && item.school_class.length > 0
+            ? item.school_class.map((sc: any) => ({
+                classId: sc.school_class_id || sc.class_id || '',
+                className: sc.class_name || `Class ${sc.school_class_id || ''}`,
+                subjectId: sc.class_section_subject_id || sc.subject_id || sc.id || '',
+                subjectName: sc.subject_name || '',
+                availableSubjects: []
+              }))
+            : []
+
+          const parsedAyId = item.academic_year_id ? Number(item.academic_year_id) : undefined
+
           return {
             id: item.teacher_id || item.user_id || item.id,
             userId: item.user_id || item.id,
             firstName: item.first_name || '',
             lastName: item.last_name || '',
-            gender: item.gender || 'Male',
+            gender: formatGenderForFrontend(item.gender),
             dateOfBirth: item.date_of_birth ? String(item.date_of_birth) : '',
             academicYear: (() => {
               const f = parseLocalDateTimeField(item.academic_year_from)
@@ -135,11 +285,12 @@ export default function ManageTeachers() {
               const y2 = t ? new Date(t).getFullYear() : ''
               return (y1 && y2) ? `${y1} - ${y2}` : '2025 - 2026'
             })(),
-            academicYearId: item.academic_year_id,
+            academicYearId: parsedAyId,
+            academicYearFrom: item.academic_year_from,
             idNo: item.id_no || `TCH-${item.teacher_id || item.id}`,
             phone: item.phone_number || '',
             email: item.email || '',
-            assignments: [],
+            assignments: mappedAssignments,
             status: item.is_active !== false ? 'active' : 'inactive'
           }
         })
@@ -164,35 +315,99 @@ export default function ManageTeachers() {
     setEditingTeacher(null)
     setFirstName('')
     setLastName('')
-    setGender('Male')
+    setGender('')
     setDateOfBirth('')
-    setAcademicYearId(academicYearsList[0]?.id || 1)
+    setAcademicYearId('')
+    setAvailableClassesList([])
     setIdNo('')
     setPhone('')
     setEmail('')
+    setAssignments([{ classId: '', className: '', subjectId: '', subjectName: '', availableSubjects: [] }])
     setFormError('')
     setShowModal(true)
   }
 
-  const handleEditClick = (teacher: Teacher, e?: React.MouseEvent) => {
+  const handleEditClick = async (teacher: Teacher, e?: React.MouseEvent) => {
     if (e) e.stopPropagation()
     setEditingTeacher(teacher)
     setFirstName(teacher.firstName)
     setLastName(teacher.lastName)
-    setGender(teacher.gender)
+    setGender(formatGenderForFrontend(teacher.gender))
     setDateOfBirth(teacher.dateOfBirth)
-    setAcademicYearId(teacher.academicYearId || academicYearsList[0]?.id || 1)
+
+    let ayId = teacher.academicYearId
+    if (!ayId && teacher.academicYearFrom) {
+      const f = parseLocalDateTimeField(teacher.academicYearFrom)
+      const year = f ? new Date(f).getFullYear() : null
+      if (year) {
+        const match = academicYearsList.find(ay => ay.title.includes(String(year)))
+        if (match) ayId = match.id
+      }
+    }
+    if (!ayId) ayId = academicYearsList[0]?.id || 1
+
+    setAcademicYearId(ayId)
+    const fetchedClasses = await fetchClassesForAcademicYear(ayId)
+
     setIdNo(teacher.idNo)
     setPhone(teacher.phone)
     setEmail(teacher.email)
+
+    const initialAssignments = (teacher.assignments && teacher.assignments.length > 0)
+      ? teacher.assignments
+      : [{ classId: '', className: '', subjectId: '', subjectName: '', availableSubjects: [] }]
+
+    // Ensure all assigned classes for this teacher are present in availableClassesList
+    const mergedClasses = [...fetchedClasses]
+    initialAssignments.forEach(assign => {
+      if (assign.classId && !mergedClasses.some(c => String(c.id) === String(assign.classId))) {
+        mergedClasses.push({
+          id: assign.classId,
+          name: assign.className || `Class ${assign.classId}`
+        })
+      }
+    })
+    setAvailableClassesList(mergedClasses)
+
+    const updatedAssignments = await Promise.all(
+      initialAssignments.map(async (assign) => {
+        if (assign.classId) {
+          try {
+            const res = await getSubjectsByClassId(assign.classId)
+            const list = res.message || res.data || res
+            if (Array.isArray(list)) {
+              const mappedSubs = list.map((s: any) => ({
+                id: s.class_section_subject_id || s.id,
+                subjectId: s.id,
+                classSectionSubjectId: s.class_section_subject_id || s.id,
+                name: s.subject_name || s.name || `Subject ${s.id}`
+              }))
+
+              const matchingSub = mappedSubs.find(
+                (s: any) =>
+                  String(s.id) === String(assign.subjectId) ||
+                  String(s.classSectionSubjectId) === String(assign.subjectId) ||
+                  String(s.subjectId) === String(assign.subjectId) ||
+                  (s.name && assign.subjectName && s.name.toLowerCase().trim() === assign.subjectName.toLowerCase().trim())
+              )
+              const selectedSubId = matchingSub ? String(matchingSub.id) : String(assign.subjectId || '')
+
+              return { ...assign, subjectId: selectedSubId, availableSubjects: mappedSubs }
+            }
+          } catch (err) {
+            console.error('Error loading subjects for edit assignment:', err)
+          }
+        }
+        return assign
+      })
+    )
+
+    setAssignments(updatedAssignments)
     setFormError('')
     setShowModal(true)
   }
 
-  const handleDeleteClick = (teacher: Teacher, e: React.MouseEvent) => {
-    e.stopPropagation()
-    setDeletingTeacher(teacher)
-  }
+
 
   const confirmDelete = async () => {
     if (deletingTeacher) {
@@ -266,8 +481,18 @@ export default function ManageTeachers() {
   const handleSaveTeacher = async (e: React.FormEvent) => {
     e.preventDefault()
 
+    if (!academicYearId) {
+      setFormError('Please select an Academic Year.')
+      return
+    }
+
     if (!firstName.trim() || !lastName.trim()) {
       setFormError('Please enter First Name and Last Name.')
+      return
+    }
+
+    if (!gender) {
+      setFormError('Please select a Gender.')
       return
     }
 
@@ -275,6 +500,22 @@ export default function ManageTeachers() {
       setFormError('Please enter Email Address.')
       return
     }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!emailRegex.test(email.trim())) {
+      setFormError('Please enter a valid Email Address (e.g. teacher@gmail.com).')
+      return
+    }
+
+    const cleanPhone = phone.replace(/\D/g, '')
+    if (phone.trim() && cleanPhone.length !== 10) {
+      setFormError('Phone number must be exactly 10 digits.')
+      return
+    }
+
+    const classSectionSubjectIds = assignments
+      .map(a => Number(a.subjectId))
+      .filter(id => Boolean(id) && !isNaN(id))
 
     const payload = {
       first_name: firstName.trim(),
@@ -284,7 +525,8 @@ export default function ManageTeachers() {
       phone_number: phone.trim(),
       email: email.trim(),
       id_no: idNo.trim() || undefined,
-      academic_year_id: Number(academicYearId) || (academicYearsList[0]?.id || 1),
+      academic_year_id: Number(academicYearId),
+      class_section_subject_id: classSectionSubjectIds,
       is_active: editingTeacher ? editingTeacher.status === 'active' : true
     }
 
@@ -301,9 +543,9 @@ export default function ManageTeachers() {
       setFormError(err?.message || 'Failed to save teacher in database.')
     }
   }
-
   const handleSearchExecute = () => {
     setAppliedSearchQuery(searchInputValue.trim())
+    setCurrentPage(1)
   }
 
   // Filtered List based on executed search & academic year dropdown
@@ -324,7 +566,6 @@ export default function ManageTeachers() {
       String(t.academicYearId) === String(selectedAcademicYearId) ||
       (selectedAYObj && t.academicYear && t.academicYear.trim() === selectedAYObj.title.trim())
 
-
     return matchesSearch && matchesAY
   })
 
@@ -339,10 +580,26 @@ export default function ManageTeachers() {
     return matchesAY && matchesSearch
   })
 
-  // Stats calculation
-  const totalTeachers = teachers.length
-  const activeTeachers = teachers.filter(t => t.status === 'active').length
-  const inactiveTeachers = teachers.filter(t => t.status === 'inactive').length
+  // Stats calculation based on selected Academic Year filter
+  const teachersForSelectedAY = teachers.filter(t => {
+    const selectedAYObj = academicYearsList.find(a => String(a.id) === String(selectedAcademicYearId))
+    return (
+      selectedAcademicYearId === 'All' || 
+      String(t.academicYearId) === String(selectedAcademicYearId) ||
+      (selectedAYObj && t.academicYear && t.academicYear.trim() === selectedAYObj.title.trim())
+    )
+  })
+
+  const totalTeachers = teachersForSelectedAY.length
+  const activeTeachers = teachersForSelectedAY.filter(t => t.status === 'active').length
+  const inactiveTeachers = teachersForSelectedAY.filter(t => t.status === 'inactive').length
+
+  // Pagination calculation
+  const totalTeacherPages = Math.ceil(filteredTeachers.length / teachersPerPage) || 1
+  const safeCurrentPage = Math.min(currentPage, totalTeacherPages)
+  const indexOfLastTeacher = safeCurrentPage * teachersPerPage
+  const indexOfFirstTeacher = indexOfLastTeacher - teachersPerPage
+  const currentTeachers = filteredTeachers.slice(indexOfFirstTeacher, indexOfLastTeacher)
 
   return (
     <div className="manage-users-container">
@@ -411,7 +668,10 @@ export default function ManageTeachers() {
             <Filter size={16} className="filter-icon" />
             <select 
               value={selectedAcademicYearId}
-              onChange={(e) => setSelectedAcademicYearId(e.target.value)}
+              onChange={(e) => {
+                setSelectedAcademicYearId(e.target.value)
+                setCurrentPage(1)
+              }}
               className="academic-filter-select"
             >
               <option value="All">All Academic Years</option>
@@ -438,7 +698,7 @@ export default function ManageTeachers() {
               <th>Teacher ID</th>
               <th>Email</th>
               <th>Phone</th>
-              <th>Academic Year</th>
+              {selectedAcademicYearId === 'All' && <th>Academic Year</th>}
               <th>Status</th>
               <th className="actions-cell">Actions</th>
             </tr>
@@ -446,12 +706,12 @@ export default function ManageTeachers() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={7} style={{ textAlign: 'center', padding: '36px', color: '#64748b' }}>
+                <td colSpan={selectedAcademicYearId === 'All' ? 7 : 6} style={{ textAlign: 'center', padding: '36px', color: '#64748b' }}>
                   Loading teachers from database...
                 </td>
               </tr>
-            ) : filteredTeachers.length > 0 ? (
-              filteredTeachers.map(teacher => (
+            ) : currentTeachers.length > 0 ? (
+              currentTeachers.map(teacher => (
                 <tr 
                   key={teacher.id} 
                   className="clickable-table-row"
@@ -468,9 +728,11 @@ export default function ManageTeachers() {
                   <td><span className="id-number-text">{teacher.idNo}</span></td>
                   <td>{teacher.email}</td>
                   <td>{teacher.phone || '-'}</td>
-                  <td>
-                    <span className="academic-year-badge">{teacher.academicYear}</span>
-                  </td>
+                  {selectedAcademicYearId === 'All' && (
+                    <td>
+                      <span className="academic-year-badge">{teacher.academicYear}</span>
+                    </td>
+                  )}
                   <td>
                     <button 
                       className={`toggle-switch-btn ${teacher.status === 'active' ? 'active' : 'inactive'}`}
@@ -498,16 +760,13 @@ export default function ManageTeachers() {
                       <button className="user-action-btn edit" title="Edit Teacher" onClick={(e) => handleEditClick(teacher, e)}>
                         <Edit2 size={14} />
                       </button>
-                      <button className="user-action-btn delete" title="Delete Teacher" onClick={(e) => handleDeleteClick(teacher, e)}>
-                        <Trash2 size={14} />
-                      </button>
                     </div>
                   </td>
                 </tr>
               ))
             ) : (
               <tr>
-                <td colSpan={7} style={{ textAlign: 'center', padding: '36px', color: '#64748b' }}>
+                <td colSpan={selectedAcademicYearId === 'All' ? 7 : 6} style={{ textAlign: 'center', padding: '36px', color: '#64748b' }}>
                   No teachers found matching your search.
                 </td>
               </tr>
@@ -515,6 +774,56 @@ export default function ManageTeachers() {
           </tbody>
         </table>
       </div>
+
+      {/* Teachers Table Pagination */}
+      {filteredTeachers.length > 0 && (
+        <div className="users-pagination" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '20px', padding: '12px 16px', background: '#fff', borderRadius: '10px', border: '1px solid rgba(0,0,0,0.06)' }}>
+          <div style={{ fontSize: '13.5px', color: '#64748b' }}>
+            Showing {indexOfFirstTeacher + 1} to {Math.min(indexOfLastTeacher, filteredTeachers.length)} of {filteredTeachers.length} teachers
+          </div>
+
+          {totalTeacherPages > 1 && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <button 
+                disabled={safeCurrentPage === 1}
+                onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '6px 12px', borderRadius: '6px', border: '1px solid #e2e8f0', background: safeCurrentPage === 1 ? '#f8fafc' : '#ffffff', cursor: safeCurrentPage === 1 ? 'not-allowed' : 'pointer', fontSize: '13px', color: '#475569' }}
+              >
+                <ChevronLeft size={16} />
+                <span>Previous</span>
+              </button>
+
+              {Array.from({ length: totalTeacherPages }, (_, i) => i + 1).map(pageNum => (
+                <button
+                  key={pageNum}
+                  onClick={() => setCurrentPage(pageNum)}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: '6px',
+                    border: pageNum === safeCurrentPage ? '1px solid #5F3568' : '1px solid #e2e8f0',
+                    background: pageNum === safeCurrentPage ? '#5F3568' : '#ffffff',
+                    color: pageNum === safeCurrentPage ? '#ffffff' : '#475569',
+                    fontWeight: pageNum === safeCurrentPage ? 600 : 400,
+                    cursor: 'pointer',
+                    fontSize: '13px'
+                  }}
+                >
+                  {pageNum}
+                </button>
+              ))}
+
+              <button 
+                disabled={safeCurrentPage === totalTeacherPages}
+                onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalTeacherPages))}
+                style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '6px 12px', borderRadius: '6px', border: '1px solid #e2e8f0', background: safeCurrentPage === totalTeacherPages ? '#f8fafc' : '#ffffff', cursor: safeCurrentPage === totalTeacherPages ? 'not-allowed' : 'pointer', fontSize: '13px', color: '#475569' }}
+              >
+                <span>Next</span>
+                <ChevronRight size={16} />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* VIEW TEACHER SIDE DRAWER */}
       {viewingTeacher && (
@@ -580,19 +889,24 @@ export default function ManageTeachers() {
       {/* ADD / EDIT TEACHER MODAL */}
       {showModal && (
         <div className="layout-modal-overlay">
-          <div className="layout-modal-card teacher-modal-card" style={{ maxWidth: '860px' }} onClick={e => e.stopPropagation()}>
-            <div className="layout-modal-header">
-              <div className="modal-header-title">
-                <User size={20} className="header-icon" />
-                <h3>{editingTeacher ? 'Edit Teacher' : 'Add New Teacher'}</h3>
+          <div className="layout-modal-card teacher-modal-card" style={{ maxWidth: '920px', borderRadius: '14px', overflow: 'hidden' }} onClick={e => e.stopPropagation()}>
+            <div className="layout-modal-header" style={{ background: '#5F3568', color: '#ffffff', padding: '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div className="modal-header-title" style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#ffffff' }}>
+                <Users size={20} className="header-icon" style={{ color: '#ffffff' }} />
+                <h3 style={{ margin: 0, color: '#ffffff', fontSize: '18px', fontWeight: 600 }}>{editingTeacher ? 'Edit Teacher' : 'Add New Teacher'}</h3>
               </div>
-              <button className="layout-modal-close" onClick={() => setShowModal(false)}>
+              <button 
+                type="button" 
+                className="layout-modal-close" 
+                onClick={() => setShowModal(false)}
+                style={{ background: 'rgba(255, 255, 255, 0.2)', border: 'none', color: '#ffffff', borderRadius: '50%', width: '30px', height: '30px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+              >
                 <X size={18} />
               </button>
             </div>
 
             <form onSubmit={handleSaveTeacher}>
-              <div className="layout-modal-body" style={{ maxHeight: '76vh', overflowY: 'auto' }}>
+              <div className="layout-modal-body" style={{ padding: '24px', maxHeight: '76vh', overflowY: 'auto' }}>
                 {formError && (
                   <div className="form-error-alert" style={{ marginBottom: '16px' }}>
                     <AlertTriangle size={16} />
@@ -600,116 +914,206 @@ export default function ManageTeachers() {
                   </div>
                 )}
 
-                <div className="user-form-grid">
-                  <div className="form-section-title" style={{ marginTop: 0 }}>Basic Personal Information</div>
+                <div className="teacher-modal-grid">
+                  {/* Left Column: Personal Information */}
+                  <div className="teacher-modal-left-col">
+                    <h4 className="section-subtitle" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: 700, color: '#5F3568', margin: '0 0 16px 0' }}>
+                      <User size={18} /> Personal Information
+                    </h4>
 
-                  <div className="form-row two-cols">
-                    <div className="form-group">
-                      <label className="form-label">First Name <span className="req">*</span></label>
-                      <input 
-                        type="text" 
-                        placeholder="e.g. Jane"
-                        value={firstName}
-                        onChange={(e) => setFirstName(e.target.value)}
-                        required
-                        className="form-input"
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label className="form-label">Last Name <span className="req">*</span></label>
-                      <input 
-                        type="text" 
-                        placeholder="e.g. Smith"
-                        value={lastName}
-                        onChange={(e) => setLastName(e.target.value)}
-                        required
-                        className="form-input"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="form-row three-cols">
-                    <div className="form-group">
-                      <label className="form-label">Gender <span className="req">*</span></label>
-                      <select 
-                        value={gender} 
-                        onChange={(e) => setGender(e.target.value)}
-                        className="form-input"
-                      >
-                        <option value="Male">Male</option>
-                        <option value="Female">Female</option>
-                      </select>
-                    </div>
-
-                    <div className="form-group">
-                      <label className="form-label">Date of Birth</label>
-                      <input 
-                        type="date" 
-                        value={dateOfBirth}
-                        onChange={(e) => setDateOfBirth(e.target.value)}
-                        className="form-input"
-                      />
-                    </div>
-
-                    <div className="form-group">
-                      <label className="form-label">Academic Year <span className="req">*</span></label>
+                    {/* Academic Year - FIRST FIELD */}
+                    <div className="teacher-form-group">
+                      <label className="teacher-form-label">Academic Year <span className="req">*</span></label>
                       <select 
                         value={academicYearId} 
-                        onChange={(e) => setAcademicYearId(Number(e.target.value))}
-                        className="form-input"
+                        onChange={(e) => handleAcademicYearChange(e.target.value ? Number(e.target.value) : '')}
+                        className="teacher-form-input"
+                        required
                       >
+                        <option value="">-- Select Academic Year --</option>
                         {academicYearsList.map(ay => (
                           <option key={ay.id} value={ay.id}>{ay.title}</option>
                         ))}
                       </select>
                     </div>
-                  </div>
 
-                  <div className="form-section-title">Account & Contact Details</div>
-
-                  <div className="form-row three-cols">
-                    <div className="form-group">
-                      <label className="form-label">Teacher ID No (Optional)</label>
+                    {/* First Name */}
+                    <div className="teacher-form-group">
+                      <label className="teacher-form-label">First Name <span className="req">*</span></label>
                       <input 
                         type="text" 
-                        placeholder="Auto-generated if empty"
+                        placeholder="Enter first name"
+                        value={firstName}
+                        onChange={(e) => setFirstName(e.target.value)}
+                        required
+                        className="teacher-form-input"
+                      />
+                    </div>
+
+                    {/* Last Name */}
+                    <div className="teacher-form-group">
+                      <label className="teacher-form-label">Last Name <span className="req">*</span></label>
+                      <input 
+                        type="text" 
+                        placeholder="Enter last name"
+                        value={lastName}
+                        onChange={(e) => setLastName(e.target.value)}
+                        required
+                        className="teacher-form-input"
+                      />
+                    </div>
+
+                    {/* Gender */}
+                    <div className="teacher-form-group">
+                      <label className="teacher-form-label">Gender <span className="req">*</span></label>
+                      <select 
+                        value={gender} 
+                        onChange={(e) => setGender(e.target.value)}
+                        className="teacher-form-input"
+                        required
+                      >
+                        <option value="">-- Select Gender --</option>
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                        <option value="Others">Others</option>
+                      </select>
+                    </div>
+
+                    {/* Date of Birth */}
+                    <div className="teacher-form-group">
+                      <label className="teacher-form-label">Date of Birth</label>
+                      <input 
+                        type="date" 
+                        value={dateOfBirth}
+                        onChange={(e) => setDateOfBirth(e.target.value)}
+                        className="teacher-form-input"
+                      />
+                    </div>
+
+                    {/* ID No */}
+                    <div className="teacher-form-group">
+                      <label className="teacher-form-label">ID No</label>
+                      <input 
+                        type="text" 
+                        placeholder="e.g. TCH-105 (Auto-generated if blank)"
                         value={idNo}
                         onChange={(e) => setIdNo(e.target.value)}
-                        className="form-input"
+                        className="teacher-form-input"
                       />
                     </div>
 
-                    <div className="form-group">
-                      <label className="form-label">Phone Number</label>
+                    {/* Phone Number */}
+                    <div className="teacher-form-group">
+                      <label className="teacher-form-label">Phone Number</label>
                       <input 
                         type="text" 
-                        placeholder="e.g. +91 9876543210"
+                        placeholder="e.g. 9876543210"
                         value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        className="form-input"
+                        onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                        className="teacher-form-input"
                       />
+                      {phone && phone.replace(/\D/g, '').length !== 10 && (
+                        <span style={{ color: '#ef4444', fontSize: '12px', marginTop: '4px', display: 'block' }}>
+                          Phone number must be exactly 10 digits ({phone.replace(/\D/g, '').length}/10)
+                        </span>
+                      )}
                     </div>
 
-                    <div className="form-group">
-                      <label className="form-label">Email Address <span className="req">*</span></label>
+                    {/* Email */}
+                    <div className="teacher-form-group">
+                      <label className="teacher-form-label">Email <span className="req">*</span></label>
                       <input 
                         type="email" 
-                        placeholder="teacher@vidhyardhi.edu"
+                        placeholder="e.g. teacher@vidhyardhi.edu"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         required
-                        className="form-input"
+                        className="teacher-form-input"
                       />
+                      {email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && (
+                        <span style={{ color: '#ef4444', fontSize: '12px', marginTop: '4px', display: 'block' }}>
+                          Please enter a valid email address (e.g. teacher@gmail.com)
+                        </span>
+                      )}
                     </div>
+                  </div>
+
+                  {/* Right Column: Select Subjects & Class Assignments */}
+                  <div className="teacher-modal-right-col">
+                    <h4 className="section-subtitle" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: 700, color: '#5F3568', margin: '0 0 16px 0' }}>
+                      <BookOpen size={18} /> Select Subjects & Class Assignments
+                    </h4>
+
+                    {assignments.map((item, idx) => (
+                      <div className="assignment-card" key={idx} style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '16px', marginBottom: '14px', boxShadow: '0 1px 3px rgba(0,0,0,0.03)' }}>
+                        <div className="assignment-card-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', borderBottom: '1px solid #f1f5f9', paddingBottom: '8px' }}>
+                          <span className="assignment-card-title" style={{ fontSize: '13.5px', fontWeight: 700, color: '#5F3568' }}>
+                            Teaching Assignment #{idx + 1}
+                          </span>
+                          {assignments.length > 1 && (
+                            <button 
+                              type="button" 
+                              className="remove-assignment-btn" 
+                              onClick={() => handleRemoveAssignment(idx)}
+                              title="Remove assignment"
+                              style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '4px' }}
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Class Name */}
+                        <div className="teacher-form-group" style={{ marginBottom: '12px' }}>
+                          <label className="teacher-form-label">Class Name <span className="req">*</span></label>
+                          <select 
+                            value={String(item.classId || '')}
+                            onChange={(e) => handleClassChangeInAssignment(idx, e.target.value)}
+                            className="teacher-form-input"
+                          >
+                            <option value="">-- Select Class --</option>
+                            {availableClassesList.map(cls => (
+                              <option key={cls.id} value={String(cls.id)}>{cls.name}</option>
+                            ))}
+                          </select>
+                        </div>
+
+                        {/* Subject */}
+                        <div className="teacher-form-group">
+                          <label className="teacher-form-label">Subject <span className="req">*</span></label>
+                          <select 
+                            value={String(item.subjectId || '')}
+                            onChange={(e) => handleSubjectChangeInAssignment(idx, e.target.value)}
+                            className="teacher-form-input"
+                            disabled={!item.classId}
+                          >
+                            <option value="">{item.classId ? '-- Select Subject --' : '-- Select Class First --'}</option>
+                            {item.availableSubjects && item.availableSubjects.map(sub => (
+                              <option key={sub.id} value={String(sub.id)}>{sub.name}</option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    ))}
+
+                    <button 
+                      type="button" 
+                      className="add-assignment-btn"
+                      onClick={handleAddAssignment}
+                      style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '10px 16px', border: '1.5px dashed #5F3568', borderRadius: '10px', backgroundColor: 'rgba(95, 53, 104, 0.04)', color: '#5F3568', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', width: '100%', marginTop: '4px' }}
+                    >
+                      <Plus size={16} />
+                      <span>Add Another Teaching Assignment</span>
+                    </button>
                   </div>
                 </div>
               </div>
 
-              <div className="layout-modal-footer">
-                <button type="button" className="modal-cancel-btn" onClick={() => setShowModal(false)}>
+              <div className="layout-modal-footer" style={{ background: '#f8fafc', padding: '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '12px', borderTop: '1px solid #e2e8f0' }}>
+                <button type="button" className="modal-cancel-btn" onClick={() => setShowModal(false)} style={{ padding: '9px 20px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#475569', fontWeight: 600, fontSize: '13.5px', cursor: 'pointer' }}>
                   Cancel
                 </button>
-                <button type="submit" className="modal-submit-btn">
+                <button type="submit" className="modal-submit-btn" style={{ padding: '9px 24px', borderRadius: '8px', border: 'none', background: '#5F3568', color: '#ffffff', fontWeight: 600, fontSize: '13.5px', cursor: 'pointer' }}>
                   {editingTeacher ? 'Update Teacher' : 'Create Teacher'}
                 </button>
               </div>

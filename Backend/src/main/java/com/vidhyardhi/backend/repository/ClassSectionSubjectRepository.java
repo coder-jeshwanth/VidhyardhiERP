@@ -15,4 +15,5 @@ public interface ClassSectionSubjectRepository extends JpaRepository<ClassSectio
     List<ClassSectionSubject> findByTeacherId(Long teacherId);
     List<ClassSectionSubject> findBySchoolClassId(Long classId);
     List<ClassSectionSubject> findBySchoolClassIdAndIsActiveTrue(Long classId);
+    List<ClassSectionSubject> findBySubjectIdIn(List<Long> subjectIds);
 }

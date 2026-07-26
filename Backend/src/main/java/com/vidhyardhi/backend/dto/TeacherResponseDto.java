@@ -74,7 +74,7 @@ public class TeacherResponseDto {
     }
 
     public TeacherResponseDto(Long userId, Long teacherId, String firstName, String lastName, Gender gender, LocalDate dateOfBirth, 
-                              String phoneNumber, String email, String idNo, LocalDateTime academicYearFrom, LocalDateTime academicYearTo,
+                              String phoneNumber, String email, String idNo, Long academicYearId, LocalDateTime academicYearFrom, LocalDateTime academicYearTo,
                               List<TeacherSubjectMappingDto> schoolClass, Boolean isActive) {
         this.userId = userId;
         this.teacherId = teacherId;
@@ -85,6 +85,7 @@ public class TeacherResponseDto {
         this.phoneNumber = phoneNumber;
         this.email = email;
         this.idNo = idNo;
+        this.academicYearId = academicYearId;
         this.academicYearFrom = academicYearFrom;
         this.academicYearTo = academicYearTo;
         this.schoolClass = schoolClass;

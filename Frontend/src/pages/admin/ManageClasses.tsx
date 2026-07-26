@@ -3,7 +3,6 @@ import {
   Search, 
   Plus, 
   Edit2, 
-  Trash2, 
   X, 
   AlertTriangle, 
   BookOpen, 
@@ -60,6 +59,7 @@ export interface TeacherOption {
   id: string
   name: string
   email: string
+  academic_year_id?: number
 }
 
 export interface StudentRecord {
@@ -334,10 +334,9 @@ export default function ManageClasses() {
   const [showModal, setShowModal] = useState(false)
   const [editingClass, setEditingClass] = useState<ClassData | null>(null)
   const [deletingClass, setDeletingClass] = useState<ClassData | null>(null)
-
   // Form State
   const [className, setClassName] = useState('')
-  const [academicYearId, setAcademicYearId] = useState<number>(1)
+  const [academicYearId, setAcademicYearId] = useState<number | ''>('')
   const [noSectionTeacher, setNoSectionTeacher] = useState<string>('')
   const [globalSubjects, setGlobalSubjects] = useState<string[]>([])
   const [formError, setFormError] = useState('')
@@ -361,7 +360,6 @@ export default function ManageClasses() {
           return { id: Number(ay.id), title }
         })
         setAcademicYearsList(mappedAy)
-        if (mappedAy.length > 0) setAcademicYearId(mappedAy[0].id)
       }
 
       // 2. Fetch Teachers from Database
@@ -371,8 +369,9 @@ export default function ManageClasses() {
         if (Array.isArray(teachData)) {
           const mappedTeach: TeacherOption[] = teachData.map((t: any) => ({
             id: String(t.teacher_id || t.user_id || t.id),
-            name: `${t.first_name || ''} ${t.last_name || ''}`.trim() || 'Teacher',
-            email: t.email || ''
+            name: `${t.first_name || ''} ${t.last_name || ''}`.trim() || t.teacher_name || 'Teacher',
+            email: t.email || '',
+            academic_year_id: t.academic_year_id ? Number(t.academic_year_id) : undefined
           }))
           setTeachersList(mappedTeach)
         }
@@ -407,7 +406,6 @@ export default function ManageClasses() {
         console.error('Failed to fetch students for class student counts:', e)
       }
 
-
       // 5. Fetch Classes from Database
       const clsRes = await getAllClasses()
       const clsData = clsRes.data || clsRes.message || clsRes
@@ -426,10 +424,12 @@ export default function ManageClasses() {
 
           const countForClass = allStudentsList.filter((s: any) => Number(s.school_class_id) === Number(item.id)).length
 
+          const parsedAyId = Number(item.academic_year_id || item.academicYearId || item.academic_year?.id || 1)
+
           return {
             id: item.id,
             name: item.name || `Class ${item.id}`,
-            academic_year_id: item.academic_year_id || 1,
+            academic_year_id: parsedAyId,
             academic_year_title: ayTitle || '2025 - 2026',
             is_same: true,
             section_names: ['General'],
@@ -461,7 +461,7 @@ export default function ManageClasses() {
   const handleOpenAddModal = () => {
     setEditingClass(null)
     setClassName('')
-    setAcademicYearId(academicYearsList[0]?.id || 1)
+    setAcademicYearId('')
     setNoSectionTeacher('')
     setGlobalSubjects([])
     setFormError('')
@@ -472,17 +472,14 @@ export default function ManageClasses() {
     e.stopPropagation()
     setEditingClass(cls)
     setClassName(cls.name)
-    setAcademicYearId(cls.academic_year_id)
+    setAcademicYearId(Number(cls.academic_year_id))
     setNoSectionTeacher(cls.sections[0]?.class_teacher || '')
     setGlobalSubjects(Array.from(new Set(cls.subjects || [])))
     setFormError('')
     setShowModal(true)
   }
 
-  const handleDeleteClick = (cls: ClassData, e: React.MouseEvent) => {
-    e.stopPropagation()
-    setDeletingClass(cls)
-  }
+
 
   const confirmDelete = async () => {
     if (deletingClass) {
@@ -531,6 +528,11 @@ export default function ManageClasses() {
   const handleSaveClass = async (e: React.FormEvent) => {
     e.preventDefault()
 
+    if (!academicYearId) {
+      setFormError('Please select an Academic Year.')
+      return
+    }
+
     if (!className.trim()) {
       setFormError('Please enter a Class Name.')
       return
@@ -547,10 +549,11 @@ export default function ManageClasses() {
 
     const payload = {
       name: className.trim(),
-      academic_year_id: selectedAY ? selectedAY.id : (academicYearId || academicYearsList[0]?.id || 1),
+      academic_year_id: selectedAY ? selectedAY.id : Number(academicYearId),
       is_same: true,
-
+      has_sections: false,
       subjects: globalSubjects,
+      teacher_id: classTeacherId,
       class_teacher_id: classTeacherId
     }
 
@@ -573,6 +576,12 @@ export default function ManageClasses() {
   const removeGlobalSubject = (sub: string) => {
     setGlobalSubjects(globalSubjects.filter(s => s !== sub))
   }
+
+  // Filtered Teachers for Add/Edit Class Modal based on selected Academic Year in the modal
+  const filteredTeachersForClassModal = teachersList.filter(t => {
+    if (!academicYearId) return true
+    return t.academic_year_id ? Number(t.academic_year_id) === Number(academicYearId) : true
+  })
 
   // Filtered List based on Search & Academic Year Dropdown
   const filteredClasses = classes.filter(c => {
@@ -608,9 +617,20 @@ export default function ManageClasses() {
   const indexOfFirstStudent = indexOfLastStudent - studentsPerPage
   const currentStudents = filteredStudents.slice(indexOfFirstStudent, indexOfLastStudent)
 
-  const totalClasses = classes.length
-  const totalSubjects = availableSubjects.length
-  const totalStudents = classes.reduce((acc, cls) => acc + (cls.studentCount || (cls.sections[0]?.student_count || 0)), 0)
+  const classesForSelectedAY = classes.filter(c => {
+    const selectedAYObj = academicYearsList.find(a => String(a.id) === String(academicYearFilter))
+    return (
+      academicYearFilter === 'All' || 
+      String(c.academic_year_id) === String(academicYearFilter) ||
+      (selectedAYObj && c.academic_year_title && c.academic_year_title.trim() === selectedAYObj.title.trim())
+    )
+  })
+
+  const totalClasses = classesForSelectedAY.length
+  const totalSubjects = academicYearFilter === 'All'
+    ? availableSubjects.length
+    : Array.from(new Set(classesForSelectedAY.flatMap(cls => cls.subjects || []))).length
+  const totalStudents = classesForSelectedAY.reduce((acc, cls) => acc + (cls.studentCount || (cls.sections[0]?.student_count || 0)), 0)
 
   return (
     <div className="manage-users-container">
@@ -880,9 +900,6 @@ export default function ManageClasses() {
                             <button className="user-action-btn edit" title="Edit Class" onClick={(e) => handleEditClick(cls, e)}>
                               <Edit2 size={14} />
                             </button>
-                            <button className="user-action-btn delete" title="Delete Class" onClick={(e) => handleDeleteClick(cls, e)}>
-                              <Trash2 size={14} />
-                            </button>
                           </div>
                         </td>
                       </tr>
@@ -932,9 +949,11 @@ export default function ManageClasses() {
                       <label className="class-form-label">Academic Year <span className="req">*</span></label>
                       <select 
                         value={academicYearId}
-                        onChange={(e) => setAcademicYearId(Number(e.target.value))}
+                        onChange={(e) => setAcademicYearId(e.target.value ? Number(e.target.value) : '')}
                         className="class-form-input"
+                        required
                       >
+                        <option value="">-- Select Academic Year --</option>
                         {academicYearsList.map(ay => (
                           <option key={ay.id} value={ay.id}>{ay.title}</option>
                         ))}
@@ -960,7 +979,7 @@ export default function ManageClasses() {
                         Assign Class Teacher (Optional)
                       </label>
                       <TeacherSingleDropdown
-                        availableTeachers={teachersList}
+                        availableTeachers={filteredTeachersForClassModal}
                         selectedTeacher={noSectionTeacher}
                         onChange={setNoSectionTeacher}
                         placeholder="Select Class Teacher..."

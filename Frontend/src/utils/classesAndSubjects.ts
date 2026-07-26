@@ -91,3 +91,22 @@ export const deleteSubject = async (id: number | string): Promise<any> => {
   }
   return data;
 };
+
+export const getClassSummaryByAcademicYear = async (academicYearId: number | string): Promise<any> => {
+  const response = await authenticatedFetch(`/api/v1/admin/class-name/summary?academicYearId=${academicYearId}`);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch class summary');
+  }
+  return data;
+};
+
+export const getSubjectsByClassId = async (classId: number | string): Promise<any> => {
+  const response = await authenticatedFetch(`/api/v1/public/subject/by-class/${classId}`);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch subjects for class');
+  }
+  return data;
+};
+

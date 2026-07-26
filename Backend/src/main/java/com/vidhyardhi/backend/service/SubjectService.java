@@ -19,6 +19,9 @@ public class SubjectService {
     @Autowired
     private SubjectRepository subjectRepository;
 
+    @Autowired
+    private SchoolClassService schoolClassService;
+
     @Transactional
     public ApiResponse createSubject(SubjectRequest request) {
         if (request.getSubjectName() == null || request.getSubjectName().trim().isEmpty()) {
@@ -87,5 +90,9 @@ public class SubjectService {
 
         subjectRepository.deleteById(id);
         return new ApiResponse(200, "Subject deleted successfully");
+    }
+
+    public ApiResponse getSubjectsByClassId(Long classId) {
+        return schoolClassService.getSubjectsByClassId(classId);
     }
 }

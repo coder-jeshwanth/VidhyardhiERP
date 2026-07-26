@@ -11,20 +11,20 @@ import com.vidhyardhi.backend.entity.ClassSection;
 import com.vidhyardhi.backend.entity.ClassSectionSubject;
 import com.vidhyardhi.backend.entity.Subject;
 import com.vidhyardhi.backend.entity.Teacher;
+import com.vidhyardhi.backend.entity.TeacherSubjectMapping;
 import com.vidhyardhi.backend.repository.AcademicYearRepository;
 import com.vidhyardhi.backend.repository.SchoolClassRepository;
 import com.vidhyardhi.backend.repository.ClassSectionRepository;
 import com.vidhyardhi.backend.repository.ClassSectionSubjectRepository;
 import com.vidhyardhi.backend.repository.SubjectRepository;
 import com.vidhyardhi.backend.repository.TeacherRepository;
+import com.vidhyardhi.backend.repository.TeacherSubjectMappingRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -47,6 +47,9 @@ public class SchoolClassService {
 
     @Autowired
     private SubjectRepository subjectRepository;
+
+    @Autowired
+    private TeacherSubjectMappingRepository teacherSubjectMappingRepository;
 
     private Teacher resolveTeacher(Long teacherId, AcademicYear academicYear) {
         if (teacherId == null) return null;
@@ -513,6 +516,8 @@ public class SchoolClassService {
             return new ApiResponse(404, "School class not found");
         }
 
+        SchoolClass schoolClass = schoolClassOpt.get();
+
         List<ClassSection> activeSections = classSectionRepository.findBySchoolClassIdAndIsActiveTrue(classId);
         List<ClassSectionSubject> cssList;
         if (!activeSections.isEmpty()) {
@@ -528,14 +533,76 @@ public class SchoolClassService {
             cssList = classSectionSubjectRepository.findBySchoolClassId(classId);
         }
 
+        Map<Long, Teacher> cssToTeacherMap = new HashMap<>();
+        if (!cssList.isEmpty()) {
+            List<TeacherSubjectMapping> mappings = teacherSubjectMappingRepository.findByClassSectionSubjectIn(cssList);
+            for (TeacherSubjectMapping m : mappings) {
+                if (m.getClassSectionSubject() != null && m.getTeacher() != null) {
+                    cssToTeacherMap.put(m.getClassSectionSubject().getId(), m.getTeacher());
+                }
+            }
+        }
+
         List<com.vidhyardhi.backend.dto.SubjectResponseDto> dtos = cssList.stream()
                 .filter(css -> css.getSubject() != null)
-                .map(css -> new com.vidhyardhi.backend.dto.SubjectResponseDto(
-                        css.getSubject().getId(),
-                        css.getSubject().getSubjectName(),
-                        css.getSubject().getIsActive(),
-                        css.getId()
-                ))
+                .map(css -> {
+                    Subject subject = css.getSubject();
+
+                    Teacher teacher = cssToTeacherMap.get(css.getId());
+                    if (teacher == null) {
+                        teacher = css.getTeacher();
+                    }
+
+                    Long teacherId = null;
+                    Long userId = null;
+                    String teacherName = null;
+
+                    if (teacher != null) {
+                        Teacher fullTeacher = null;
+                        if (teacher.getId() != null) {
+                            Optional<Teacher> tOpt = teacherRepository.findById(teacher.getId());
+                            if (tOpt.isPresent()) {
+                                fullTeacher = tOpt.get();
+                            }
+                        }
+                        if (fullTeacher == null && teacher.getUser() != null) {
+                            Optional<Teacher> tOpt = teacherRepository.findByUserIdOrId(teacher.getUser().getId());
+                            if (tOpt.isPresent()) {
+                                fullTeacher = tOpt.get();
+                            }
+                        }
+                        if (fullTeacher == null) {
+                            fullTeacher = teacher;
+                        }
+
+                        teacherId = fullTeacher.getId();
+
+                        if (fullTeacher.getUser() != null) {
+                            userId = fullTeacher.getUser().getId();
+                            String first = fullTeacher.getUser().getFirstName() != null ? fullTeacher.getUser().getFirstName() : "";
+                            String last = fullTeacher.getUser().getLastName() != null ? fullTeacher.getUser().getLastName() : "";
+                            teacherName = (first + " " + last).trim();
+                        }
+                    }
+
+                    Long classSecId = css.getClassSection() != null ? css.getClassSection().getId() : null;
+                    String secName = css.getClassSection() != null ? css.getClassSection().getSectionName() : null;
+
+                    return new com.vidhyardhi.backend.dto.SubjectResponseDto(
+                            subject.getId(),
+                            subject.getId(),
+                            subject.getSubjectName(),
+                            css.getIsActive() != null ? css.getIsActive() : subject.getIsActive(),
+                            css.getId(),
+                            teacherId,
+                            userId,
+                            teacherName,
+                            schoolClass.getId(),
+                            schoolClass.getName(),
+                            classSecId,
+                            secName
+                    );
+                })
                 .collect(Collectors.toList());
 
         return new ApiResponse(200, dtos);

@@ -21,8 +21,25 @@ import { getAllAcademicYears } from '../../utils/academicYear'
 import { getAllSubjects, getAllClasses, createClass, updateClass, deleteClass, createSubject } from '../../utils/classesAndSubjects'
 import { getAllTeachers } from '../../utils/teacher'
 import { getAllStudents } from '../../utils/student'
+import { authenticatedFetch } from '../../utils/apiService'
 import '../../styles/admin/ManageUsers.css'
 import '../../styles/admin/Classes.css'
+
+export interface ClassSubjectDetail {
+  id?: number
+  class_section_subject_id?: number
+  subject_id: number
+  subject_name: string
+  teacher_id?: number | null
+  user_id?: number | null
+  teacher_user_id?: number | null
+  teacher_name?: string | null
+  class_id?: number
+  class_name?: string
+  class_section_id?: number | null
+  section_name?: string | null
+  is_active?: boolean
+}
 
 // Parse LocalDateTime from backend — handles both array [2025,6,1,0,0,0] and ISO string "2025-06-01T00:00:00"
 const parseLocalDateTimeField = (val: any): string => {
@@ -323,12 +340,42 @@ export default function ManageClasses() {
   // API Data state
   const [academicYearsList, setAcademicYearsList] = useState<{ id: number; title: string }[]>([])
   const [availableSubjects, setAvailableSubjects] = useState<string[]>([])
-  const [allDbStudents, setAllDbStudents] = useState<any[]>([])
   
   // Navigation states for inside tables
   const [selectedClassDetail, setSelectedClassDetail] = useState<ClassData | null>(null)
-  const [studentSearchQuery, setStudentSearchQuery] = useState('')
-  const [currentStudentPage, setCurrentStudentPage] = useState(1)
+  const [classSubjectDetails, setClassSubjectDetails] = useState<ClassSubjectDetail[]>([])
+  const [loadingSubjects, setLoadingSubjects] = useState(false)
+  const [subjectSearchQuery, setSubjectSearchQuery] = useState('')
+  const [currentSubjectPage, setCurrentSubjectPage] = useState(1)
+
+  useEffect(() => {
+    if (selectedClassDetail) {
+      fetchClassSubjectDetails(selectedClassDetail.id)
+    } else {
+      setClassSubjectDetails([])
+      setSubjectSearchQuery('')
+      setCurrentSubjectPage(1)
+    }
+  }, [selectedClassDetail])
+
+  const fetchClassSubjectDetails = async (classId: string | number) => {
+    setLoadingSubjects(true)
+    try {
+      const response = await authenticatedFetch(`/api/v1/admin/${classId}/subject-details`)
+      const data = await response.json()
+      const list = data.data || data.subjects || data || []
+      if (Array.isArray(list)) {
+        setClassSubjectDetails(list)
+      } else {
+        setClassSubjectDetails([])
+      }
+    } catch (err) {
+      console.error('Failed to fetch class subject details:', err)
+      setClassSubjectDetails([])
+    } finally {
+      setLoadingSubjects(false)
+    }
+  }
 
   // Modals state
   const [showModal, setShowModal] = useState(false)
@@ -400,7 +447,6 @@ export default function ManageClasses() {
         const stuData = stuRes.students || stuRes.data || stuRes
         if (Array.isArray(stuData)) {
           allStudentsList = stuData
-          setAllDbStudents(stuData)
         }
       } catch (e) {
         console.error('Failed to fetch students for class student counts:', e)
@@ -597,25 +643,20 @@ export default function ManageClasses() {
     return matchesSearch && matchesAY
   })
 
-  // Filtered Students for the selected section
-  const sectionStudents = allDbStudents.filter(s => {
-    if (!selectedClassDetail) return false
-    return Number(s.school_class_id) === Number(selectedClassDetail.id)
+  // Filtered Class Subjects for the selected class
+  const filteredClassSubjects = classSubjectDetails.filter(sub => {
+    const q = subjectSearchQuery.toLowerCase().trim()
+    const subName = (sub.subject_name || '').toLowerCase()
+    const tName = (sub.teacher_name || '').toLowerCase()
+    return !q || subName.includes(q) || tName.includes(q)
   })
 
-  const filteredStudents = sectionStudents.filter(s => {
-    const q = studentSearchQuery.toLowerCase().trim()
-    const fullName = `${s.first_name || ''} ${s.last_name || ''}`.toLowerCase()
-    const rollNo = (s.roll_no || s.id_no || '').toLowerCase()
-    return !q || fullName.includes(q) || rollNo.includes(q)
-  })
-
-  const studentsPerPage = 7
-  const totalStudentPages = Math.ceil(filteredStudents.length / studentsPerPage) || 1
-  const safeCurrentStudentPage = Math.min(currentStudentPage, totalStudentPages)
-  const indexOfLastStudent = safeCurrentStudentPage * studentsPerPage
-  const indexOfFirstStudent = indexOfLastStudent - studentsPerPage
-  const currentStudents = filteredStudents.slice(indexOfFirstStudent, indexOfLastStudent)
+  const subjectsPerPage = 7
+  const totalSubjectPages = Math.ceil(filteredClassSubjects.length / subjectsPerPage) || 1
+  const safeCurrentSubjectPage = Math.min(currentSubjectPage, totalSubjectPages)
+  const indexOfLastSubject = safeCurrentSubjectPage * subjectsPerPage
+  const indexOfFirstSubject = indexOfLastSubject - subjectsPerPage
+  const currentClassSubjects = filteredClassSubjects.slice(indexOfFirstSubject, indexOfLastSubject)
 
   const classesForSelectedAY = classes.filter(c => {
     const selectedAYObj = academicYearsList.find(a => String(a.id) === String(academicYearFilter))
@@ -673,18 +714,18 @@ export default function ManageClasses() {
         </div>
       </div>
 
-      {/* RENDER VIEW HIERARCHY: Level 1 (Classes Table) -> Level 2 (Students Table) */}
+      {/* RENDER VIEW HIERARCHY: Level 1 (Classes Table) -> Level 2 (Subjects Table) */}
       {selectedClassDetail ? (
-        /* LEVEL 2: ENROLLED STUDENTS LIST FOR SELECTED CLASS */
+        /* LEVEL 2: SUBJECTS LIST FOR SELECTED CLASS */
         <div className="inside-table-container">
           <div className="inside-table-header">
-            <button className="back-to-classes-btn" onClick={() => { setSelectedClassDetail(null); setCurrentStudentPage(1); }}>
+            <button className="back-to-classes-btn" onClick={() => { setSelectedClassDetail(null); setCurrentSubjectPage(1); }}>
               <ArrowLeft size={16} /> Back to Classes
             </button>
 
             <div className="inside-header-meta">
               <h2 className="inside-class-name">
-                {selectedClassDetail.name} Students
+                {selectedClassDetail.name} Subjects
               </h2>
               <div className="inside-badge-group">
                 <span className="meta-badge purple">
@@ -694,7 +735,7 @@ export default function ManageClasses() {
                   <UserCheck size={13} /> Class Teacher: {selectedClassDetail.sections[0]?.class_teacher || 'Unassigned'}
                 </span>
                 <span className="meta-badge green">
-                  <Users size={13} /> {filteredStudents.length} Enrolled Students
+                  <BookOpen size={13} /> {classSubjectDetails.length} Total Subjects
                 </span>
               </div>
             </div>
@@ -706,9 +747,9 @@ export default function ManageClasses() {
               <input 
                 type="text" 
                 className="search-input" 
-                placeholder="Search students by name or reg no..."
-                value={studentSearchQuery}
-                onChange={(e) => { setStudentSearchQuery(e.target.value); setCurrentStudentPage(1); }}
+                placeholder="Search subject or assigned teacher..."
+                value={subjectSearchQuery}
+                onChange={(e) => { setSubjectSearchQuery(e.target.value); setCurrentSubjectPage(1); }}
               />
             </div>
           </div>
@@ -717,26 +758,52 @@ export default function ManageClasses() {
             <table className="users-table">
               <thead>
                 <tr>
-                  <th>Reg No</th>
-                  <th>Student Name</th>
-                  <th>Gender</th>
-                  <th>Date of Birth</th>
+                  <th style={{ textAlign: 'left' }}>Subject Name</th>
+                  <th style={{ textAlign: 'left' }}>Assigned Teacher</th>
                 </tr>
               </thead>
               <tbody>
-                {currentStudents.length > 0 ? (
-                  currentStudents.map((student, idx) => (
-                    <tr key={student.id || idx}>
-                      <td><span className="reg-no-badge">{student.roll_no || student.id_no || `STU-${student.id}`}</span></td>
-                      <td><span className="user-name">{`${student.first_name || ''} ${student.last_name || ''}`}</span></td>
-                      <td>{student.gender ? (student.gender.charAt(0).toUpperCase() + student.gender.slice(1)) : 'Male'}</td>
-                      <td>{student.date_of_birth ? new Date(student.date_of_birth).toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' }) : '-'}</td>
+                {loadingSubjects ? (
+                  <tr>
+                    <td colSpan={2} style={{ textAlign: 'center', padding: '32px', color: '#64748b' }}>
+                      Loading subjects...
+                    </td>
+                  </tr>
+                ) : currentClassSubjects.length > 0 ? (
+                  currentClassSubjects.map((sub, idx) => (
+                    <tr key={sub.class_section_subject_id || sub.id || idx}>
+                      <td style={{ textAlign: 'left' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                          <div className="user-avatar-placeholder" style={{ backgroundColor: '#5F3568', color: '#fff', width: '34px', height: '34px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: '13.5px' }}>
+                            {sub.subject_name ? sub.subject_name.charAt(0) : 'S'}
+                          </div>
+                          <span className="user-name" style={{ fontWeight: 600, color: '#1e293b', fontSize: '14px' }}>
+                            {sub.subject_name}
+                          </span>
+                        </div>
+                      </td>
+                      <td style={{ textAlign: 'left' }}>
+                        {sub.teacher_name ? (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <div style={{ width: '28px', height: '28px', borderRadius: '50%', backgroundColor: 'rgba(95, 53, 104, 0.1)', color: '#5F3568', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: '12px' }}>
+                              {sub.teacher_name.charAt(0)}
+                            </div>
+                            <span style={{ fontWeight: 600, color: '#5F3568', fontSize: '13.5px' }}>
+                              {sub.teacher_name}
+                            </span>
+                          </div>
+                        ) : (
+                          <span style={{ color: '#94a3b8', fontStyle: 'italic', fontSize: '13px' }}>
+                            Unassigned
+                          </span>
+                        )}
+                      </td>
                     </tr>
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={4} style={{ textAlign: 'center', padding: '32px', color: '#64748b' }}>
-                      No students found in {selectedClassDetail.name}.
+                    <td colSpan={2} style={{ textAlign: 'center', padding: '32px', color: '#64748b' }}>
+                      No subjects mapped for {selectedClassDetail.name}.
                     </td>
                   </tr>
                 )}
@@ -744,34 +811,34 @@ export default function ManageClasses() {
             </table>
           </div>
 
-          {filteredStudents.length > 0 && (
+          {filteredClassSubjects.length > 0 && (
             <div className="users-pagination" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '20px', padding: '12px 16px', background: '#fff', borderRadius: '10px', border: '1px solid rgba(0,0,0,0.06)' }}>
               <div style={{ fontSize: '13.5px', color: '#64748b' }}>
-                Showing {indexOfFirstStudent + 1} to {Math.min(indexOfLastStudent, filteredStudents.length)} of {filteredStudents.length} students
+                Showing {indexOfFirstSubject + 1} to {Math.min(indexOfLastSubject, filteredClassSubjects.length)} of {filteredClassSubjects.length} subjects
               </div>
 
-              {totalStudentPages > 1 && (
+              {totalSubjectPages > 1 && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <button 
-                    disabled={safeCurrentStudentPage === 1}
-                    onClick={() => setCurrentStudentPage(prev => Math.max(prev - 1, 1))}
-                    style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '6px 12px', borderRadius: '6px', border: '1px solid #e2e8f0', background: safeCurrentStudentPage === 1 ? '#f8fafc' : '#ffffff', cursor: safeCurrentStudentPage === 1 ? 'not-allowed' : 'pointer', fontSize: '13px', color: '#475569' }}
+                    disabled={safeCurrentSubjectPage === 1}
+                    onClick={() => setCurrentSubjectPage(prev => Math.max(prev - 1, 1))}
+                    style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '6px 12px', borderRadius: '6px', border: '1px solid #e2e8f0', background: safeCurrentSubjectPage === 1 ? '#f8fafc' : '#ffffff', cursor: safeCurrentSubjectPage === 1 ? 'not-allowed' : 'pointer', fontSize: '13px', color: '#475569' }}
                   >
                     <ChevronLeft size={16} />
                     <span>Previous</span>
                   </button>
 
-                  {Array.from({ length: totalStudentPages }, (_, i) => i + 1).map(pageNum => (
+                  {Array.from({ length: totalSubjectPages }, (_, i) => i + 1).map(pageNum => (
                     <button
                       key={pageNum}
-                      onClick={() => setCurrentStudentPage(pageNum)}
+                      onClick={() => setCurrentSubjectPage(pageNum)}
                       style={{
                         padding: '6px 12px',
                         borderRadius: '6px',
-                        border: pageNum === safeCurrentStudentPage ? '1px solid #5F3568' : '1px solid #e2e8f0',
-                        background: pageNum === safeCurrentStudentPage ? '#5F3568' : '#ffffff',
-                        color: pageNum === safeCurrentStudentPage ? '#ffffff' : '#475569',
-                        fontWeight: pageNum === safeCurrentStudentPage ? 600 : 400,
+                        border: pageNum === safeCurrentSubjectPage ? '1px solid #5F3568' : '1px solid #e2e8f0',
+                        background: pageNum === safeCurrentSubjectPage ? '#5F3568' : '#ffffff',
+                        color: pageNum === safeCurrentSubjectPage ? '#ffffff' : '#475569',
+                        fontWeight: pageNum === safeCurrentSubjectPage ? 600 : 400,
                         cursor: 'pointer',
                         fontSize: '13px'
                       }}
@@ -781,9 +848,9 @@ export default function ManageClasses() {
                   ))}
 
                   <button 
-                    disabled={safeCurrentStudentPage === totalStudentPages}
-                    onClick={() => setCurrentStudentPage(prev => Math.min(prev + 1, totalStudentPages))}
-                    style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '6px 12px', borderRadius: '6px', border: '1px solid #e2e8f0', background: safeCurrentStudentPage === totalStudentPages ? '#f8fafc' : '#ffffff', cursor: safeCurrentStudentPage === totalStudentPages ? 'not-allowed' : 'pointer', fontSize: '13px', color: '#475569' }}
+                    disabled={safeCurrentSubjectPage === totalSubjectPages}
+                    onClick={() => setCurrentSubjectPage(prev => Math.min(prev + 1, totalSubjectPages))}
+                    style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '6px 12px', borderRadius: '6px', border: '1px solid #e2e8f0', background: safeCurrentSubjectPage === totalSubjectPages ? '#f8fafc' : '#ffffff', cursor: safeCurrentSubjectPage === totalSubjectPages ? 'not-allowed' : 'pointer', fontSize: '13px', color: '#475569' }}
                   >
                     <span>Next</span>
                     <ChevronRight size={16} />
@@ -857,8 +924,8 @@ export default function ManageClasses() {
                       <tr 
                         key={cls.id} 
                         className="clickable-class-row" 
-                        onClick={() => { setSelectedClassDetail(cls); setCurrentStudentPage(1); }}
-                        title="Click to view enrolled students"
+                        onClick={() => { setSelectedClassDetail(cls); setCurrentSubjectPage(1); }}
+                        title="Click to view class subjects"
                       >
                         <td>
                           <div className="user-cell">

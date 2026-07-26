@@ -38,7 +38,7 @@ public class SchoolClassController {
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
 
-    @GetMapping("/{classId}/subjects")
+    @GetMapping({"/{classId}/subjects", "/{classId}/subject-details", "/subject-details/{classId}"})
     public ResponseEntity<ApiResponse> getSubjectsByClassId(@PathVariable Long classId) {
         ApiResponse response = schoolClassService.getSubjectsByClassId(classId);
         return ResponseEntity.status(response.getStatusCode()).body(response);

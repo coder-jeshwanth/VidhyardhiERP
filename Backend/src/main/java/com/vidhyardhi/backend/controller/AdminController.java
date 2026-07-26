@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.*;
 
 import com.vidhyardhi.backend.service.UserService;
 
+import com.vidhyardhi.backend.service.SchoolClassService;
+
 @RestController
 @RequestMapping("/api/v1/admin")
 public class AdminController {
@@ -21,6 +23,15 @@ public class AdminController {
 
     @Autowired
     private UserService userService;
+
+    @Autowired
+    private SchoolClassService schoolClassService;
+
+    @GetMapping({"/{classId}/subject-details", "/class/{classId}/subject-details", "/subject-details/{classId}"})
+    public ResponseEntity<ApiResponse> getSubjectDetailsByClassId(@PathVariable Long classId) {
+        ApiResponse response = schoolClassService.getSubjectsByClassId(classId);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
 
     @GetMapping
     public ResponseEntity<ApiResponse> getAdminDetails(@RequestHeader(value = "Authorization", required = false) String authHeader) {

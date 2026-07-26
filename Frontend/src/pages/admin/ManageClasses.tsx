@@ -14,7 +14,9 @@ import {
   Users,
   Filter,
   UserCheck,
-  ArrowLeft
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react'
 import { getAllAcademicYears } from '../../utils/academicYear'
 import { getAllSubjects, getAllClasses, createClass, updateClass, deleteClass, createSubject } from '../../utils/classesAndSubjects'
@@ -325,7 +327,6 @@ export default function ManageClasses() {
   
   // Navigation states for inside tables
   const [selectedClassDetail, setSelectedClassDetail] = useState<ClassData | null>(null)
-  const [selectedSectionDetail, setSelectedSectionDetail] = useState<SectionSubjectGroup | null>(null)
   const [studentSearchQuery, setStudentSearchQuery] = useState('')
   const [currentStudentPage, setCurrentStudentPage] = useState(1)
 
@@ -489,7 +490,6 @@ export default function ManageClasses() {
         await deleteClass(deletingClass.id)
         if (selectedClassDetail?.id === deletingClass.id) {
           setSelectedClassDetail(null)
-          setSelectedSectionDetail(null)
         }
         await fetchData()
       } catch (err) {
@@ -653,13 +653,13 @@ export default function ManageClasses() {
         </div>
       </div>
 
-      {/* RENDER VIEW HIERARCHY */}
-      {selectedSectionDetail && selectedClassDetail ? (
-        /* LEVEL 3: STUDENT LIST */
+      {/* RENDER VIEW HIERARCHY: Level 1 (Classes Table) -> Level 2 (Students Table) */}
+      {selectedClassDetail ? (
+        /* LEVEL 2: ENROLLED STUDENTS LIST FOR SELECTED CLASS */
         <div className="inside-table-container">
           <div className="inside-table-header">
-            <button className="back-to-classes-btn" onClick={() => { setSelectedSectionDetail(null); setCurrentStudentPage(1); }}>
-              <ArrowLeft size={16} /> Back to {selectedClassDetail.name}
+            <button className="back-to-classes-btn" onClick={() => { setSelectedClassDetail(null); setCurrentStudentPage(1); }}>
+              <ArrowLeft size={16} /> Back to Classes
             </button>
 
             <div className="inside-header-meta">
@@ -668,7 +668,10 @@ export default function ManageClasses() {
               </h2>
               <div className="inside-badge-group">
                 <span className="meta-badge purple">
-                  <UserCheck size={13} /> Class Teacher: {selectedSectionDetail.class_teacher || 'Unassigned'}
+                  <Calendar size={13} /> {selectedClassDetail.academic_year_title || '2025 - 2026'}
+                </span>
+                <span className="meta-badge purple">
+                  <UserCheck size={13} /> Class Teacher: {selectedClassDetail.sections[0]?.class_teacher || 'Unassigned'}
                 </span>
                 <span className="meta-badge green">
                   <Users size={13} /> {filteredStudents.length} Enrolled Students
@@ -711,80 +714,64 @@ export default function ManageClasses() {
                     </tr>
                   ))
                 ) : (
-
                   <tr>
                     <td colSpan={4} style={{ textAlign: 'center', padding: '32px', color: '#64748b' }}>
-                      No students found.
+                      No students found in {selectedClassDetail.name}.
                     </td>
                   </tr>
                 )}
               </tbody>
             </table>
           </div>
-        </div>
-      ) : selectedClassDetail ? (
-        /* LEVEL 2: CLASS DETAILS */
-        <div className="inside-table-container">
-          <div className="inside-table-header">
-            <button className="back-to-classes-btn" onClick={() => setSelectedClassDetail(null)}>
-              <ArrowLeft size={16} /> Back to All Classes
-            </button>
 
-            <div className="inside-header-meta">
-              <h2 className="inside-class-name">{selectedClassDetail.name}</h2>
-              <div className="inside-badge-group">
-                <span className="meta-badge purple">
-                  <Calendar size={13} /> {selectedClassDetail.academic_year_title}
-                </span>
+          {filteredStudents.length > 0 && (
+            <div className="users-pagination" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '20px', padding: '12px 16px', background: '#fff', borderRadius: '10px', border: '1px solid rgba(0,0,0,0.06)' }}>
+              <div style={{ fontSize: '13.5px', color: '#64748b' }}>
+                Showing {indexOfFirstStudent + 1} to {Math.min(indexOfLastStudent, filteredStudents.length)} of {filteredStudents.length} students
               </div>
-            </div>
-          </div>
 
-          <div className="users-table-wrapper">
-            <table className="users-table">
-              <thead>
-                <tr>
-                  <th>Class Name</th>
-                  <th>Class Teacher</th>
-                  <th>Subjects Configured</th>
-                  <th>Total Enrolled Students</th>
-                </tr>
-              </thead>
-              <tbody>
-                {selectedClassDetail.sections.map(sec => (
-                  <tr 
-                    key={sec.section_name} 
-                    className="clickable-class-row"
-                    onClick={() => setSelectedSectionDetail(sec)}
-                    title="Click to view student list"
+              {totalStudentPages > 1 && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <button 
+                    disabled={safeCurrentStudentPage === 1}
+                    onClick={() => setCurrentStudentPage(prev => Math.max(prev - 1, 1))}
+                    style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '6px 12px', borderRadius: '6px', border: '1px solid #e2e8f0', background: safeCurrentStudentPage === 1 ? '#f8fafc' : '#ffffff', cursor: safeCurrentStudentPage === 1 ? 'not-allowed' : 'pointer', fontSize: '13px', color: '#475569' }}
                   >
-                    <td>
-                      <span className="user-name class-link-text">{selectedClassDetail.name}</span>
-                    </td>
-                    <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <UserCheck size={14} style={{ color: '#5F3568' }} />
-                        <span>{sec.class_teacher || 'Unassigned'}</span>
-                      </div>
-                    </td>
-                    <td>
-                      <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-                        {sec.subjects.map(sub => (
-                          <span key={sub} className="subject-pill-tag">{sub}</span>
-                        ))}
-                      </div>
-                    </td>
-                    <td>
-                      <div className="total-students-cell">
-                        <Users size={14} style={{ color: '#059669' }} />
-                        <span>{sec.student_count || selectedClassDetail.studentCount || 0} Students</span>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    <ChevronLeft size={16} />
+                    <span>Previous</span>
+                  </button>
+
+                  {Array.from({ length: totalStudentPages }, (_, i) => i + 1).map(pageNum => (
+                    <button
+                      key={pageNum}
+                      onClick={() => setCurrentStudentPage(pageNum)}
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: '6px',
+                        border: pageNum === safeCurrentStudentPage ? '1px solid #5F3568' : '1px solid #e2e8f0',
+                        background: pageNum === safeCurrentStudentPage ? '#5F3568' : '#ffffff',
+                        color: pageNum === safeCurrentStudentPage ? '#ffffff' : '#475569',
+                        fontWeight: pageNum === safeCurrentStudentPage ? 600 : 400,
+                        cursor: 'pointer',
+                        fontSize: '13px'
+                      }}
+                    >
+                      {pageNum}
+                    </button>
+                  ))}
+
+                  <button 
+                    disabled={safeCurrentStudentPage === totalStudentPages}
+                    onClick={() => setCurrentStudentPage(prev => Math.min(prev + 1, totalStudentPages))}
+                    style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '6px 12px', borderRadius: '6px', border: '1px solid #e2e8f0', background: safeCurrentStudentPage === totalStudentPages ? '#f8fafc' : '#ffffff', cursor: safeCurrentStudentPage === totalStudentPages ? 'not-allowed' : 'pointer', fontSize: '13px', color: '#475569' }}
+                  >
+                    <span>Next</span>
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       ) : (
         /* LEVEL 1: MAIN CLASSES TABLE */
@@ -850,8 +837,8 @@ export default function ManageClasses() {
                       <tr 
                         key={cls.id} 
                         className="clickable-class-row" 
-                        onClick={() => setSelectedClassDetail(cls)}
-                        title="Click to view details inside table"
+                        onClick={() => { setSelectedClassDetail(cls); setCurrentStudentPage(1); }}
+                        title="Click to view enrolled students"
                       >
                         <td>
                           <div className="user-cell">

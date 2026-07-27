@@ -1,0 +1,63 @@
+info:
+  name: Update
+  type: http
+  seq: 2
+
+http:
+  method: PUT
+  url: http://localhost:8081/api/v1/admin/assessment/id/2
+  body:
+    type: json
+    data: |-
+      {
+        "assessment_name": "FAAA-1",
+        "max_marks": 100,
+        "start_date": "2020-08-01",
+        "end_date": "2020-09-15",
+        "academic_year_id": 4,
+        "classes": [
+          {
+            "class_id": 7,
+            "subjects": [
+              {
+                "class_section_subject_id": 14,
+                "from_date": "2026-08-01",
+                "to_date": "2026-08-10",
+                "is_deleted": false
+              },
+              {
+                "class_section_subject_id": 15,
+                "from_date": "2026-08-05",
+                "to_date": "2026-08-12",
+                "is_deleted": false
+              }
+            ]
+          },
+          {
+            "class_id": 8,
+            "subjects": [
+              {
+                "class_section_subject_id": 16,
+                "from_date": "2026-08-03",
+                "to_date": "2026-08-08"
+              }
+            ]
+          }
+        ],
+        "grades": [
+          { "grade_name": "A+", "from_num": 86, "to_num": 100, "grade_description": "Outsoo" },
+          { "grade_name": "B",  "from_num": 71, "to_num": 85,  "grade_description": "Excellent" },
+          { "grade_name": "C+", "from_num": 60, "to_num": 70,  "grade_description": "Very Good" },
+          { "grade_name": "C",  "from_num": 36, "to_num": 59,  "grade_description": "Good" },
+          { "grade_name": "F",  "from_num": 0,  "to_num": 35,  "grade_description": "Fail" }
+        ]
+      }
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJ2aW5heXVub2ZmaWNpYWwyMDAzQGdtYWlsLmNvbSIsInJvbGUiOiJBZG1pbiIsImlhdCI6MTc4NDkxMDg5NywiZXhwIjoyMTAwMjcwODk3fQ.CsWJbz8pE7bTNbbp9TleKIeNv01Bi7P-3IUaDqlhR9AOwj_zS-9bbPqPJRnYCHY5UF_bJaJqiLmHzG0Gx5vH_Q
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

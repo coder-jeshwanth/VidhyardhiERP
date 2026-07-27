@@ -66,4 +66,11 @@ public class SchoolClassRequest {
 
     public Long getTeacherId() { return teacherId; }
     public void setTeacherId(Long teacherId) { this.teacherId = teacherId; }
+
+    @JsonProperty("class_teacher_id")
+    public void setClassTeacherId(Long classTeacherId) {
+        if (classTeacherId != null) {
+            this.teacherId = classTeacherId;
+        }
+    }
 }

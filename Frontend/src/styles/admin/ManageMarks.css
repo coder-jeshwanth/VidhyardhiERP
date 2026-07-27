@@ -1,0 +1,710 @@
+/* ===== MANAGE MARKS — ASSESSMENT MARKS ENTRY ===== */
+
+/* ── Assessment badge pills ──────────────────────────────── */
+.marks-assessment-badge {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.badge-sub {
+  font-size: 10px;
+  font-weight: 500;
+  opacity: 0.75;
+}
+.badge-FA1 { background: rgba(59, 130, 246, 0.1); color: #2563eb; }
+.badge-FA2 { background: rgba(139, 92, 246, 0.1); color: #7c3aed; }
+.badge-SA1 { background: rgba(16, 185, 129, 0.1); color: #059669; }
+.badge-SA2 { background: rgba(245, 158, 11, 0.1); color: #d97706; }
+
+/* ── Average pill ────────────────────────────────────────── */
+.marks-avg-pill {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.marks-avg-pill.green { background: rgba(16, 185, 129, 0.12); color: #059669; }
+.marks-avg-pill.gray  { background: #f3f4f6; color: #9ca3af; }
+
+/* ── Overview progress (inline) ──────────────────────────── */
+.marks-overview-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ── Action icon buttons ─────────────────────────────────── */
+.marks-action-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.marks-action-btn.view { color: #2563eb; }
+.marks-action-btn.view:hover { background: rgba(59, 130, 246, 0.08); border-color: #2563eb; }
+.marks-action-btn.edit { color: #5F3568; }
+.marks-action-btn.edit:hover { background: rgba(95, 53, 104, 0.08); border-color: #5F3568; }
+
+/* ── Back button ─────────────────────────────────────────── */
+.marks-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1.5px solid rgba(95, 53, 104, 0.2);
+  border-radius: 9px;
+  background: #ffffff;
+  color: var(--text-dark, #1f2937);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+.marks-back-btn:hover {
+  background: rgba(95, 53, 104, 0.05);
+  border-color: #5F3568;
+  color: #5F3568;
+}
+
+/* ── Admin saved pill ────────────────────────────────────── */
+.marks-admin-saved-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 20px;
+  background: rgba(16, 185, 129, 0.1);
+  color: #059669;
+  font-size: 13px;
+  font-weight: 700;
+  align-self: flex-start;
+}
+
+/* ── Meta card (batch info strip) ───────────────────────── */
+.marks-meta-card {
+  background: #ffffff;
+  border: 1px solid rgba(95, 53, 104, 0.1);
+  border-radius: 12px;
+  padding: 16px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+}
+.marks-meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 120px;
+}
+.marks-meta-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #9ca3af;
+}
+.marks-meta-value {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-dark, #1f2937);
+}
+
+.manage-marks-container {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  animation: marksPageFadeIn 0.35s ease;
+}
+
+@keyframes marksPageFadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Page Header ─────────────────────────────────────────────────────────── */
+.marks-page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.marks-page-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-dark, #1f2937);
+  margin: 0 0 4px 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  letter-spacing: -0.4px;
+}
+
+.marks-title-icon {
+  color: var(--primary-color, #5F3568);
+}
+
+.marks-page-subtitle {
+  font-size: 13.5px;
+  color: var(--text-light, #6b7280);
+  margin: 0;
+}
+
+/* ── KPI Cards ───────────────────────────────────────────────────────────── */
+.marks-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+
+@media (max-width: 1024px) {
+  .marks-kpi-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 600px) {
+  .marks-kpi-grid { grid-template-columns: 1fr; }
+}
+
+.marks-kpi-card {
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 16px 18px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid rgba(95, 53, 104, 0.1);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.marks-kpi-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 3px;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.marks-kpi-card.purple::before { background: #5F3568; }
+.marks-kpi-card.green::before  { background: #10b981; }
+.marks-kpi-card.orange::before { background: #f97316; }
+.marks-kpi-card.blue::before   { background: #3b82f6; }
+
+.marks-kpi-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+}
+.marks-kpi-card:hover::before { opacity: 1; }
+
+.marks-kpi-icon-box {
+  width: 44px; height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.marks-kpi-icon-box.purple { background: rgba(95, 53, 104, 0.1);  color: #5F3568; }
+.marks-kpi-icon-box.green  { background: rgba(16, 185, 129, 0.12); color: #059669; }
+.marks-kpi-icon-box.orange { background: rgba(249, 115, 22, 0.12); color: #ea580c; }
+.marks-kpi-icon-box.blue   { background: rgba(59, 130, 246, 0.12); color: #2563eb; }
+
+.marks-kpi-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.marks-kpi-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-light, #6b7280);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+
+.marks-kpi-value {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--text-dark, #1f2937);
+  line-height: 1.2;
+}
+
+/* ── Filters Card ────────────────────────────────────────────────────────── */
+.marks-filters-card {
+  background: #ffffff;
+  border: 1px solid rgba(95, 53, 104, 0.1);
+  border-radius: 14px;
+  padding: 20px 22px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.marks-filters-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-dark, #1f2937);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 16px;
+}
+
+.marks-filter-icon {
+  color: var(--primary-color, #5F3568);
+}
+
+.marks-filters-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 14px;
+  align-items: end;
+}
+
+@media (max-width: 1100px) {
+  .marks-filters-grid { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 720px) {
+  .marks-filters-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 500px) {
+  .marks-filters-grid { grid-template-columns: 1fr; }
+}
+
+.marks-filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.marks-filter-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-dark, #1f2937);
+}
+
+.marks-filter-label .req {
+  color: #ef4444;
+  margin-left: 2px;
+}
+
+.marks-filter-select {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--border-color, rgba(0, 0, 0, 0.12));
+  border-radius: 9px;
+  font-size: 13.5px;
+  color: var(--text-dark, #1f2937);
+  background-color: #ffffff;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  font-family: inherit;
+}
+
+.marks-filter-select:focus {
+  border-color: var(--primary-color, #5F3568);
+  box-shadow: 0 0 0 3px rgba(95, 53, 104, 0.1);
+}
+
+.marks-load-group { justify-content: flex-end; }
+
+.marks-load-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 18px;
+  background: linear-gradient(135deg, #5F3568 0%, #4a2850 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 9px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(95, 53, 104, 0.25);
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+.marks-load-btn:hover {
+  opacity: 0.92;
+  transform: translateY(-1px);
+  box-shadow: 0 5px 14px rgba(95, 53, 104, 0.35);
+}
+
+/* ── Context Banner ──────────────────────────────────────────────────────── */
+.marks-context-banner {
+  background: linear-gradient(135deg, #5F3568 0%, #4a2850 100%);
+  border-radius: 14px;
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  color: #ffffff;
+  box-shadow: 0 6px 20px rgba(95, 53, 104, 0.25);
+}
+
+.marks-context-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  backdrop-filter: blur(4px);
+}
+
+.marks-context-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.marks-context-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: #ffffff;
+  margin: 0 0 8px 0;
+  letter-spacing: -0.3px;
+}
+
+.marks-context-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.marks-ctx-badge {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.marks-context-progress {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.marks-ctx-progress-text {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgba(255,255,255,0.85);
+}
+
+.marks-ctx-progress-bar {
+  width: 140px;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.25);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.marks-ctx-progress-fill {
+  height: 100%;
+  background: #ffffff;
+  border-radius: 10px;
+  transition: width 0.4s ease;
+}
+
+/* ── Search Bar ──────────────────────────────────────────────────────────── */
+.marks-search-wrapper {
+  position: relative;
+  max-width: 400px;
+}
+
+.marks-search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-light, #9ca3af);
+  pointer-events: none;
+}
+
+.marks-search-input {
+  width: 100%;
+  padding: 10px 14px 10px 38px;
+  border: 1px solid var(--border-color, rgba(0, 0, 0, 0.12));
+  border-radius: 10px;
+  font-size: 14px;
+  outline: none;
+  background: #ffffff;
+  color: var(--text-dark, #1f2937);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.marks-search-input:focus {
+  border-color: var(--primary-color, #5F3568);
+  box-shadow: 0 0 0 3px rgba(95, 53, 104, 0.1);
+}
+
+/* ── Table Card ──────────────────────────────────────────────────────────── */
+.marks-table-card {
+  background: #ffffff;
+  border: 1px solid rgba(95, 53, 104, 0.1);
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+  overflow: hidden;
+}
+
+.marks-table-responsive {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.marks-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.marks-table th {
+  background: #faf8fc;
+  color: var(--text-dark, #1f2937);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  padding: 13px 18px;
+  border-bottom: 1px solid rgba(95, 53, 104, 0.08);
+}
+
+.marks-table td {
+  padding: 13px 18px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+  font-size: 13.5px;
+  color: var(--text-dark, #1f2937);
+  vertical-align: middle;
+}
+
+.marks-table tr:last-child td { border-bottom: none; }
+
+.marks-table tbody tr {
+  transition: background-color 0.15s ease;
+}
+.marks-table tbody tr:hover { background: rgba(95, 53, 104, 0.02); }
+.marks-table tbody tr.row-entered { background: rgba(16, 185, 129, 0.02); }
+
+.marks-serial  { color: #9ca3af; font-size: 12px; }
+.marks-rollno  { font-weight: 700; color: var(--primary-color, #5F3568); }
+.marks-student-name { font-weight: 600; }
+.marks-max { color: #6b7280; font-weight: 500; }
+
+/* Marks entry input */
+.marks-entry-input {
+  width: 72px;
+  padding: 7px 10px;
+  border: 1.5px solid rgba(95, 53, 104, 0.2);
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  outline: none;
+  color: var(--text-dark, #1f2937);
+  background: #faf8fc;
+  transition: all 0.2s ease;
+}
+.marks-entry-input:focus {
+  border-color: var(--primary-color, #5F3568);
+  box-shadow: 0 0 0 3px rgba(95, 53, 104, 0.12);
+  background: #ffffff;
+}
+
+/* Grade pill */
+.marks-grade-pill {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.grade-Aplus  { background: rgba(16, 185, 129, 0.12); color: #059669; }
+.grade-A      { background: rgba(16, 185, 129, 0.1);  color: #10b981; }
+.grade-Bplus  { background: rgba(59, 130, 246, 0.12); color: #2563eb; }
+.grade-B      { background: rgba(59, 130, 246, 0.1);  color: #3b82f6; }
+.grade-Cplus  { background: rgba(249, 115, 22, 0.12); color: #ea580c; }
+.grade-C      { background: rgba(239, 68, 68, 0.1);   color: #dc2626; }
+.grade--      { background: #f3f4f6; color: #9ca3af; }
+
+/* Performance cell */
+.marks-perf-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.marks-progress-bar {
+  flex: 1;
+  height: 6px;
+  background: #f3f4f6;
+  border-radius: 10px;
+  overflow: hidden;
+  min-width: 80px;
+}
+
+.marks-progress-fill {
+  height: 100%;
+  border-radius: 10px;
+  transition: width 0.3s ease;
+}
+
+.marks-pct-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b7280;
+  min-width: 36px;
+}
+
+/* ── Pagination ──────────────────────────────────────────────────────────── */
+.marks-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 14px 18px;
+  border-top: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+.marks-page-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 14px;
+  border: 1px solid rgba(95, 53, 104, 0.2);
+  border-radius: 8px;
+  background: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-dark, #1f2937);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.marks-page-btn:hover:not(:disabled) {
+  background: rgba(95, 53, 104, 0.06);
+  border-color: var(--primary-color, #5F3568);
+  color: var(--primary-color, #5F3568);
+}
+.marks-page-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.marks-page-info {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-light, #6b7280);
+}
+
+/* ── Save / Reset Action Bar ─────────────────────────────────────────────── */
+.marks-actions-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 16px 20px;
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.marks-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 18px;
+  border: 1.5px solid rgba(95, 53, 104, 0.25);
+  border-radius: 9px;
+  background: #ffffff;
+  color: var(--text-dark, #1f2937);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.marks-reset-btn:hover {
+  background: rgba(95, 53, 104, 0.05);
+  border-color: var(--primary-color, #5F3568);
+  color: var(--primary-color, #5F3568);
+}
+
+.marks-save-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 22px;
+  background: linear-gradient(135deg, #5F3568 0%, #4a2850 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 9px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(95, 53, 104, 0.25);
+  transition: all 0.2s ease;
+}
+.marks-save-btn:hover {
+  opacity: 0.92;
+  transform: translateY(-1px);
+  box-shadow: 0 5px 14px rgba(95, 53, 104, 0.35);
+}
+
+/* ── Empty State ─────────────────────────────────────────────────────────── */
+.marks-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 64px 24px;
+  background: #ffffff;
+  border: 1px dashed rgba(95, 53, 104, 0.2);
+  border-radius: 14px;
+  text-align: center;
+  gap: 10px;
+  color: var(--text-light, #6b7280);
+}
+
+.marks-empty-icon {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: rgba(95, 53, 104, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--primary-color, #5F3568);
+  margin-bottom: 6px;
+}
+
+.marks-empty-state h3 {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-dark, #1f2937);
+  margin: 0;
+}
+
+.marks-empty-state p {
+  font-size: 14px;
+  color: var(--text-light, #6b7280);
+  margin: 0;
+  max-width: 360px;
+}

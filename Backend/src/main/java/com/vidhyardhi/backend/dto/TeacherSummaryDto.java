@@ -16,6 +16,9 @@ public class TeacherSummaryDto {
     @JsonProperty("teacher_name")
     private String teacherName;
 
+    @JsonProperty("academic_year_id")
+    private Long academicYearId;
+
     @JsonProperty("academic_year_from")
     private LocalDateTime academicYearFrom;
 
@@ -30,10 +33,11 @@ public class TeacherSummaryDto {
 
     public TeacherSummaryDto() {}
 
-    public TeacherSummaryDto(Long teacherId, Long userId, String teacherName, LocalDateTime academicYearFrom, LocalDateTime academicYearTo, String email, String phoneNumber) {
+    public TeacherSummaryDto(Long teacherId, Long userId, String teacherName, Long academicYearId, LocalDateTime academicYearFrom, LocalDateTime academicYearTo, String email, String phoneNumber) {
         this.teacherId = teacherId;
         this.userId = userId;
         this.teacherName = teacherName;
+        this.academicYearId = academicYearId;
         this.academicYearFrom = academicYearFrom;
         this.academicYearTo = academicYearTo;
         this.email = email;
@@ -48,6 +52,9 @@ public class TeacherSummaryDto {
 
     public String getTeacherName() { return teacherName; }
     public void setTeacherName(String teacherName) { this.teacherName = teacherName; }
+
+    public Long getAcademicYearId() { return academicYearId; }
+    public void setAcademicYearId(Long academicYearId) { this.academicYearId = academicYearId; }
 
     public LocalDateTime getAcademicYearFrom() { return academicYearFrom; }
     public void setAcademicYearFrom(LocalDateTime academicYearFrom) { this.academicYearFrom = academicYearFrom; }

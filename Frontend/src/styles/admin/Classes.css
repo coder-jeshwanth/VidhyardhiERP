@@ -928,3 +928,110 @@
   background-color: rgba(236, 72, 153, 0.1);
   color: #be185d;
 }
+
+/* Themed Academic Year Dropdown & Total Classes Card Button Fixes */
+.academic-filter-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.academic-filter-wrapper .filter-icon {
+  position: absolute;
+  left: 12px;
+  color: #5F3568;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.academic-filter-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 10px 38px 10px 38px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1e293b;
+  background-color: #ffffff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235F3568' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.2s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.academic-filter-select:hover {
+  border-color: #5F3568;
+  background-color: #faf5ff;
+}
+
+.academic-filter-select:focus {
+  border-color: #5F3568;
+  box-shadow: 0 0 0 3px rgba(95, 53, 104, 0.15);
+}
+
+.total-classes-card {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 16px !important;
+  padding: 20px 24px !important;
+  overflow: hidden !important;
+  border-radius: 16px !important;
+  background-color: #ffffff !important;
+  border: 1px solid var(--border-color, #e2e8f0) !important;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03) !important;
+  transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+  min-width: 0 !important;
+}
+
+.total-classes-card:hover {
+  transform: translateY(-4px) !important;
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.08) !important;
+}
+
+.total-classes-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 4px;
+  background: var(--primary-color, #5F3568);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.total-classes-card:hover::before {
+  opacity: 1;
+}
+
+.inline-add-class-btn {
+  padding: 10px 18px !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  border-radius: 10px !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  background: #5F3568 !important;
+  color: #ffffff !important;
+  border: none !important;
+  cursor: pointer !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  box-shadow: 0 4px 12px rgba(95, 53, 104, 0.25) !important;
+  transition: all 0.2s ease !important;
+  margin-left: auto !important;
+}
+
+.inline-add-class-btn:hover {
+  background: #4a2852 !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 6px 16px rgba(95, 53, 104, 0.35) !important;
+}

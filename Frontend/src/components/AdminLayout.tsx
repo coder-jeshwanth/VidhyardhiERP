@@ -20,7 +20,8 @@ import {
   ShieldCheck,
   Mail,
   Calendar,
-  BadgeCheck
+  BadgeCheck,
+  PenLine
 } from 'lucide-react'
 import { clearAuth, getUserName, getAdminProfile } from '../utils/apiService'
 import '../styles/AdminLayout.css'
@@ -59,9 +60,10 @@ export default function AdminLayout({ children, username }: AdminLayoutProps) {
     { label: 'Manage Admin', path: '/admin/admins', icon: Users },
     { label: 'Academic Year', path: '/admin/academic-year', icon: Calendar },
     { label: 'Classes/Subjects', path: '/admin/classes', icon: BookOpen },
+    { label: 'Assessments', path: '/admin/assessments', icon: FileEdit },
+    { label: 'Marks', path: '/admin/marks', icon: PenLine },
     { label: 'Timetable', path: '/admin/timetable', icon: CalendarDays },
     { label: 'Attendance', path: '/admin/attendance', icon: CalendarCheck },
-    { label: 'Assessment/Marks', path: '/admin/assessments', icon: FileEdit },
     { label: 'Assignments', path: '/admin/assignments', icon: ClipboardCheck },
     { label: 'Leave Approvals', path: '/admin/leave-approvals', icon: CalendarRange },
     { label: 'Events', path: '/admin/events', icon: PartyPopper },

@@ -31,4 +31,16 @@ public class SchoolClassController {
         ApiResponse response = schoolClassService.getAllSchoolClasses();
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
+
+    @GetMapping("/summary")
+    public ResponseEntity<ApiResponse> getSchoolClassSummary(@RequestParam(required = false) Long academicYearId) {
+        ApiResponse response = schoolClassService.getSchoolClassSummary(academicYearId);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
+    @GetMapping({"/{classId}/subjects", "/{classId}/subject-details", "/subject-details/{classId}"})
+    public ResponseEntity<ApiResponse> getSubjectsByClassId(@PathVariable Long classId) {
+        ApiResponse response = schoolClassService.getSubjectsByClassId(classId);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
 }

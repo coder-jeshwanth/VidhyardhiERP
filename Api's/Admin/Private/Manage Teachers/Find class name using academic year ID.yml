@@ -1,0 +1,21 @@
+info:
+  name: Find class name using academic year ID
+  type: http
+  seq: 6
+
+http:
+  method: GET
+  url: http://localhost:8081/api/v1/admin/class-name/summary?academicYearId=1
+  params:
+    - name: academicYearId
+      value: "1"
+      type: query
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJhbm5hbWFsYWplc2h3YW50aEBnbWFpbC5jb20iLCJyb2xlIjoiQWRtaW4iLCJpYXQiOjE3ODUwNzg3ODksImV4cCI6MjEwMDQzODc4OX0.b1u5JXgLfLKmRiYWtKB8bHKm3hLCfpKPVZ1Gjx4Y3K7j41kyeXa_0kKoaIVHYXh3HPdCd4U8U_M6RKq4Dz0NtQ
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

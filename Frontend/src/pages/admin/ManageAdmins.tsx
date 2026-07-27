@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { Search, Plus, Edit2, Trash2, X, Shield, ShieldCheck, ShieldAlert, AlertTriangle } from 'lucide-react'
-import { getAllAdmins, createAdmin, updateAdmin, deleteAdmin } from '../../utils/apiService'
+import { getAllAdmins, createAdmin, updateAdmin, deleteAdmin } from '../../utils/admin'
 import '../../styles/admin/ManageUsers.css'
 
 export interface AdminUser {
@@ -288,12 +288,14 @@ export default function ManageAdmins() {
       {/* Professional Stats Cards */}
       <div className="stats-cards-container">
         <div className="stat-card total-admins-card">
-          <div className="stat-card-icon-wrapper primary">
-            <Shield className="stat-card-icon" />
-          </div>
-          <div className="stat-card-content">
-            <span className="stat-card-title">Total Admins</span>
-            <span className="stat-card-value">{totalAdmins}</span>
+          <div className="stat-card-left">
+            <div className="stat-card-icon-wrapper primary">
+              <Shield className="stat-card-icon" />
+            </div>
+            <div className="stat-card-content">
+              <span className="stat-card-title">Total Admins</span>
+              <span className="stat-card-value">{totalAdmins}</span>
+            </div>
           </div>
           <button className="add-user-btn add-admin-stat-btn" onClick={() => setShowModal(true)}>
             <Plus size={16} />
@@ -372,7 +374,7 @@ export default function ManageAdmins() {
 
       {/* ADD / EDIT MODAL */}
       {showModal && (
-        <div className="layout-modal-overlay" onClick={closeModal}>
+        <div className="layout-modal-overlay">
           <div className="layout-modal-card student-modal-card" onClick={e => e.stopPropagation()}>
             <div className="layout-modal-header">
               <h3>{editingAdmin ? 'Edit Admin' : 'Add New Admin'}</h3>
@@ -480,7 +482,7 @@ export default function ManageAdmins() {
 
       {/* DELETE CONFIRMATION MODAL */}
       {deletingAdmin && (
-        <div className="layout-modal-overlay" onClick={() => setDeletingAdmin(null)}>
+        <div className="layout-modal-overlay">
           <div className="layout-modal-card" style={{ maxWidth: '400px', textAlign: 'center', padding: '32px' }} onClick={e => e.stopPropagation()}>
             <div style={{ margin: '0 auto 20px', width: '60px', height: '60px', backgroundColor: '#fee2e2', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ef4444' }}>
               <AlertTriangle size={28} />
@@ -499,7 +501,7 @@ export default function ManageAdmins() {
 
       {/* STATUS TOGGLE CONFIRMATION MODAL */}
       {togglingAdmin && (
-        <div className="layout-modal-overlay" onClick={() => setTogglingAdmin(null)}>
+        <div className="layout-modal-overlay">
           <div className="layout-modal-card" style={{ maxWidth: '420px', textAlign: 'center', padding: '32px' }} onClick={e => e.stopPropagation()}>
             <div style={{ margin: '0 auto 20px', width: '60px', height: '60px', backgroundColor: togglingAdmin.targetStatus ? '#dcfce7' : '#fee2e2', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: togglingAdmin.targetStatus ? '#16a34a' : '#dc2626' }}>
               {togglingAdmin.targetStatus ? <ShieldCheck size={28} /> : <AlertTriangle size={28} />}

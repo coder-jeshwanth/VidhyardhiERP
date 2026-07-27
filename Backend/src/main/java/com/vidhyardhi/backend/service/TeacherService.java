@@ -55,12 +55,12 @@ public class TeacherService {
         List<ClassSectionSubject> subjectsToMap = new ArrayList<>();
         if (request.getClassSectionSubjectId() != null && !request.getClassSectionSubjectId().isEmpty()) {
             subjectsToMap = classSectionSubjectRepository.findAllById(request.getClassSectionSubjectId());
-            for (ClassSectionSubject sub : subjectsToMap) {
-                if (sub.getAcademicYear() != null && !sub.getAcademicYear().getId().equals(request.getAcademicYearId())) {
-                    return new ApiResponse(400, "Subject/class assignment (ID: " + sub.getId() + ") belongs to academic year " + sub.getAcademicYear().getId() + ", but teacher is assigned to academic year " + request.getAcademicYearId());
-                }
+            if (subjectsToMap.isEmpty()) {
+                subjectsToMap = classSectionSubjectRepository.findBySubjectIdIn(request.getClassSectionSubjectId());
             }
         }
+
+        Boolean isActive = request.getIsActive() != null ? request.getIsActive() : true;
 
         User user = new User(
                 request.getFirstName(),
@@ -68,7 +68,7 @@ public class TeacherService {
                 request.getEmail(),
                 request.getPhoneNumber(),
                 Role.Teacher,
-                request.getIsActive(),
+                isActive,
                 request.getGender(),
                 request.getDateOfBirth()
         );
@@ -179,6 +179,8 @@ public class TeacherService {
                 }
             }
 
+            Long academicYearId = ay != null ? ay.getId() : null;
+
             dtos.add(new TeacherResponseDto(
                     user != null ? user.getId() : null,
                     teacher.getId(),
@@ -189,6 +191,7 @@ public class TeacherService {
                     user != null ? user.getPhoneNumber() : null,
                     user != null ? user.getEmail() : null,
                     teacher.getIdNo(),
+                    academicYearId,
                     from,
                     to,
                     mappingDtos,
@@ -214,10 +217,13 @@ public class TeacherService {
             String phoneNumber = user != null ? user.getPhoneNumber() : null;
             Long userId = user != null ? user.getId() : null;
 
+            Long academicYearId = ay != null ? ay.getId() : null;
+
             dtos.add(new TeacherSummaryDto(
                     teacher.getId(),
                     userId,
                     teacherName,
+                    academicYearId,
                     from,
                     to,
                     email,
@@ -244,11 +250,13 @@ public class TeacherService {
         String email = user != null ? user.getEmail() : null;
         String phoneNumber = user != null ? user.getPhoneNumber() : null;
         Long userId = user != null ? user.getId() : null;
+        Long academicYearId = ay != null ? ay.getId() : null;
 
         TeacherSummaryDto dto = new TeacherSummaryDto(
                 teacher.getId(),
                 userId,
                 teacherName,
+                academicYearId,
                 from,
                 to,
                 email,

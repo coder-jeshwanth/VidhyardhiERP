@@ -59,8 +59,9 @@ else
     echo "🚀 Starting and Reloading Nginx..."
     sudo systemctl start nginx
     sudo nginx -t && sudo systemctl reload nginx
-    git add .
-    git commit -m "changes done from jeshy"
-    git push origin main
     echo "✅ Success! Main branch updated and frontend deployed!"
 fi
+
+git add .
+git commit -m "changes done by jeshy"
+git push origin main

@@ -150,49 +150,59 @@
 
 .promote-teacher-item:hover {
   background-color: #f8fafc;
-}
-
-.promote-teacher-item.selected {
-  background-color: rgba(95, 53, 104, 0.05);
-}
-
-/* View Detail Card Styles */
-.view-detail-card {
-  background: #f8fafc;
-  border: 1px solid rgba(95, 53, 104, 0.12);
-  border-radius: 12px;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.view-detail-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px dashed rgba(0, 0, 0, 0.08);
-  padding-bottom: 8px;
-}
-
-.view-detail-row:last-child {
-  border-bottom: none;
-  padding-bottom: 0;
-}
-
-.view-detail-label {
-  font-size: 13px;
-  font-weight: 600;
-  color: #64748b;
-}
-
-.view-detail-value {
+  border-radius: 10px;
   font-size: 13.5px;
-  color: #1f2937;
-  font-weight: 500;
+  color: #1e293b;
+  background-color: #ffffff;
+  outline: none;
+  transition: all 0.2s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
-.view-detail-value.font-bold {
-  font-weight: 700;
-  color: #5F3568;
+.teacher-search-wrapper .search-input:focus {
+  border-color: #5F3568;
+  box-shadow: 0 0 0 3px rgba(95, 53, 104, 0.12);
+}
+
+.teacher-search-wrapper .search-execute-btn {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  bottom: 4px;
+  padding: 0 14px;
+  background: #5F3568;
+  color: #ffffff;
+  border: none;
+  border-radius: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.teacher-search-wrapper .search-execute-btn:hover {
+  background: #4a2852;
+}
+
+/* Styled Promote Teachers Button */
+.promote-teachers-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  background-color: #f3e8ff;
+  color: #6b21a8;
+  border: 1px solid #e9d5ff;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.promote-teachers-btn:hover {
+  background-color: #e9d5ff;
+  color: #581c87;
+  transform: translateY(-1px);
 }

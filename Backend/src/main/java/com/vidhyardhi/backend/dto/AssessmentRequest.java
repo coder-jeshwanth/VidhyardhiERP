@@ -2,6 +2,7 @@ package com.vidhyardhi.backend.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 
 public class AssessmentRequest {
@@ -61,6 +62,15 @@ public class AssessmentRequest {
         @JsonProperty("to_timestamp")
         private Long toTimestamp;
 
+        @JsonProperty("from_date")
+        private LocalDate fromDate;
+
+        @JsonProperty("to_date")
+        private LocalDate toDate;
+
+        @JsonProperty("is_deleted")
+        private Boolean isDeleted;
+
         public TimetableSubjectRequest() {}
 
         public Long getClassSectionSubjectId() { return classSectionSubjectId; }
@@ -71,6 +81,27 @@ public class AssessmentRequest {
 
         public Long getToTimestamp() { return toTimestamp; }
         public void setToTimestamp(Long toTimestamp) { this.toTimestamp = toTimestamp; }
+
+        public LocalDate getFromDate() { return fromDate; }
+        public void setFromDate(LocalDate fromDate) { this.fromDate = fromDate; }
+
+        public LocalDate getToDate() { return toDate; }
+        public void setToDate(LocalDate toDate) { this.toDate = toDate; }
+
+        /** Resolves epoch ms: prefers from_date over from_timestamp if both provided */
+        public Long resolvedFromTimestamp() {
+            if (fromDate != null) return fromDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli();
+            return fromTimestamp;
+        }
+
+        /** Resolves epoch ms: prefers to_date over to_timestamp if both provided */
+        public Long resolvedToTimestamp() {
+            if (toDate != null) return toDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli();
+            return toTimestamp;
+        }
+
+        public Boolean getIsDeleted() { return isDeleted; }
+        public void setIsDeleted(Boolean isDeleted) { this.isDeleted = isDeleted; }
     }
 
     public static class GradeRequest {

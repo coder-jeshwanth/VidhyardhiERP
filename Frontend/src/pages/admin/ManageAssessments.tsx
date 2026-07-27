@@ -21,7 +21,8 @@ import {
 } from 'lucide-react'
 import { getAllAcademicYears } from '../../utils/academicYear'
 import { getAllClasses, getClassSummaryByAcademicYear } from '../../utils/classesAndSubjects'
-import { createAssessment, getAllAssessments, type AssessmentResponse } from '../../utils/assessment'
+import { createAssessment, updateAssessment, getAllAssessments, type AssessmentResponse, type UpdateAssessmentPayload } from '../../utils/assessment'
+
 import '../../styles/admin/Assessments.css'
 
 interface GradeRule {
@@ -217,8 +218,11 @@ export default function ManageAssessments() {
   // Modal State for New/Edit Assessment — declared here so the useEffect below can reference them
   const [showModal, setShowModal] = useState(false)
   const [editingAssessmentId, setEditingAssessmentId] = useState<string | null>(null)
-  const [newAcademicYear, setNewAcademicYear] = useState('2026 - 2027')
+  const [_newAcademicYear, setNewAcademicYear] = useState('2026 - 2027')
   const [newAcademicYearId, setNewAcademicYearId] = useState<number | null>(null)
+
+
+
   const [newName, setNewName] = useState('')
   const [selectedClasses, setSelectedClasses] = useState<string[]>([])
   const [selectedClassIds, setSelectedClassIds] = useState<number[]>([])
@@ -233,58 +237,60 @@ export default function ManageAssessments() {
   // Dynamic Academic Years API state
   const [academicYearsList, setAcademicYearsList] = useState<{ id: number; title: string }[]>([])
 
-  // Fetch academic years on mount
-  useEffect(() => {
-    const initData = async () => {
-      setLoadingAssessments(true)
+  // Fetch academic years & assessments on mount
+  const loadAssessments = async () => {
+    setLoadingAssessments(true)
+    try {
+      // 1. Fetch academic years — build a local id→title map
+      const ayMap: { [id: number]: string } = {}
       try {
-        // 1. Fetch academic years — build a local id→title map
-        const ayMap: { [id: number]: string } = {}
-        try {
-          const res = await getAllAcademicYears()
-          const list = res.data || res.message || res
-          if (Array.isArray(list)) {
-            const mapped = list.map((ay: any) => {
-              const startYear = ay.from_timestamp ? new Date(ay.from_timestamp).getFullYear() : ''
-              const endYear = ay.to_timestamp ? new Date(ay.to_timestamp).getFullYear() : ''
-              const title = (startYear && endYear) ? `${startYear} - ${endYear}` : `AY ${ay.id}`
-              ayMap[Number(ay.id)] = title
-              return { id: Number(ay.id), title }
-            })
-            setAcademicYearsList(mapped)
-          }
-        } catch (err) { console.warn('Error fetching academic years:', err) }
-
-        // 2. Fetch all classes — build a local id→name map
-        const classMap: { [id: number]: string } = {}
-        try {
-          const res = await getAllClasses()
-          const list = res.data || res.message || res
-          if (Array.isArray(list)) {
-            list.forEach((c: any) => {
-              classMap[Number(c.id)] = c.class_name || c.name || `Class ${c.id}`
-            })
-          }
-        } catch (err) { console.warn('Error fetching classes map:', err) }
-
-        // 3. Fetch assessments and map API response → AssessmentDef
-        const res = await getAllAssessments()
-        if (Array.isArray(res)) {
-          const today = new Date().toISOString().split('T')[0]
-          const mapped = res.map(assessment => toAssessmentDef(assessment, ayMap, classMap, today))
-          setAssessments(mapped)
-          if (mapped.length > 0) {
-            setFilterAssessmentId(mapped[0].id)
-          }
+        const res = await getAllAcademicYears()
+        const list = res.data || res.message || res
+        if (Array.isArray(list)) {
+          const mapped = list.map((ay: any) => {
+            const startYear = ay.from_timestamp ? new Date(ay.from_timestamp).getFullYear() : ''
+            const endYear = ay.to_timestamp ? new Date(ay.to_timestamp).getFullYear() : ''
+            const title = (startYear && endYear) ? `${startYear} - ${endYear}` : `AY ${ay.id}`
+            ayMap[Number(ay.id)] = title
+            return { id: Number(ay.id), title }
+          })
+          setAcademicYearsList(mapped)
         }
-      } catch (err) {
-        console.error('Error fetching assessments:', err)
-      } finally {
-        setLoadingAssessments(false)
+      } catch (err) { console.warn('Error fetching academic years:', err) }
+
+      // 2. Fetch all classes — build a local id→name map
+      const classMap: { [id: number]: string } = {}
+      try {
+        const res = await getAllClasses()
+        const list = res.data || res.message || res
+        if (Array.isArray(list)) {
+          list.forEach((c: any) => {
+            classMap[Number(c.id)] = c.class_name || c.name || `Class ${c.id}`
+          })
+        }
+      } catch (err) { console.warn('Error fetching classes map:', err) }
+
+      // 3. Fetch assessments and map API response → AssessmentDef
+      const res = await getAllAssessments()
+      if (Array.isArray(res)) {
+        const today = new Date().toISOString().split('T')[0]
+        const mapped = res.map(assessment => toAssessmentDef(assessment, ayMap, classMap, today))
+        setAssessments(mapped)
+        if (mapped.length > 0 && !filterAssessmentId) {
+          setFilterAssessmentId(mapped[0].id)
+        }
       }
+    } catch (err) {
+      console.error('Error fetching assessments:', err)
+    } finally {
+      setLoadingAssessments(false)
     }
-    initData()
+  }
+
+  useEffect(() => {
+    loadAssessments()
   }, [])
+
 
   // When academic year changes in modal, fetch only the classes for that year
   useEffect(() => {
@@ -481,34 +487,29 @@ export default function ManageAssessments() {
     }
 
     if (editingAssessmentId) {
-      // UPDATE EXISTING ASSESSMENT (local state only for now)
-      setAssessments(prev => prev.map(ass => {
-        if (ass.id !== editingAssessmentId) return ass
+      // UPDATE EXISTING ASSESSMENT via API
+      const updatePayload: UpdateAssessmentPayload = {
+        assessment_name: newName.trim(),
+        max_marks: maxMarks,
+        start_date: startDate,
+        end_date: endDate,
+        academic_year_id: newAcademicYearId || undefined,
+        grades: gradeRules.map(g => ({
+          grade_name: g.grade,
+          from_num: g.fromMarks,
+          to_num: g.toMarks,
+          grade_description: g.description || ''
+        }))
+      }
 
-        const updatedClassTimetables: ClassTimetableMap = { ...ass.classTimetables }
-        selectedClasses.forEach(cls => {
-          if (!updatedClassTimetables[cls]) {
-            updatedClassTimetables[cls] = {
-              subjectsPool: DEFAULT_CLASS_SUBJECTS[cls] ? [...DEFAULT_CLASS_SUBJECTS[cls]] : ['Mathematics', 'Science', 'English'],
-              scheduledSlots: []
-            }
-          }
-        })
-
-        return {
-          ...ass,
-          name: newName,
-          academicYear: newAcademicYear,
-          classes: selectedClasses,
-          maxMarks: maxMarks,
-          startDate: startDate,
-          endDate: endDate,
-          grades: [...gradeRules],
-          classTimetables: updatedClassTimetables
-        }
-      }))
-      setShowModal(false)
-      setEditingAssessmentId(null)
+      try {
+        await updateAssessment(editingAssessmentId, updatePayload)
+        await loadAssessments()
+        setShowModal(false)
+        setEditingAssessmentId(null)
+      } catch (err: any) {
+        alert(`Failed to update assessment: ${err.message || 'Unknown error'}`)
+      }
       return
     }
 
@@ -530,24 +531,7 @@ export default function ManageAssessments() {
 
     try {
       await createAssessment(payload)
-
-      // Add to local state so it shows up immediately
-      const createdItem: AssessmentDef = {
-        id: `A${Date.now()}`,
-        name: newName,
-        academicYear: newAcademicYear,
-        classes: selectedClasses,
-        maxMarks: maxMarks,
-        startDate: startDate,
-        endDate: endDate,
-        status: 'upcoming',
-        grades: [...gradeRules],
-        classTimetables: {}
-      }
-
-      setAssessments([createdItem, ...assessments])
-      setFilterAssessmentId(createdItem.id)
-      if (selectedClasses.length > 0) setSelectedClassTab(selectedClasses[0])
+      await loadAssessments()
       setShowModal(false)
       setNewName('')
       setSelectedClasses([])
@@ -555,6 +539,7 @@ export default function ManageAssessments() {
     } catch (err: any) {
       alert(`Failed to create assessment: ${err.message || 'Unknown error'}`)
     }
+
   }
 
   // ============================================================

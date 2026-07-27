@@ -70,3 +70,44 @@ export const getAllAssessments = async (): Promise<AssessmentResponse[]> => {
   }
   return data;
 };
+
+export interface UpdateAssessmentSubject {
+  class_section_subject_id: number;
+  from_date?: string;
+  to_date?: string;
+  is_deleted?: boolean;
+}
+
+export interface UpdateAssessmentClass {
+  class_id: number;
+  subjects: UpdateAssessmentSubject[];
+}
+
+export interface UpdateAssessmentPayload {
+  assessment_name?: string;
+  max_marks?: number;
+  start_date?: string;
+  end_date?: string;
+  academic_year_id?: number;
+  classes?: UpdateAssessmentClass[];
+  grades?: {
+    grade_name: string;
+    from_num: number;
+    to_num: number;
+    grade_description?: string;
+  }[];
+}
+
+export const updateAssessment = async (id: number | string, payload: UpdateAssessmentPayload): Promise<any> => {
+  const response = await authenticatedFetch(`/api/v1/admin/assessment/id/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to update assessment');
+  }
+  return data;
+};
+

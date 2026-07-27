@@ -181,7 +181,8 @@ const toAssessmentDef = (
   assessment: AssessmentResponse,
   academicYearNames: Record<number, string>,
   classNames: Record<number, string>,
-  today: string
+  today: string,
+  existingDef?: AssessmentDef
 ): AssessmentDef => {
   const classTimetables: ClassTimetableMap = {}
   const classDetails: AssessmentClassDetail[] = assessment.classes.map(classAssessment => {
@@ -200,20 +201,60 @@ const toAssessmentDef = (
 
   const classes = assessment.classes.map(classAssessment => {
     const className = classNames[classAssessment.class_id] || `Class ${classAssessment.class_id}`
+    const existingClassTimetable = existingDef?.classTimetables?.[className]
+
     const scheduledSlots = classAssessment.subjects
       .filter(subject => Boolean(subject.from_date))
-      .map(subject => ({
-        id: String(subject.class_section_subject_id),
-        subject: subject.subject_name,
-        date: subject.from_date!,
-        toDate: subject.to_date || subject.from_date!,
-        day: getDayFromIsoDate(subject.from_date!),
-        session: 'Morning' as const,
-        timeSlot: '09:00 AM - 12:00 PM',
-        maxMarks: assessment.max_marks,
-        roomNo: undefined,
-      }))
+      .map(subject => {
+        const slotId = String(subject.class_section_subject_id)
+        const fromDateStr = subject.from_date || ''
+
+        // Match existing slot from local state to preserve user-selected session & custom timeSlot
+        const existingSlot = existingClassTimetable?.scheduledSlots?.find(
+          s => s.id === slotId || s.subject === subject.subject_name
+        )
+
+        const isAfternoonTime = fromDateStr.includes('14:') || fromDateStr.includes('15:') || fromDateStr.includes('16:') || fromDateStr.includes('17:') || fromDateStr.toLowerCase().includes('pm')
+
+        const session: 'Morning' | 'Afternoon' | 'Holiday' = existingSlot
+          ? existingSlot.session
+          : (isAfternoonTime ? 'Afternoon' : 'Morning')
+
+        const timeSlot: string = existingSlot
+          ? existingSlot.timeSlot
+          : (session === 'Afternoon' ? '02:00 PM - 05:00 PM' : '09:00 AM - 12:00 PM')
+
+        const toDateVal = (subject.to_date || fromDateStr || existingSlot?.toDate || '').split('T')[0].split(' ')[0]
+
+        return {
+          id: slotId,
+          subject: subject.subject_name,
+          date: fromDateStr.split('T')[0].split(' ')[0],
+          toDate: toDateVal,
+          day: getDayFromIsoDate(fromDateStr),
+          session,
+          timeSlot,
+          maxMarks: assessment.max_marks,
+          roomNo: existingSlot?.roomNo,
+        }
+      })
+
     const scheduledSubjectIds = new Set(scheduledSlots.map(slot => slot.id))
+
+    // Preserve any extra manually created 2nd exam session slots
+    if (existingClassTimetable?.scheduledSlots) {
+      const extraSlots = existingClassTimetable.scheduledSlots
+        .filter(s => !scheduledSubjectIds.has(s.id) && s.subject && s.subject !== 'Holiday')
+        .map(s => ({
+          ...s,
+          toDate: s.toDate || s.date,
+          roomNo: s.roomNo ?? undefined
+        }))
+      scheduledSlots.push(...extraSlots)
+    }
+
+
+
 
     if (scheduledSlots.length === 0 && assessment.start_date && assessment.end_date) {
       const start = new Date(`${assessment.start_date}T00:00:00`)
@@ -228,12 +269,14 @@ const toAssessmentDef = (
             id: `slot-auto-${count}-${Date.now()}`,
             subject: '',
             date: dateStr,
+            toDate: dateStr,
             day: dayName,
             session: 'Morning' as const,
             timeSlot: '09:00 AM - 12:00 PM',
             maxMarks: assessment.max_marks,
             roomNo: undefined,
           })
+
           current.setDate(current.getDate() + 1)
           count++
         }
@@ -275,6 +318,7 @@ const toAssessmentDef = (
     classTimetables,
   }
 }
+
 
 const buildAssessmentClassesPayload = (ass: AssessmentDef): UpdateAssessmentClass[] => {
   return (ass.classDetails || []).map(cls => {
@@ -383,12 +427,19 @@ export default function ManageAssessments() {
       const res = await getAllAssessments()
       if (Array.isArray(res)) {
         const today = toLocalDateString(new Date())
-        const mapped = res.map(assessment => toAssessmentDef(assessment, ayMap, classMap, today))
-        setAssessments(mapped)
-        if (mapped.length > 0 && !filterAssessmentId) {
-          setFilterAssessmentId(mapped[0].id)
-        }
+        setAssessments(prevAssessments => {
+          const prevMap = new Map(prevAssessments.map(a => [a.id, a]))
+          const mapped = res.map(assessment => {
+            const existingDef = prevMap.get(String(assessment.assessment_id))
+            return toAssessmentDef(assessment, ayMap, classMap, today, existingDef)
+          })
+          if (mapped.length > 0 && !filterAssessmentId) {
+            setFilterAssessmentId(mapped[0].id)
+          }
+          return mapped
+        })
       }
+
     } catch (err) {
       console.error('Error fetching assessments:', err)
     } finally {
@@ -450,16 +501,36 @@ export default function ManageAssessments() {
   }
 
   // Filtered assessment list for Tab 1
+  const todayStr = toLocalDateString(new Date())
+
+  // Filtered assessment list for Tab 1
   const filteredAssessments = assessments.filter(ass => {
     const matchesSearch = ass.name.toLowerCase().includes(searchQuery.toLowerCase())
     const matchesYear = filterAcademicYear === 'ALL' || ass.academicYear === filterAcademicYear
     return matchesSearch && matchesYear
   })
 
-  // KPI Calculations
-  const totalAssessments = assessments.length
-  const upcomingAssessments = assessments.filter(a => !isAssessmentCompleted(a) && a.status === 'upcoming').length
-  const completedAssessments = assessments.filter(a => isAssessmentCompleted(a)).length  
+  // Dynamic KPI Calculations based on selected Academic Year
+  const selectedYearAssessments = filterAcademicYear === 'ALL' 
+    ? assessments 
+    : assessments.filter(a => a.academicYear === filterAcademicYear)
+
+  const totalAssessments = selectedYearAssessments.length
+
+  const ongoingAssessments = selectedYearAssessments.filter(a => 
+    a.startDate && a.endDate && a.startDate <= todayStr && a.endDate >= todayStr
+  ).length
+
+  const upcomingAssessments = selectedYearAssessments.filter(a => 
+    a.startDate ? a.startDate > todayStr : a.status === 'upcoming'
+  ).length
+
+  const activeAndUpcomingTotal = upcomingAssessments + ongoingAssessments
+
+  const completedAssessments = selectedYearAssessments.filter(a => 
+    a.endDate ? a.endDate < todayStr : a.status === 'completed'
+  ).length
+  
   
   // Custom Grade details preset list inside Modal
   const [gradeRules, setGradeRules] = useState<GradeRule[]>([
@@ -905,15 +976,19 @@ export default function ManageAssessments() {
     }))
   }
 
-  // Add a 2nd Session (Afternoon Exam) for an existing Date row!
+  // Add a 2nd Session (Morning or Afternoon Exam) for an existing Date row!
   const handleAddSecondSessionRow = (baseSlot: ExamSlot) => {
+    const isBaseAfternoon = baseSlot.session === 'Afternoon'
+    const newSession = isBaseAfternoon ? 'Morning' : 'Afternoon'
+    const defaultTime = isBaseAfternoon ? '09:00 AM - 12:00 PM' : '02:00 PM - 05:00 PM'
+
     const secondSessionSlot: ExamSlot = {
-      id: `slot-${Date.now()}-afternoon`,
+      id: `slot-${Date.now()}-${newSession.toLowerCase()}`,
       subject: '',
       date: baseSlot.date,
       day: baseSlot.day,
-      session: 'Afternoon',
-      timeSlot: '02:00 PM - 05:00 PM',
+      session: newSession,
+      timeSlot: defaultTime,
       maxMarks: baseSlot.maxMarks
     }
 
@@ -957,13 +1032,12 @@ export default function ManageAssessments() {
           : '09:00 AM - 12:00 PM'
 
         const cleanSubject = s.subject === 'Holiday' ? '' : s.subject
-        const cleanTime = (s.timeSlot === 'Holiday (No Exam)' || !s.timeSlot) ? defaultTime : s.timeSlot
 
         return {
           ...s,
           session: newSession,
           subject: cleanSubject,
-          timeSlot: cleanTime
+          timeSlot: defaultTime
         }
       })
 
@@ -979,6 +1053,7 @@ export default function ManageAssessments() {
       }
     }))
   }
+
 
   // Save edited slot parameters (plus optional 2nd afternoon row creation!)
   const handleSaveSlotEdits = (e: React.FormEvent) => {
@@ -1088,7 +1163,9 @@ export default function ManageAssessments() {
             <div className="kpi-content">
               <span className="kpi-label">Total Assessments</span>
               <h3 className="kpi-value">{totalAssessments}</h3>
-              <span className="kpi-subtext">Active Academic Records</span>
+              <span className="kpi-subtext">
+                {filterAcademicYear === 'ALL' ? 'Active Academic Records' : filterAcademicYear}
+              </span>
             </div>
           </div>
           <button className="embedded-new-btn" onClick={handleOpenNewModal}>
@@ -1097,15 +1174,17 @@ export default function ManageAssessments() {
           </button>
         </div>
 
-        {/* CARD 2: UPCOMING EXAMS */}
+        {/* CARD 2: UPCOMING & ONGOING EXAMS */}
         <div className="kpi-card blue">
           <div className="kpi-icon-wrapper">
             <Clock size={24} />
           </div>
           <div className="kpi-content">
             <span className="kpi-label">Upcoming Exams</span>
-            <h3 className="kpi-value">{upcomingAssessments}</h3>
-            <span className="kpi-subtext">Scheduled & Active</span>
+            <h3 className="kpi-value">{activeAndUpcomingTotal}</h3>
+            <span className="kpi-subtext">
+              {upcomingAssessments} Upcoming · {ongoingAssessments} Ongoing
+            </span>
           </div>
         </div>
 
@@ -1117,9 +1196,10 @@ export default function ManageAssessments() {
           <div className="kpi-content">
             <span className="kpi-label">Completed Exams</span>
             <h3 className="kpi-value">{completedAssessments}</h3>
-            <span className="kpi-subtext">Evaluation Done</span>
+            <span className="kpi-subtext">Evaluation Completed</span>
           </div>
         </div>
+
 
       </div>
 
@@ -1770,18 +1850,18 @@ export default function ManageAssessments() {
                         slot: { 
                           ...editingSlot.slot, 
                           session: sess, 
-                          timeSlot: editingSlot.slot.timeSlot || defaultTime
+                          timeSlot: defaultTime
                         }
                       })
                     }}
                   >
-                    <option value="Morning">Morning Session</option>
-                    <option value="Afternoon">Afternoon Session</option>
+                    <option value="Morning">Morning Session (09:00 AM - 12:00 PM)</option>
+                    <option value="Afternoon">Afternoon Session (02:00 PM - 05:00 PM)</option>
                   </select>
                 </div>
 
-                {/* OPTIONAL TOGGLE: CREATE 2nd AFTERNOON SESSION ROW FOR THIS DAY */}
-                {editingSlot.slot.session !== 'Afternoon' && !currentClassTimetable.scheduledSlots.some(s => s.date === editingSlot.slot.date && s.session === 'Afternoon' && s.id !== editingSlot.slot.id) && (
+                {/* OPTIONAL TOGGLE: CREATE 2nd SESSION ROW FOR THIS DAY */}
+                {!currentClassTimetable.scheduledSlots.some(s => s.date === editingSlot.slot.date && s.id !== editingSlot.slot.id) && (
                   <div className="form-field" style={{ marginTop: '4px', background: '#fff7ed', padding: '12px 14px', borderRadius: '10px', border: '1px solid #fed7aa' }}>
                     <label className="checkbox-pill-label" style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
                       <input 
@@ -1792,15 +1872,16 @@ export default function ManageAssessments() {
                       />
                       <div>
                         <strong style={{ fontSize: '13px', color: '#c2410c', display: 'block' }}>
-                          + Add 2nd Exam Session (Afternoon) on {editingSlot.slot.day || 'this Day'}
+                          + Add 2nd Exam Session on {editingSlot.slot.day || 'this Day'}
                         </strong>
                         <span style={{ fontSize: '11.5px', color: '#7c2d12' }}>
-                          Creates an additional afternoon row (02:00 PM - 05:00 PM) for this date
+                          Creates an additional {editingSlot.slot.session === 'Afternoon' ? 'Morning' : 'Afternoon'} exam row for this date
                         </span>
                       </div>
                     </label>
                   </div>
                 )}
+
               </div>
 
               <div className="layout-modal-footer">

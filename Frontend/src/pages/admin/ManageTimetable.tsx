@@ -2,36 +2,100 @@ import { useState } from 'react'
 import { Edit3, Check, X } from 'lucide-react'
 import '../../styles/admin/Timetable.css'
 
-const classesList = ['1st Standard', '5th Standard', '8th Standard']
+const classesList = ['1st Standard', '2nd Standard', '3rd Standard', '4th Standard', '5th Standard', '6th Standard', '7th Standard', '8th Standard']
 const sectionsList = ['Section A', 'Section B', 'Section C']
 const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+
 const periods = [
-  { id: 'p1', time: '08:00 AM - 08:45 AM', name: 'Period 1' },
-  { id: 'p2', time: '08:45 AM - 09:30 AM', name: 'Period 2' },
-  { id: 'break1', time: '09:30 AM - 09:45 AM', name: 'Break', isBreak: true },
-  { id: 'p3', time: '09:45 AM - 10:30 AM', name: 'Period 3' },
-  { id: 'p4', time: '10:30 AM - 11:15 AM', name: 'Period 4' },
-  { id: 'lunch', time: '11:15 AM - 12:00 PM', name: 'Lunch', isBreak: true },
-  { id: 'p5', time: '12:00 PM - 12:45 PM', name: 'Period 5' },
-  { id: 'p6', time: '12:45 PM - 01:30 PM', name: 'Period 6' }
+  { id: 'p1', time: '9:15 - 9:55', name: 'Period I' },
+  { id: 'p2', time: '9:55 - 10:35', name: 'Period II' },
+  { id: 'snack', time: '10:35 - 10:45', name: 'SNACK BREAK', isBreak: true },
+  { id: 'p3', time: '10:45 - 11:25', name: 'Period III' },
+  { id: 'p4', time: '11:25 - 12:05', name: 'Period IV' },
+  { id: 'p5', time: '12:05 - 12:45', name: 'Period V' },
+  { id: 'lunch', time: '12:45 - 1:15', name: 'LUNCH BREAK', isBreak: true },
+  { id: 'p6', time: '1:15 - 1:55', name: 'Period VI' },
+  { id: 'p7', time: '1:55 - 2:35', name: 'Period VII' },
+  { id: 'p8', time: '2:35 - 3:15', name: 'Period VIII' },
+  { id: 'p9', time: '3:15 - 3:55', name: 'Period IX' },
+  { id: 'activity', time: '3:55 - 4:30', name: 'ACTIVITY', isActivity: true }
 ]
 
-// Mock data: class -> section -> day -> period -> session data
+// Default Schedule matching the official Vidhyardhi School Timetable
 const initialSchedule: any = {
-  '5th Standard': {
+  '1st Standard': {
     'Section A': {
       'Monday': {
-        'p1': { subject: 'Mathematics', teacher: 'Jane Smith' },
-        'p2': { subject: 'English', teacher: 'Mary Johnson' },
-        'p3': { subject: 'Science', teacher: 'Robert Lee' },
-        'p4': { subject: 'Social Studies', teacher: 'Alice Brown' },
-        'p5': { subject: 'Hindi', teacher: 'Kavitha Nair' },
-        'p6': null // Empty session
+        'p1': { subject: 'ELGA02', teacher: 'Ms. Anitha' },
+        'p2': { subject: 'ELGA02', teacher: 'Ms. Anitha' },
+        'p3': { subject: 'ELGA02', teacher: 'Ms. Anitha' },
+        'p4': { subject: 'HIN', teacher: 'Mrs. Sharma' },
+        'p5': { subject: 'TEL', teacher: 'Mr. Rao' },
+        'p6': { subject: 'EVS', teacher: 'Mrs. Green' },
+        'p7': { subject: 'MATH', teacher: 'Mr. Kumar' },
+        'p8': { subject: 'COM/ROBOTICS', teacher: 'Mr. Tech' },
+        'p9': { subject: 'CLASSICAL', teacher: 'Ms. Swathi' },
+        'activity': { subject: 'YOGA', teacher: 'Guru Dev' }
       },
       'Tuesday': {
-        'p1': { subject: 'English', teacher: 'Mary Johnson' },
-        'p2': { subject: 'Science', teacher: 'Robert Lee' },
-        'p3': { subject: 'Mathematics', teacher: 'Jane Smith' },
+        'p1': { subject: 'ELGA02', teacher: 'Ms. Anitha' },
+        'p2': { subject: 'ELGA02', teacher: 'Ms. Anitha' },
+        'p3': { subject: 'ELGA02', teacher: 'Ms. Anitha' },
+        'p4': { subject: 'HIN', teacher: 'Mrs. Sharma' },
+        'p5': { subject: 'TEL', teacher: 'Mr. Rao' },
+        'p6': { subject: 'EVS', teacher: 'Mrs. Green' },
+        'p7': { subject: 'MATH', teacher: 'Mr. Kumar' },
+        'p8': { subject: 'PET', teacher: 'Coach Ryan' },
+        'p9': { subject: 'DRILL', teacher: 'Coach Ryan' },
+        'activity': { subject: 'CLASSICAL', teacher: 'Ms. Swathi' }
+      },
+      'Wednesday': {
+        'p1': { subject: 'ELGA02', teacher: 'Ms. Anitha' },
+        'p2': { subject: 'ELGA02', teacher: 'Ms. Anitha' },
+        'p3': { subject: 'ELGA02', teacher: 'Ms. Anitha' },
+        'p4': { subject: 'HIN', teacher: 'Mrs. Sharma' },
+        'p5': { subject: 'TEL', teacher: 'Mr. Rao' },
+        'p6': { subject: 'EVS', teacher: 'Mrs. Green' },
+        'p7': { subject: 'MATH', teacher: 'Mr. Kumar' },
+        'p8': { subject: 'COM/ROBOTICS', teacher: 'Mr. Tech' },
+        'p9': { subject: 'WESTERN', teacher: 'Mr. David' },
+        'activity': { subject: 'DRILL', teacher: 'Coach Ryan' }
+      },
+      'Thursday': {
+        'p1': { subject: 'ELGA02', teacher: 'Ms. Anitha' },
+        'p2': { subject: 'ELGA02', teacher: 'Ms. Anitha' },
+        'p3': { subject: 'ELGA02', teacher: 'Ms. Anitha' },
+        'p4': { subject: 'HIN', teacher: 'Mrs. Sharma' },
+        'p5': { subject: 'TEL', teacher: 'Mr. Rao' },
+        'p6': { subject: 'EVS', teacher: 'Mrs. Green' },
+        'p7': { subject: 'MATH', teacher: 'Mr. Kumar' },
+        'p8': { subject: 'PET', teacher: 'Coach Ryan' },
+        'p9': { subject: 'DRILL', teacher: 'Coach Ryan' },
+        'activity': { subject: 'WESTERN', teacher: 'Mr. David' }
+      },
+      'Friday': {
+        'p1': { subject: 'ELGA02', teacher: 'Ms. Anitha' },
+        'p2': { subject: 'ELGA02', teacher: 'Ms. Anitha' },
+        'p3': { subject: 'ELGA02', teacher: 'Ms. Anitha' },
+        'p4': { subject: 'HIN', teacher: 'Mrs. Sharma' },
+        'p5': { subject: 'TEL', teacher: 'Mr. Rao' },
+        'p6': { subject: 'EVS', teacher: 'Mrs. Green' },
+        'p7': { subject: 'MATH', teacher: 'Mr. Kumar' },
+        'p8': { subject: 'COM/ROBOTICS', teacher: 'Mr. Tech' },
+        'p9': { subject: 'YOGA', teacher: 'Guru Dev' },
+        'activity': { subject: 'DRILL', teacher: 'Coach Ryan' }
+      },
+      'Saturday': {
+        'p1': { subject: 'ROBOTICS', teacher: 'Mr. Tech' },
+        'p2': { subject: 'ROBOTICS', teacher: 'Mr. Tech' },
+        'p3': { subject: 'STICK FENCING', teacher: 'Master Lee' },
+        'p4': { subject: 'STICK FENCING', teacher: 'Master Lee' },
+        'p5': { subject: 'STICK FENCING', teacher: 'Master Lee' },
+        'p6': { subject: 'KARATE', teacher: 'Sensei Dan' },
+        'p7': { subject: 'KARATE', teacher: 'Sensei Dan' },
+        'p8': { subject: 'KARATE', teacher: 'Sensei Dan' },
+        'p9': { subject: 'KARATE', teacher: 'Sensei Dan' },
+        'activity': { subject: 'KARATE', teacher: 'Sensei Dan' }
       }
     }
   }
@@ -39,20 +103,29 @@ const initialSchedule: any = {
 
 const getSubjectColors = (subject: string) => {
   const normalized = subject.toLowerCase()
-  if (normalized.includes('math')) return { bg: '#e0f2fe', text: '#0369a1', border: '#7dd3fc' } // Light Blue
-  if (normalized.includes('english')) return { bg: '#fae8ff', text: '#a21caf', border: '#f0abfc' } // Light Purple
-  if (normalized.includes('science')) return { bg: '#dcfce7', text: '#15803d', border: '#86efac' } // Light Green
-  if (normalized.includes('social')) return { bg: '#fef3c7', text: '#b45309', border: '#fcd34d' } // Light Yellow/Amber
-  if (normalized.includes('hindi')) return { bg: '#ffe4e6', text: '#be123c', border: '#fda4af' } // Light Rose/Pink
-  return { bg: '#f3f4f6', text: '#374151', border: '#cbd5e1' } // Default Gray
+  if (normalized.includes('elga')) return { bg: '#e0f2fe', text: '#0369a1', border: '#38bdf8' }
+  if (normalized.includes('hin')) return { bg: '#ffedd5', text: '#c2410c', border: '#fb923c' }
+  if (normalized.includes('tel')) return { bg: '#fef3c7', text: '#b45309', border: '#fcd34d' }
+  if (normalized.includes('evs')) return { bg: '#dcfce7', text: '#15803d', border: '#4ade80' }
+  if (normalized.includes('math')) return { bg: '#fae8ff', text: '#86198f', border: '#e879f9' }
+  if (normalized.includes('com') || normalized.includes('robot')) return { bg: '#e0e7ff', text: '#3730a3', border: '#818cf8' }
+  if (normalized.includes('classic') || normalized.includes('music')) return { bg: '#fce7f3', text: '#be185d', border: '#f472b6' }
+  if (normalized.includes('yoga')) return { bg: '#ccfbf1', text: '#0f766e', border: '#2dd4bf' }
+  if (normalized.includes('drill') || normalized.includes('pet')) return { bg: '#fee2e2', text: '#b91c1c', border: '#f87171' }
+  if (normalized.includes('western')) return { bg: '#dbeafe', text: '#1d4ed8', border: '#60a5fa' }
+  if (normalized.includes('stick') || normalized.includes('fenc')) return { bg: '#ffedd5', text: '#9a3412', border: '#fb923c' }
+  if (normalized.includes('karate')) return { bg: '#fef08a', text: '#854d0e', border: '#facc15' }
+  return { bg: '#f3f4f6', text: '#374151', border: '#cbd5e1' }
 }
 
 export default function ManageTimetable() {
-  const [selectedClass, setSelectedClass] = useState('5th Standard')
+  const [selectedClass, setSelectedClass] = useState('1st Standard')
   const [selectedSection, setSelectedSection] = useState('Section A')
   const [isEditMode, setIsEditMode] = useState(false)
   const [showModal, setShowModal] = useState(false)
-  const [editingCell, setEditingCell] = useState<{ day: string, period: string } | null>(null)
+  const [editingCell, setEditingCell] = useState<{ day: string; period: string } | null>(null)
+  const [scheduleState] = useState<any>(initialSchedule)
+
 
   const handleCellClick = (day: string, periodId: string) => {
     if (!isEditMode) return
@@ -60,12 +133,12 @@ export default function ManageTimetable() {
     setShowModal(true)
   }
 
-  // Get current schedule slice safely
-  const currentSchedule = initialSchedule[selectedClass]?.[selectedSection] || {}
+  const currentSchedule = scheduleState[selectedClass]?.[selectedSection] || initialSchedule['1st Standard']['Section A']
 
   return (
     <div className="manage-timetable-container">
       <div className="manage-timetable-header">
+        <h2 className="manage-timetable-title">School Timetable</h2>
         <div className="manage-timetable-controls">
           <div className="class-selector-wrapper">
             <select 
@@ -96,7 +169,7 @@ export default function ManageTimetable() {
         <table className="timetable-grid">
           <thead>
             <tr>
-              <th style={{ width: '200px' }}>Time</th>
+              <th style={{ width: '180px' }}>Period & Time</th>
               {days.map(day => <th key={day}>{day}</th>)}
             </tr>
           </thead>
@@ -112,7 +185,7 @@ export default function ManageTimetable() {
                 
                 {period.isBreak ? (
                   <td colSpan={6} className="break-cell">
-                    {period.name}
+                    <span className="break-badge">{period.name} ({period.time})</span>
                   </td>
                 ) : (
                   days.map(day => {
@@ -169,21 +242,37 @@ export default function ManageTimetable() {
               <div className="modal-form-group">
                 <label>Subject</label>
                 <select className="custom-select" style={{ width: '100%' }}>
-                  <option>Mathematics</option>
-                  <option>English</option>
-                  <option>Science</option>
-                  <option>Social Studies</option>
-                  <option>Hindi</option>
+                  <option>ELGA02</option>
+                  <option>HIN</option>
+                  <option>TEL</option>
+                  <option>EVS</option>
+                  <option>MATH</option>
+                  <option>COM/ROBOTICS</option>
+                  <option>CLASSICAL</option>
+                  <option>WESTERN</option>
+                  <option>YOGA</option>
+                  <option>DRILL</option>
+                  <option>PET</option>
+                  <option>ROBOTICS</option>
+                  <option>STICK FENCING</option>
+                  <option>KARATE</option>
                 </select>
               </div>
               <div className="modal-form-group" style={{ marginTop: '16px' }}>
                 <label>Teacher</label>
                 <select className="custom-select" style={{ width: '100%' }}>
-                  <option>Jane Smith</option>
-                  <option>Mary Johnson</option>
-                  <option>Robert Lee</option>
-                  <option>Alice Brown</option>
-                  <option>Kavitha Nair</option>
+                  <option>Ms. Anitha</option>
+                  <option>Mrs. Sharma</option>
+                  <option>Mr. Rao</option>
+                  <option>Mrs. Green</option>
+                  <option>Mr. Kumar</option>
+                  <option>Mr. Tech</option>
+                  <option>Ms. Swathi</option>
+                  <option>Mr. David</option>
+                  <option>Guru Dev</option>
+                  <option>Coach Ryan</option>
+                  <option>Master Lee</option>
+                  <option>Sensei Dan</option>
                 </select>
               </div>
             </div>

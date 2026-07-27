@@ -1,0 +1,18 @@
+# Agent Scratch & Log Files
+.gemini/
+.brain/
+*.log
+.agents/
+
+# Dependencies & Build Outputs
+node_modules/
+dist/
+target/
+*.class
+/AGENTS.md
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+*.suo

@@ -21,8 +21,9 @@ import {
 } from 'lucide-react'
 import { getAllAcademicYears } from '../../utils/academicYear'
 import { getAllClasses, getClassSummaryByAcademicYear } from '../../utils/classesAndSubjects'
-import { createAssessment, updateAssessment, getAllAssessments, type AssessmentResponse, type UpdateAssessmentPayload } from '../../utils/assessment'
+import { createAssessment, updateAssessment, getAllAssessments, type AssessmentResponse, type UpdateAssessmentPayload, type UpdateAssessmentClass, type UpdateAssessmentSubject } from '../../utils/assessment'
 
+import '../../styles/admin/ManageUsers.css'
 import '../../styles/admin/Assessments.css'
 
 interface GradeRule {
@@ -37,6 +38,7 @@ interface ExamSlot {
   id: string
   subject: string
   date: string
+  toDate?: string
   day: string
   session: 'Morning' | 'Afternoon' | 'Holiday'
   timeSlot: string
@@ -51,11 +53,24 @@ interface ClassTimetableMap {
   }
 }
 
+interface AssessmentClassDetail {
+  class_id: number
+  className: string
+  subjects: {
+    class_section_subject_id: number
+    subject_name: string
+    from_date?: string
+    to_date?: string
+  }[]
+}
+
 interface AssessmentDef {
   id: string
   name: string
   academicYear: string
+  academicYearId?: number
   classes: string[]
+  classDetails?: AssessmentClassDetail[]
   maxMarks: number
   startDate: string
   endDate: string
@@ -143,6 +158,25 @@ const getDayFromIsoDate = (date: string): string => {
   return Number.isNaN(parsed.getTime()) ? '' : parsed.toLocaleDateString('en-US', { weekday: 'long' })
 }
 
+const toLocalDateString = (d: Date): string => {
+  if (isNaN(d.getTime())) return ''
+  const year = d.getFullYear()
+  const month = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+const formatDateDisplay = (dateStr?: string): string => {
+  if (!dateStr) return 'Set Date'
+  const cleanStr = dateStr.split('T')[0]
+  const parts = cleanStr.split('-').map(Number)
+  if (parts.length === 3 && !isNaN(parts[0]) && !isNaN(parts[1]) && !isNaN(parts[2])) {
+    const d = new Date(parts[0], parts[1] - 1, parts[2])
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  }
+  return cleanStr
+}
+
 const toAssessmentDef = (
   assessment: AssessmentResponse,
   academicYearNames: Record<number, string>,
@@ -150,6 +184,20 @@ const toAssessmentDef = (
   today: string
 ): AssessmentDef => {
   const classTimetables: ClassTimetableMap = {}
+  const classDetails: AssessmentClassDetail[] = assessment.classes.map(classAssessment => {
+    const className = classNames[classAssessment.class_id] || `Class ${classAssessment.class_id}`
+    return {
+      class_id: classAssessment.class_id,
+      className,
+      subjects: classAssessment.subjects.map(s => ({
+        class_section_subject_id: s.class_section_subject_id,
+        subject_name: s.subject_name,
+        from_date: s.from_date,
+        to_date: s.to_date
+      }))
+    }
+  })
+
   const classes = assessment.classes.map(classAssessment => {
     const className = classNames[classAssessment.class_id] || `Class ${classAssessment.class_id}`
     const scheduledSlots = classAssessment.subjects
@@ -158,6 +206,7 @@ const toAssessmentDef = (
         id: String(subject.class_section_subject_id),
         subject: subject.subject_name,
         date: subject.from_date!,
+        toDate: subject.to_date || subject.from_date!,
         day: getDayFromIsoDate(subject.from_date!),
         session: 'Morning' as const,
         timeSlot: '09:00 AM - 12:00 PM',
@@ -165,6 +214,31 @@ const toAssessmentDef = (
         roomNo: undefined,
       }))
     const scheduledSubjectIds = new Set(scheduledSlots.map(slot => slot.id))
+
+    if (scheduledSlots.length === 0 && assessment.start_date && assessment.end_date) {
+      const start = new Date(`${assessment.start_date}T00:00:00`)
+      const end = new Date(`${assessment.end_date}T00:00:00`)
+      if (!isNaN(start.getTime()) && !isNaN(end.getTime()) && start <= end) {
+        let current = new Date(start)
+        let count = 0
+        while (current <= end && count < 60) {
+          const dateStr = toLocalDateString(current)
+          const dayName = current.toLocaleDateString('en-US', { weekday: 'long' })
+          scheduledSlots.push({
+            id: `slot-auto-${count}-${Date.now()}`,
+            subject: '',
+            date: dateStr,
+            day: dayName,
+            session: 'Morning' as const,
+            timeSlot: '09:00 AM - 12:00 PM',
+            maxMarks: assessment.max_marks,
+            roomNo: undefined,
+          })
+          current.setDate(current.getDate() + 1)
+          count++
+        }
+      }
+    }
 
     classTimetables[className] = {
       subjectsPool: classAssessment.subjects
@@ -184,7 +258,9 @@ const toAssessmentDef = (
     id: String(assessment.assessment_id),
     name: assessment.assessment_name,
     academicYear: academicYearNames[assessment.academic_year_id] || `AY ${assessment.academic_year_id}`,
+    academicYearId: assessment.academic_year_id,
     classes,
+    classDetails,
     maxMarks: assessment.max_marks,
     startDate: assessment.start_date || '',
     endDate: assessment.end_date || '',
@@ -200,12 +276,45 @@ const toAssessmentDef = (
   }
 }
 
+const buildAssessmentClassesPayload = (ass: AssessmentDef): UpdateAssessmentClass[] => {
+  return (ass.classDetails || []).map(cls => {
+    const timetable = ass.classTimetables[cls.className]
+    const subjectsPayload: UpdateAssessmentSubject[] = []
 
+    cls.subjects.forEach(sub => {
+      const slot = timetable?.scheduledSlots.find(s => 
+        s.subject === sub.subject_name || s.id === String(sub.class_section_subject_id)
+      )
+
+      if (slot && slot.subject && slot.date) {
+        subjectsPayload.push({
+          class_section_subject_id: sub.class_section_subject_id,
+          from_date: slot.date,
+          to_date: slot.toDate || slot.date,
+          is_deleted: false
+        })
+      } else if (sub.from_date) {
+        subjectsPayload.push({
+          class_section_subject_id: sub.class_section_subject_id,
+          is_deleted: true
+        })
+      }
+    })
+
+    return {
+      class_id: cls.class_id,
+      subjects: subjectsPayload
+    }
+  })
+}
 
 export default function ManageAssessments() {
   const [assessments, setAssessments] = useState<AssessmentDef[]>([])
   const [loadingAssessments, setLoadingAssessments] = useState(true)
   const [activeTab, setActiveTab] = useState<'definitions' | 'schedule'>('definitions')
+  const [savingTimetable, setSavingTimetable] = useState(false)
+  const [saveSuccess, setSaveSuccess] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
 
   // Filter & Search State
   const [searchQuery, setSearchQuery] = useState('')
@@ -226,9 +335,9 @@ export default function ManageAssessments() {
   const [newName, setNewName] = useState('')
   const [selectedClasses, setSelectedClasses] = useState<string[]>([])
   const [selectedClassIds, setSelectedClassIds] = useState<number[]>([])
-  const [maxMarks, setMaxMarks] = useState<number>(100)
-  const [startDate, setStartDate] = useState<string>('2026-07-27')
-  const [endDate, setEndDate] = useState<string>('2026-07-31')
+  const [maxMarks, setMaxMarks] = useState<number | ''>('')
+  const [startDate, setStartDate] = useState<string>('')
+  const [endDate, setEndDate] = useState<string>('')
 
   // Dynamic Classes from API — filtered by selected academic year
   const [classesFromApi, setClassesFromApi] = useState<{ id: number; label: string }[]>([])
@@ -273,7 +382,7 @@ export default function ManageAssessments() {
       // 3. Fetch assessments and map API response → AssessmentDef
       const res = await getAllAssessments()
       if (Array.isArray(res)) {
-        const today = new Date().toISOString().split('T')[0]
+        const today = toLocalDateString(new Date())
         const mapped = res.map(assessment => toAssessmentDef(assessment, ayMap, classMap, today))
         setAssessments(mapped)
         if (mapped.length > 0 && !filterAssessmentId) {
@@ -300,9 +409,6 @@ export default function ManageAssessments() {
     }
     const fetchClassesForAY = async () => {
       setLoadingModalClasses(true)
-      setClassesFromApi([])        // clear old list immediately
-      setSelectedClasses([])       // reset selections
-      setSelectedClassIds([])
       try {
         const res = await getClassSummaryByAcademicYear(newAcademicYearId)
         const list = res.data || res.message || res
@@ -312,6 +418,14 @@ export default function ManageAssessments() {
             label: c.name || c.class_name || `Class ${c.id}`
           }))
           setClassesFromApi(mapped)
+          // Automatically match selectedClassIds against newly fetched classes for any existing selectedClasses
+          setSelectedClasses(prevClasses => {
+            const matchedIds = mapped
+              .filter(c => prevClasses.includes(c.label))
+              .map(c => c.id)
+            setSelectedClassIds(matchedIds)
+            return prevClasses
+          })
         }
       } catch (err) {
         console.warn('Error fetching classes for academic year:', err)
@@ -329,7 +443,7 @@ export default function ManageAssessments() {
   const isAssessmentCompleted = (assessment: AssessmentDef) => {
     if (assessment.status === 'completed') return true
     if (assessment.endDate) {
-      const today = new Date().toISOString().split('T')[0]
+      const today = toLocalDateString(new Date())
       return assessment.endDate < today
     }
     return false
@@ -429,13 +543,13 @@ export default function ManageAssessments() {
   const handleOpenNewModal = () => {
     setEditingAssessmentId(null)
     setNewName('')
-    setNewAcademicYear(academicYearsList[0]?.title || '2026 - 2027')
-    setNewAcademicYearId(academicYearsList[0]?.id || null)
+    setNewAcademicYear('')
+    setNewAcademicYearId(null)
     setSelectedClasses([])
     setSelectedClassIds([])
-    setMaxMarks(100)
-    setStartDate('2026-07-27')
-    setEndDate('2026-07-31')
+    setMaxMarks('')
+    setStartDate('')
+    setEndDate('')
     setGradeRules([
       { id: '1', grade: 'A+', fromMarks: 90, toMarks: 100, description: 'Outstanding' },
       { id: '2', grade: 'A', fromMarks: 80, toMarks: 89, description: 'Excellent' },
@@ -485,15 +599,27 @@ export default function ManageAssessments() {
       alert('Please select an academic year')
       return
     }
+    if (!maxMarks || Number(maxMarks) <= 0) {
+      alert('Please enter a valid Max Marks value')
+      return
+    }
+    if (!startDate || !endDate) {
+      alert('Please select both Start Date and End Date')
+      return
+    }
 
     if (editingAssessmentId) {
       // UPDATE EXISTING ASSESSMENT via API
+      const existingAss = assessments.find(a => a.id === editingAssessmentId)
+      const classesPayload = existingAss ? buildAssessmentClassesPayload(existingAss) : []
+
       const updatePayload: UpdateAssessmentPayload = {
         assessment_name: newName.trim(),
-        max_marks: maxMarks,
+        max_marks: Number(maxMarks),
         start_date: startDate,
         end_date: endDate,
         academic_year_id: newAcademicYearId || undefined,
+        classes: classesPayload,
         grades: gradeRules.map(g => ({
           grade_name: g.grade,
           from_num: g.fromMarks,
@@ -517,7 +643,7 @@ export default function ManageAssessments() {
     const payload = {
       academic_year_id: newAcademicYearId,
       assessment_name: newName.trim(),
-      max_marks: maxMarks,
+      max_marks: Number(maxMarks),
       start_date: startDate,
       end_date: endDate,
       school_class_id: selectedClassIds,
@@ -651,12 +777,12 @@ export default function ManageAssessments() {
         }
       }))
     } else {
-      let lastDate = new Date()
+      let lastDate = activeAssessment.startDate ? new Date(`${activeAssessment.startDate}T00:00:00`) : new Date()
       if (currentSlots.length > 0 && currentSlots[currentSlots.length - 1].date) {
         lastDate = new Date(currentSlots[currentSlots.length - 1].date)
         lastDate.setDate(lastDate.getDate() + 1)
       }
-      const formattedDate = lastDate.toISOString().split('T')[0]
+      const formattedDate = toLocalDateString(lastDate)
       const dayName = lastDate.toLocaleDateString('en-US', { weekday: 'long' })
 
       const newSlot: ExamSlot = {
@@ -689,13 +815,13 @@ export default function ManageAssessments() {
   // Add new empty slot row
   const handleAddNewSlotColumn = () => {
     const currentSlots = currentClassTimetable.scheduledSlots
-    let lastDate = new Date()
+    let lastDate = activeAssessment.startDate ? new Date(`${activeAssessment.startDate}T00:00:00`) : new Date()
     if (currentSlots.length > 0 && currentSlots[currentSlots.length - 1].date) {
       lastDate = new Date(currentSlots[currentSlots.length - 1].date)
       lastDate.setDate(lastDate.getDate() + 1)
     }
 
-    const formattedDate = lastDate.toISOString().split('T')[0]
+    const formattedDate = toLocalDateString(lastDate)
     const dayName = lastDate.toLocaleDateString('en-US', { weekday: 'long' })
 
     const newSlot: ExamSlot = {
@@ -718,6 +844,61 @@ export default function ManageAssessments() {
           [activeClass]: {
             ...classData,
             scheduledSlots: [...classData.scheduledSlots, newSlot]
+          }
+        }
+      }
+    }))
+  }
+
+  // Populate / reset slots from activeAssessment.startDate to activeAssessment.endDate
+  const handlePopulateDatesFromStartToEnd = () => {
+    if (!activeAssessment || !activeAssessment.startDate || !activeAssessment.endDate) {
+      setSaveError('Assessment Start Date and End Date must be set first.')
+      setTimeout(() => setSaveError(null), 4000)
+      return
+    }
+
+    const start = new Date(`${activeAssessment.startDate}T00:00:00`)
+    const end = new Date(`${activeAssessment.endDate}T00:00:00`)
+
+    if (isNaN(start.getTime()) || isNaN(end.getTime()) || start > end) {
+      setSaveError('Invalid Assessment Start or End Date.')
+      setTimeout(() => setSaveError(null), 4000)
+      return
+    }
+
+    const newSlots: ExamSlot[] = []
+    let current = new Date(start)
+    let count = 0
+    while (current <= end && count < 60) {
+      const dateStr = toLocalDateString(current)
+      const dayName = current.toLocaleDateString('en-US', { weekday: 'long' })
+      newSlots.push({
+        id: `slot-gen-${count}-${Date.now()}`,
+        subject: '',
+        date: dateStr,
+        day: dayName,
+        session: 'Morning',
+        timeSlot: '09:00 AM - 12:00 PM',
+        maxMarks: activeAssessment.maxMarks
+      })
+      current.setDate(current.getDate() + 1)
+      count++
+    }
+
+    setAssessments(prev => prev.map(ass => {
+      if (ass.id !== activeAssessment.id) return ass
+      const classData = ass.classTimetables[activeClass] || { subjectsPool: [], scheduledSlots: [] }
+      const existingSubjects = classData.scheduledSlots.map(s => s.subject).filter(Boolean)
+      const mergedPool = Array.from(new Set([...classData.subjectsPool, ...existingSubjects]))
+
+      return {
+        ...ass,
+        classTimetables: {
+          ...ass.classTimetables,
+          [activeClass]: {
+            subjectsPool: mergedPool,
+            scheduledSlots: newSlots
           }
         }
       }
@@ -853,6 +1034,44 @@ export default function ManageAssessments() {
         }
       }
     }))
+  }
+
+  // Save/Update Timetable via API PUT /api/v1/admin/assessment/id/:id
+  const handleSaveTimetable = async () => {
+    if (!activeAssessment) return
+    setSavingTimetable(true)
+
+    try {
+      const ayId = activeAssessment.academicYearId || academicYearsList.find(ay => ay.title === activeAssessment.academicYear)?.id || 1
+
+      const classesPayload = buildAssessmentClassesPayload(activeAssessment)
+
+      const payload: UpdateAssessmentPayload = {
+        assessment_name: activeAssessment.name,
+        max_marks: activeAssessment.maxMarks,
+        start_date: activeAssessment.startDate,
+        end_date: activeAssessment.endDate,
+        academic_year_id: ayId,
+        classes: classesPayload,
+        grades: activeAssessment.grades.map(g => ({
+          grade_name: g.grade,
+          from_num: g.fromMarks,
+          to_num: g.toMarks,
+          grade_description: g.description || ''
+        }))
+      }
+
+      await updateAssessment(activeAssessment.id, payload)
+      await loadAssessments()
+      setSaveSuccess(true)
+      setTimeout(() => setSaveSuccess(false), 4000)
+    } catch (err: any) {
+      console.error('Failed to update timetable:', err)
+      setSaveError(err.message || 'Failed to update timetable')
+      setTimeout(() => setSaveError(null), 4000)
+    } finally {
+      setSavingTimetable(false)
+    }
   }
 
   return (
@@ -1129,7 +1348,15 @@ export default function ManageAssessments() {
               </div>
 
               {!isCurrentCompleted && (
-                <div className="header-action-group">
+                <div className="header-action-group" style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                  <button 
+                    className="secondary-action-btn" 
+                    onClick={handlePopulateDatesFromStartToEnd}
+                    title="Generate empty timetable rows for all dates from Assessment Start Date to End Date"
+                    style={{ background: '#f1f5f9', color: '#334155', border: '1px solid #cbd5e1' }}
+                  >
+                    <Calendar size={16} /> Reset to Start-End Dates
+                  </button>
                   <button className="secondary-action-btn" onClick={handleAddNewSlotColumn}>
                     <Plus size={16} /> Add Timetable Row
                   </button>
@@ -1190,8 +1417,9 @@ export default function ManageAssessments() {
                 <tbody>
                   {currentClassTimetable.scheduledSlots.length > 0 ? (
                     currentClassTimetable.scheduledSlots.map((slot) => {
-                      const d = new Date(slot.date)
-                      const formattedDateStr = !isNaN(d.getTime()) ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Set Date'
+                      const formattedDateStr = formatDateDisplay(slot.date)
+                      const formattedToDateStr = slot.toDate && slot.toDate !== slot.date ? formatDateDisplay(slot.toDate) : null
+                      const dateDisplay = formattedToDateStr ? `${formattedDateStr} - ${formattedToDateStr}` : formattedDateStr
                       const isAfternoon = slot.session === 'Afternoon' || slot.timeSlot.includes('02:') || slot.timeSlot.includes('01:') || slot.timeSlot.includes('2:')
                       
                       return (
@@ -1201,7 +1429,7 @@ export default function ManageAssessments() {
                           <td className="cell-date">
                             <div className="date-display-box">
                               <Calendar size={14} className="cell-icon" />
-                              <span>{formattedDateStr}</span>
+                              <span>{dateDisplay}</span>
                             </div>
                           </td>
 
@@ -1324,6 +1552,30 @@ export default function ManageAssessments() {
               </div>
             </div>
 
+            {/* UPDATE TIMETABLE BUTTON */}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '16px', marginTop: '24px', padding: '16px 24px', background: '#f8fafc', borderTop: '1px solid #e2e8f0', borderRadius: '0 0 12px 12px' }}>
+              {saveSuccess && (
+                <span style={{ color: '#10b981', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px', fontSize: '14px' }}>
+                  <CheckCircle2 size={16} /> Timetable updated successfully!
+                </span>
+              )}
+              {saveError && (
+                <span style={{ color: '#ef4444', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px', fontSize: '14px' }}>
+                  <X size={16} /> {saveError}
+                </span>
+              )}
+              <button
+                type="button"
+                className="modal-submit-btn"
+                style={{ background: '#5F3568', color: '#fff', padding: '12px 28px', borderRadius: '8px', fontSize: '15px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px', border: 'none', cursor: 'pointer', boxShadow: '0 2px 4px rgba(95,53,104,0.2)', transition: 'all 0.2s ease' }}
+                onClick={handleSaveTimetable}
+                disabled={savingTimetable}
+              >
+                <Save size={18} />
+                <span>{savingTimetable ? 'Updating Timetable...' : 'Update Timetable'}</span>
+              </button>
+            </div>
+
           </div>
 
         </div>
@@ -1333,42 +1585,75 @@ export default function ManageAssessments() {
       {/* ===== EDIT EXAM SLOT PARAMETERS MODAL ===== */}
       {/* ============================================================ */}
       {editingSlot && (
-        <div className="modal-overlay" onClick={() => setEditingSlot(null)}>
-          <div className="assessment-modal-card small-modal" onClick={e => e.stopPropagation()}>
-            <div className="modal-header">
-              <div className="modal-title-wrapper">
-                <Calendar size={20} className="header-icon" />
-                <div>
-                  <h2>Edit Exam Day Parameters</h2>
-                  <p>{editingSlot.className} — {editingSlot.slot.subject || 'Empty Slot'}</p>
-                </div>
+        <div className="layout-modal-overlay" onClick={() => setEditingSlot(null)}>
+          <div className="layout-modal-card assessment-modal-card" style={{ maxWidth: '600px', borderRadius: '16px', overflow: 'hidden' }} onClick={e => e.stopPropagation()}>
+            <div className="layout-modal-header" style={{ background: '#5F3568', color: '#ffffff', padding: '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div className="modal-header-title" style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#ffffff' }}>
+                <Clock size={20} className="header-icon" style={{ color: '#ffffff' }} />
+                <h3 style={{ margin: 0, color: '#ffffff', fontSize: '18px', fontWeight: 600 }}>
+                  Edit Exam Slot ({editingSlot.className} — {editingSlot.slot.subject || 'Empty'})
+                </h3>
               </div>
-              <button className="modal-close-btn" onClick={() => setEditingSlot(null)}>
+              <button 
+                type="button" 
+                className="layout-modal-close" 
+                onClick={() => setEditingSlot(null)}
+                style={{ background: 'rgba(255, 255, 255, 0.2)', border: 'none', color: '#ffffff', borderRadius: '50%', width: '30px', height: '30px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+              >
                 <X size={18} />
               </button>
             </div>
 
-            <form onSubmit={handleSaveSlotEdits} className="modal-form">
-              <div className="modal-body-scroll" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <form onSubmit={handleSaveSlotEdits}>
+              <div className="layout-modal-body" style={{ padding: '24px', maxHeight: '76vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 
-                {/* 1. EXAM DATE */}
+                {/* 1. EXAM DATES (FROM & TO) */}
                 <div className="form-field">
-                  <label className="field-label">Exam Date <span className="req">*</span></label>
-                  <input 
-                    type="date" 
-                    className="form-input"
-                    value={editingSlot.slot.date}
-                    onChange={e => {
-                      const dateVal = e.target.value
-                      const d = new Date(dateVal)
-                      const dayName = isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { weekday: 'long' })
-                      setEditingSlot({
-                        ...editingSlot,
-                        slot: { ...editingSlot.slot, date: dateVal, day: dayName }
-                      })
-                    }}
-                    required
-                  />
+                  <label className="field-label">Exam Dates (From & To) <span className="req">*</span></label>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <div style={{ flex: 1 }}>
+                      <label style={{ fontSize: '11px', color: '#64748b', fontWeight: 600, marginBottom: '4px', display: 'block' }}>
+                        From Date:
+                      </label>
+                      <input 
+                        type="date" 
+                        className="form-input"
+                        value={editingSlot.slot.date || ''}
+                        onChange={e => {
+                          const dateVal = e.target.value
+                          const parts = dateVal.split('-').map(Number)
+                          const d = parts.length === 3 ? new Date(parts[0], parts[1] - 1, parts[2]) : new Date(dateVal)
+                          const dayName = isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { weekday: 'long' })
+                          setEditingSlot({
+                            ...editingSlot,
+                            slot: { ...editingSlot.slot, date: dateVal, day: dayName }
+                          })
+                        }}
+                        required
+                      />
+                    </div>
+
+                    <span style={{ marginTop: '20px', fontWeight: 700, color: '#64748b', fontSize: '13px' }}>to</span>
+
+                    <div style={{ flex: 1 }}>
+                      <label style={{ fontSize: '11px', color: '#64748b', fontWeight: 600, marginBottom: '4px', display: 'block' }}>
+                        To Date:
+                      </label>
+                      <input 
+                        type="date" 
+                        className="form-input"
+                        value={editingSlot.slot.toDate || editingSlot.slot.date || ''}
+                        onChange={e => {
+                          const toDateVal = e.target.value
+                          setEditingSlot({
+                            ...editingSlot,
+                            slot: { ...editingSlot.slot, toDate: toDateVal }
+                          })
+                        }}
+                        required
+                      />
+                    </div>
+                  </div>
                 </div>
 
                 {/* 2. DAY OF THE WEEK (UNCLICKABLE / READONLY) */}
@@ -1518,12 +1803,12 @@ export default function ManageAssessments() {
                 )}
               </div>
 
-              <div className="modal-footer">
-                <button type="button" className="cancel-btn" onClick={() => setEditingSlot(null)}>
+              <div className="layout-modal-footer">
+                <button type="button" className="modal-cancel-btn" onClick={() => setEditingSlot(null)}>
                   Cancel
                 </button>
-                <button type="submit" className="submit-btn">
-                  <Save size={16} /> Save Slot
+                <button type="submit" className="modal-submit-btn">
+                  <Save size={16} style={{ marginRight: '6px' }} /> Save Slot
                 </button>
               </div>
             </form>
@@ -1535,29 +1820,32 @@ export default function ManageAssessments() {
       {/* ===== NEW / EDIT ASSESSMENT MODAL DIALOG ===== */}
       {/* ============================================================ */}
       {showModal && (
-        <div className="modal-overlay" onClick={() => setShowModal(false)}>
-          <div className="assessment-modal-card" onClick={e => e.stopPropagation()}>
-            <div className="modal-header">
-              <div className="modal-title-wrapper">
-                <Award size={22} className="header-icon" />
-                <div>
-                  <h2>{editingAssessmentId ? 'Edit Assessment Parameters' : 'Create New Assessment'}</h2>
-                  <p>Configure exam details, applicable standards, max marks, and grade range presets</p>
-                </div>
+        <div className="layout-modal-overlay" onClick={() => setShowModal(false)}>
+          <div className="layout-modal-card assessment-modal-card" style={{ maxWidth: '880px', borderRadius: '18px', overflow: 'hidden' }} onClick={e => e.stopPropagation()}>
+            <div className="layout-modal-header" style={{ background: '#5F3568', color: '#ffffff', padding: '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div className="modal-header-title" style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#ffffff' }}>
+                <Award size={20} className="header-icon" style={{ color: '#ffffff' }} />
+                <h3 style={{ margin: 0, color: '#ffffff', fontSize: '18px', fontWeight: 600 }}>
+                  {editingAssessmentId ? 'Edit Assessment Parameters' : 'Create New Assessment'}
+                </h3>
               </div>
-              <button className="modal-close-btn" onClick={() => setShowModal(false)}>
-                <X size={20} />
+              <button 
+                type="button" 
+                className="layout-modal-close" 
+                onClick={() => setShowModal(false)}
+                style={{ background: 'rgba(255, 255, 255, 0.2)', border: 'none', color: '#ffffff', borderRadius: '50%', width: '30px', height: '30px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+              >
+                <X size={18} />
               </button>
             </div>
 
-            <form onSubmit={handleSaveAssessment} className="modal-form">
-              <div className="modal-body-scroll">
+            <form onSubmit={handleSaveAssessment}>
+              <div className="layout-modal-body" style={{ padding: '24px', maxHeight: '76vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '24px' }}>
                 
                 {/* SECTION 1: BASIC INFORMATION */}
-                <div className="form-section">
-                  <h4 className="section-title">
-                    <BookOpen size={16} />
-                    <span>1. General Assessment Details</span>
+                <div className="form-section" style={{ background: '#f8fafc', padding: '20px', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
+                  <h4 className="section-subtitle" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: 700, color: '#5F3568', margin: '0 0 16px 0', borderBottom: '2px solid #5F3568', paddingBottom: '8px' }}>
+                    <BookOpen size={16} /> 1. General Assessment Details
                   </h4>
 
                   <div className="form-grid-2">
@@ -1571,6 +1859,8 @@ export default function ManageAssessments() {
                           setNewAcademicYearId(ayId)
                           const ay = academicYearsList.find(a => a.id === ayId)
                           setNewAcademicYear(ay?.title || '')
+                          setSelectedClasses([])
+                          setSelectedClassIds([])
                         }}
                         required
                       >
@@ -1602,7 +1892,7 @@ export default function ManageAssessments() {
                         className="form-input" 
                         placeholder="e.g. 100"
                         value={maxMarks}
-                        onChange={e => setMaxMarks(Number(e.target.value))}
+                        onChange={e => setMaxMarks(e.target.value === '' ? '' : Number(e.target.value))}
                         min="1"
                         required 
                       />
@@ -1633,11 +1923,10 @@ export default function ManageAssessments() {
                 </div>
 
                 {/* SECTION 2: MULTI-SELECT CLASSES */}
-                <div className="form-section">
-                  <div className="section-title-row">
-                    <h4 className="section-title">
-                      <CheckSquare size={16} />
-                      <span>2. Applicable Classes (Standards / Grades)</span>
+                <div className="form-section" style={{ background: '#f8fafc', padding: '20px', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
+                  <div className="section-title-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', borderBottom: '2px solid #5F3568', paddingBottom: '8px' }}>
+                    <h4 className="section-subtitle" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: 700, color: '#5F3568', margin: 0 }}>
+                      <CheckSquare size={16} /> 2. Applicable Classes
                     </h4>
                     <button 
                       type="button" 
@@ -1685,11 +1974,10 @@ export default function ManageAssessments() {
                 </div>
 
                 {/* SECTION 3: GRADE DETAILS / RANGE PRESETS */}
-                <div className="form-section">
-                  <div className="section-title-row">
-                    <h4 className="section-title">
-                      <Sliders size={16} />
-                      <span>3. Grade Details & Range Presets</span>
+                <div className="form-section" style={{ background: '#f8fafc', padding: '20px', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
+                  <div className="section-title-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', borderBottom: '2px solid #5F3568', paddingBottom: '8px' }}>
+                    <h4 className="section-subtitle" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: 700, color: '#5F3568', margin: 0 }}>
+                      <Sliders size={16} /> 3. Grade Details & Range Presets
                     </h4>
                     <button 
                       type="button" 
@@ -1770,16 +2058,16 @@ export default function ManageAssessments() {
               </div>
 
               {/* MODAL FOOTER */}
-              <div className="modal-footer">
+              <div className="layout-modal-footer">
                 <button 
                   type="button" 
-                  className="cancel-btn" 
+                  className="modal-cancel-btn" 
                   onClick={() => setShowModal(false)}
                 >
                   Cancel
                 </button>
-                <button type="submit" className="submit-btn">
-                  <Save size={16} /> {editingAssessmentId ? 'Save Assessment Changes' : 'Create Assessment'}
+                <button type="submit" className="modal-submit-btn">
+                  <Save size={16} style={{ marginRight: '6px' }} /> {editingAssessmentId ? 'Save Assessment Changes' : 'Create Assessment'}
                 </button>
               </div>
             </form>
@@ -1790,85 +2078,109 @@ export default function ManageAssessments() {
       {/* ASSESSMENT OVERVIEW DETAIL MODAL */}
       {viewingOverviewAssessment && (
         <div className="layout-modal-overlay" onClick={() => setViewingOverviewAssessment(null)}>
-          <div className="layout-modal-card assessment-overview-modal" onClick={e => e.stopPropagation()}>
-            <div className="layout-modal-header">
-              <div className="modal-header-title">
-                <Award size={22} className="header-icon" style={{ color: '#5F3568' }} />
-                <div>
-                  <h3>{viewingOverviewAssessment.name} Overview</h3>
-                  <span className={`assessment-status ${isAssessmentCompleted(viewingOverviewAssessment) ? 'completed' : viewingOverviewAssessment.status}`}>
-                    {(isAssessmentCompleted(viewingOverviewAssessment) ? 'Completed' : viewingOverviewAssessment.status).toUpperCase()}
-                  </span>
-                </div>
+          <div className="layout-modal-card assessment-overview-modal" style={{ maxWidth: '780px', borderRadius: '18px', overflow: 'hidden' }} onClick={e => e.stopPropagation()}>
+            <div className="layout-modal-header" style={{ background: '#5F3568', color: '#ffffff', padding: '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div className="modal-header-title" style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#ffffff' }}>
+                <Award size={20} className="header-icon" style={{ color: '#ffffff' }} />
+                <h3 style={{ margin: 0, color: '#ffffff', fontSize: '18px', fontWeight: 600 }}>
+                  {viewingOverviewAssessment.name} Overview
+                </h3>
               </div>
-              <button className="layout-modal-close" onClick={() => setViewingOverviewAssessment(null)}>
+              <button 
+                type="button" 
+                className="layout-modal-close" 
+                onClick={() => setViewingOverviewAssessment(null)}
+                style={{ background: 'rgba(255, 255, 255, 0.2)', border: 'none', color: '#ffffff', borderRadius: '50%', width: '30px', height: '30px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+              >
                 <X size={18} />
               </button>
             </div>
 
-            <div className="layout-modal-body" style={{ maxHeight: '76vh', overflowY: 'auto', padding: '24px' }}>
-              <div className="overview-details-grid">
-                <div className="overview-detail-item">
-                  <span className="overview-detail-label">Academic Year</span>
-                  <span className="overview-detail-value">
-                    <Calendar size={14} style={{ color: '#5F3568' }} /> {viewingOverviewAssessment.academicYear}
-                  </span>
-                </div>
-                <div className="overview-detail-item">
-                  <span className="overview-detail-label">Start Date</span>
-                  <span className="overview-detail-value">{viewingOverviewAssessment.startDate}</span>
-                </div>
-                <div className="overview-detail-item">
-                  <span className="overview-detail-label">End Date</span>
-                  <span className="overview-detail-value">{viewingOverviewAssessment.endDate}</span>
-                </div>
-                <div className="overview-detail-item">
-                  <span className="overview-detail-label">Maximum Marks</span>
-                  <span className="overview-detail-value">{viewingOverviewAssessment.maxMarks} Marks</span>
+            <div className="layout-modal-body" style={{ maxHeight: '76vh', overflowY: 'auto', padding: '24px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
+              
+              {/* SUMMARY DETAILS */}
+              <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
+                <h4 className="section-subtitle" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: 700, color: '#5F3568', margin: '0 0 16px 0', borderBottom: '2px solid #5F3568', paddingBottom: '8px' }}>
+                  <BookOpen size={16} /> Assessment Summary
+                </h4>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <span style={{ fontSize: '11.5px', fontWeight: 700, textTransform: 'uppercase', color: '#64748b', letterSpacing: '0.5px' }}>Status</span>
+                    <div>
+                      <span className={`status-badge ${isAssessmentCompleted(viewingOverviewAssessment) ? 'active' : viewingOverviewAssessment.status === 'upcoming' ? 'pending' : 'active'}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '4px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: 700, background: isAssessmentCompleted(viewingOverviewAssessment) ? '#dcfce7' : viewingOverviewAssessment.status === 'upcoming' ? '#dbeafe' : '#fef9c3', color: isAssessmentCompleted(viewingOverviewAssessment) ? '#15803d' : viewingOverviewAssessment.status === 'upcoming' ? '#1d4ed8' : '#854d0e' }}>
+                        {(isAssessmentCompleted(viewingOverviewAssessment) ? 'Completed' : viewingOverviewAssessment.status).toUpperCase()}
+                      </span>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <span style={{ fontSize: '11.5px', fontWeight: 700, textTransform: 'uppercase', color: '#64748b', letterSpacing: '0.5px' }}>Academic Year</span>
+                    <span style={{ fontSize: '14px', fontWeight: 700, color: '#1e293b', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <Calendar size={14} style={{ color: '#5F3568' }} /> {viewingOverviewAssessment.academicYear}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <span style={{ fontSize: '11.5px', fontWeight: 700, textTransform: 'uppercase', color: '#64748b', letterSpacing: '0.5px' }}>Start Date</span>
+                    <span style={{ fontSize: '14px', fontWeight: 700, color: '#1e293b' }}>{viewingOverviewAssessment.startDate}</span>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <span style={{ fontSize: '11.5px', fontWeight: 700, textTransform: 'uppercase', color: '#64748b', letterSpacing: '0.5px' }}>End Date</span>
+                    <span style={{ fontSize: '14px', fontWeight: 700, color: '#1e293b' }}>{viewingOverviewAssessment.endDate}</span>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <span style={{ fontSize: '11.5px', fontWeight: 700, textTransform: 'uppercase', color: '#64748b', letterSpacing: '0.5px' }}>Maximum Marks</span>
+                    <span style={{ fontSize: '14px', fontWeight: 700, color: '#1e293b' }}>{viewingOverviewAssessment.maxMarks} Marks / Subject</span>
+                  </div>
                 </div>
               </div>
 
-              <div style={{ marginBottom: '20px' }}>
-                <h4 style={{ fontSize: '14px', fontWeight: 700, color: '#1e293b', marginBottom: '10px' }}>
-                  Applicable Classes ({viewingOverviewAssessment.classes.length})
+              {/* APPLICABLE CLASSES */}
+              <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
+                <h4 className="section-subtitle" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: 700, color: '#5F3568', margin: '0 0 16px 0', borderBottom: '2px solid #5F3568', paddingBottom: '8px' }}>
+                  <CheckSquare size={16} /> Applicable Classes ({viewingOverviewAssessment.classes.length})
                 </h4>
-                <div className="assessment-classes-pills">
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                   {viewingOverviewAssessment.classes.map(cls => (
-                    <span key={cls} className="class-pill" style={{ cursor: 'default' }}>{cls}</span>
+                    <span key={cls} style={{ display: 'inline-flex', alignItems: 'center', padding: '6px 14px', background: 'rgba(95, 53, 104, 0.1)', color: '#5F3568', border: '1px solid rgba(95, 53, 104, 0.2)', borderRadius: '8px', fontSize: '13px', fontWeight: 700 }}>
+                      {cls}
+                    </span>
                   ))}
                 </div>
               </div>
 
-              <div style={{ marginBottom: '20px' }}>
-                <h4 style={{ fontSize: '14px', fontWeight: 700, color: '#1e293b', marginBottom: '10px' }}>
-                  Grading Matrix ({viewingOverviewAssessment.grades.length} Levels)
+              {/* GRADING MATRIX */}
+              <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
+                <h4 className="section-subtitle" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: 700, color: '#5F3568', margin: '0 0 16px 0', borderBottom: '2px solid #5F3568', paddingBottom: '8px' }}>
+                  <Sliders size={16} /> Grading Matrix ({viewingOverviewAssessment.grades.length} Levels)
                 </h4>
-                <table className="users-table" style={{ width: '100%' }}>
-                  <thead>
-                    <tr>
-                      <th>Grade</th>
-                      <th>Marks Range</th>
-                      <th>Description</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {viewingOverviewAssessment.grades.map(g => (
-                      <tr key={g.id}>
-                        <td><strong style={{ color: '#5F3568' }}>{g.grade}</strong></td>
-                        <td>{g.fromMarks} - {g.toMarks} Marks</td>
-                        <td>{g.description || '-'}</td>
+                <div style={{ background: '#ffffff', borderRadius: '10px', border: '1px solid #cbd5e1', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.03)' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                    <thead>
+                      <tr style={{ background: '#f1f5f9', borderBottom: '1px solid #cbd5e1' }}>
+                        <th style={{ padding: '10px 14px', fontSize: '12px', fontWeight: 700, color: '#334155', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Grade</th>
+                        <th style={{ padding: '10px 14px', fontSize: '12px', fontWeight: 700, color: '#334155', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Marks Range</th>
+                        <th style={{ padding: '10px 14px', fontSize: '12px', fontWeight: 700, color: '#334155', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Description</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {viewingOverviewAssessment.grades.map((g, idx) => (
+                        <tr key={g.id} style={{ borderBottom: idx === viewingOverviewAssessment.grades.length - 1 ? 'none' : '1px solid #e2e8f0' }}>
+                          <td style={{ padding: '10px 14px', fontSize: '14px' }}><strong style={{ color: '#5F3568', fontSize: '15px' }}>{g.grade}</strong></td>
+                          <td style={{ padding: '10px 14px', fontSize: '14px', fontWeight: 600, color: '#334155' }}>{g.fromMarks} - {g.toMarks} Marks</td>
+                          <td style={{ padding: '10px 14px', fontSize: '14px', color: '#64748b' }}>{g.description || '-'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
 
             <div className="layout-modal-footer">
-              <button className="modal-cancel-btn" onClick={() => setViewingOverviewAssessment(null)}>
+              <button type="button" className="modal-cancel-btn" onClick={() => setViewingOverviewAssessment(null)}>
                 Close
               </button>
               <button 
+                type="button"
                 className="modal-submit-btn" 
                 onClick={() => {
                   const target = viewingOverviewAssessment
@@ -1876,7 +2188,7 @@ export default function ManageAssessments() {
                   handleOpenEditAssessment(target)
                 }}
               >
-                <Edit3 size={15} /> Edit Assessment
+                <Edit3 size={15} style={{ marginRight: '6px' }} /> Edit Assessment
               </button>
             </div>
           </div>

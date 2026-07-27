@@ -12,7 +12,9 @@ export interface MarkItem {
   subject_id: number;
   subject_name: string;
   obtained_marks: number;
+  grade?: string;
 }
+
 
 export interface CreateMarkPayload {
   assessment_id: number;

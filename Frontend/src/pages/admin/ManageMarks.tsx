@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
 import {
-  BookOpen, Users, Clock, CheckCircle2,
+  BookOpen, CheckCircle2,
   Search, ChevronLeft, ChevronRight,
   Save, RotateCcw, ArrowLeft, Filter, RefreshCw, Trash2
 } from 'lucide-react'
+
 import {
   getAllMarks,
   createMark,
@@ -74,8 +75,10 @@ const transformMarksToBatches = (rawMarks: MarkItem[]): MarksBatch[] => {
       id: item.id,
       rollNo: item.roll_no ? String(item.roll_no).padStart(3, '0') : String(item.student_id).padStart(3, '0'),
       name: item.student_name || `Student #${item.student_id}`,
-      marks: item.obtained_marks != null ? String(item.obtained_marks) : ''
+      marks: item.obtained_marks != null ? String(item.obtained_marks) : '',
+      grade: item.grade
     })
+
   })
 
   return Array.from(batchMap.values())
@@ -183,10 +186,6 @@ export default function ManageMarks() {
   const [detailSearch, setDetailSearch] = useState('')
   const [detailAppliedSearch, setDetailAppliedSearch] = useState('')
 
-  // KPI stats (3 Cards Layout)
-  const totalBatches = batches.length
-  const totalStudentsMarked = rawMarksList.length
-  const pendingBatches = batches.filter(b => calcCompletion(b) < 100).length
 
   // Filtered batches for overview
   const filteredBatches = batches.filter(b => {
@@ -233,8 +232,10 @@ export default function ManageMarks() {
         id: m.id,
         rollNo: rollStr,
         name: m.student_name,
-        marks: m.obtained_marks != null ? String(m.obtained_marks) : ''
+        marks: m.obtained_marks != null ? String(m.obtained_marks) : '',
+        grade: m.grade
       }
+
       existingMarksMap.set(m.student_name.toLowerCase().trim(), entry)
       existingMarksMap.set(String(m.student_id), entry)
     })
@@ -402,38 +403,13 @@ export default function ManageMarks() {
 
       {view === 'overview' ? (
         <>
-          {/* KPI Cards (3 Cards Layout: Total Batches, Students Marked, Pending Entry) */}
-          <div className="marks-kpi-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
-            <div className="marks-kpi-card purple">
-              <div className="marks-kpi-icon-box purple"><BookOpen size={20} /></div>
-              <div className="marks-kpi-info">
-                <span className="marks-kpi-label">Total Batches</span>
-                <span className="marks-kpi-value">{totalBatches}</span>
-              </div>
-            </div>
-            <div className="marks-kpi-card green">
-              <div className="marks-kpi-icon-box green"><Users size={20} /></div>
-              <div className="marks-kpi-info">
-                <span className="marks-kpi-label">Students Marked</span>
-                <span className="marks-kpi-value">{totalStudentsMarked}</span>
-              </div>
-            </div>
-            <div className="marks-kpi-card orange">
-              <div className="marks-kpi-icon-box orange"><Clock size={20} /></div>
-              <div className="marks-kpi-info">
-                <span className="marks-kpi-label">Pending Entry</span>
-                <span className="marks-kpi-value">{pendingBatches}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Filters Card Order: Academic Year -> Class -> Subject -> Assessment -> Load Data */}
+          {/* Section 1: Filter Marks Records */}
           <div className="marks-filters-card">
             <div className="marks-filters-header">
               <Filter size={16} className="marks-filter-icon" />
               <span>Filter Marks Records</span>
             </div>
-            <div className="marks-filters-grid" style={{ gridTemplateColumns: 'repeat(5, 1fr)', gap: '10px', alignItems: 'flex-end' }}>
+            <div className="marks-filters-grid" style={{ gridTemplateColumns: 'repeat(5, 1fr)', gap: '12px', alignItems: 'flex-end' }}>
               <div className="marks-filter-group">
                 <label className="marks-filter-label">Academic Year</label>
                 <select className="marks-filter-select" value={filterAcademicYear} onChange={e => setFilterAcademicYear(e.target.value)}>
@@ -472,7 +448,7 @@ export default function ManageMarks() {
               <div className="marks-filter-group">
                 <button
                   className="marks-load-btn"
-                  style={{ width: '100%', padding: '9px 12px', justifyContent: 'center' }}
+                  style={{ width: '100%', padding: '9.5px 14px', justifyContent: 'center', fontWeight: 700 }}
                   onClick={handleLoadData}
                 >
                   Load Data
@@ -480,6 +456,9 @@ export default function ManageMarks() {
               </div>
             </div>
           </div>
+
+          {/* Section 2: Marks Table / Records List */}
+
 
           {/* Table View (No # column, No Actions column, No row click navigation) */}
           {loading ? (
@@ -627,7 +606,8 @@ export default function ManageMarks() {
                     {detailCurrent.map((student) => {
                       const hasMarks = student.marks !== ''
                       const pct = hasMarks ? Math.min(100, (Number(student.marks) / selectedBatch.maxMarks) * 100) : 0
-                      const grade = calcGrade(student.marks, selectedBatch.maxMarks)
+                      const grade = student.grade || (hasMarks ? calcGrade(student.marks, selectedBatch.maxMarks) : '—')
+
                       return (
                         <tr key={student.id} className={hasMarks ? 'row-entered' : ''}>
                           <td className="marks-rollno">{student.rollNo}</td>

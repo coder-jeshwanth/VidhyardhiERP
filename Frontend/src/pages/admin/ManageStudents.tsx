@@ -937,10 +937,6 @@ export default function ManageStudents() {
     return found ? found.label : `Class ${classId}`
   }
 
-  const getSectionLabel = (secId: number) => {
-    const found = sectionsList.find(s => s.id === secId)
-    return found ? found.label : `Section ${secId}`
-  }
 
   const getAcademicYearLabel = (ayId: number | string) => {
     if (ayId === null || ayId === undefined || ayId === '' || ayId === 0 || ayId === '0' || String(ayId) === 'null') {
@@ -1491,8 +1487,9 @@ export default function ManageStudents() {
                             {s.first_name} {s.last_name}
                           </span>
                           <span style={{ fontSize: '12px', color: '#64748b' }}>
-                            Roll No: {s.roll_no} • {getClassLabel(s.school_class_id)} ({getSectionLabel(s.class_section_id)})
+                            Roll No: {s.roll_no} • {getClassLabel(s.school_class_id)}
                           </span>
+
                         </div>
 
                         <span className="meta-badge purple" style={{ fontSize: '11.5px' }}>
@@ -1577,9 +1574,10 @@ export default function ManageStudents() {
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #e2e8f0', paddingBottom: '8px' }}>
-                      <span style={{ color: '#64748b', fontSize: '13px', fontWeight: 500 }}>Class & Section:</span>
-                      <span style={{ fontWeight: 600, color: '#334155', fontSize: '13px' }}>{getClassLabel(viewingStudent.school_class_id)} ({getSectionLabel(viewingStudent.class_section_id)})</span>
+                      <span style={{ color: '#64748b', fontSize: '13px', fontWeight: 500 }}>Class:</span>
+                      <span style={{ fontWeight: 600, color: '#334155', fontSize: '13px' }}>{getClassLabel(viewingStudent.school_class_id)}</span>
                     </div>
+
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #e2e8f0', paddingBottom: '8px' }}>
                       <span style={{ color: '#64748b', fontSize: '13px', fontWeight: 500 }}>Academic Year:</span>

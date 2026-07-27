@@ -8,7 +8,9 @@ export interface StudentMarkEntry {
   rollNo: string
   name: string
   marks: string // numeric string, '' means not entered
+  grade?: string
 }
+
 
 export interface MarksBatch {
   batchKey: string              // unique: `${academicYear}__${className}__${subject}__${assessment}`

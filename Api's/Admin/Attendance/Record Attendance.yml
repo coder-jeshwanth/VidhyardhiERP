@@ -1,0 +1,40 @@
+info:
+  name: Record Attendance
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: http://localhost:8081/api/v1/attendance/new
+  body:
+    type: json
+    data: |-
+      {
+       "date": "2026-07-27",
+       "school_class_id": 1,
+      //  "class_section_id": null,
+       "time_period_id": 1,
+       "class_section_subject_id": 1,
+       "records": 
+       [
+         {
+         "student_id": 1,
+         "status": "Absent",
+         "remarks": ""
+         },
+        {
+          "student_id": 12,
+          "status": "Absent",
+          "remarks": "Sick leave"
+        }
+       ] 
+      }
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJ2aW5heXVub2ZmaWNpYWwyMDAzQGdtYWlsLmNvbSIsInJvbGUiOiJBZG1pbiIsImlhdCI6MTc4NDkxMDg5NywiZXhwIjoyMTAwMjcwODk3fQ.CsWJbz8pE7bTNbbp9TleKIeNv01Bi7P-3IUaDqlhR9AOwj_zS-9bbPqPJRnYCHY5UF_bJaJqiLmHzG0Gx5vH_Q
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

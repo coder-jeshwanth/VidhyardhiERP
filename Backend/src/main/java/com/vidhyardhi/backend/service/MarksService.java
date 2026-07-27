@@ -14,8 +14,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+
 
 @Service
 public class MarksService {
@@ -41,6 +43,10 @@ public class MarksService {
     @Autowired
     private UserRepository userRepository;
 
+    @Autowired
+    private GradeRepository gradeRepository;
+
+
     private User getLoggedInUser() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getName())) {
@@ -51,7 +57,19 @@ public class MarksService {
                 .orElseThrow(() -> new AssessmentException(404, "Authenticated user not found in the database"));
     }
 
-    private MarksResponseDto mapToResponseDto(MapAssessmentMarks marks) {
+    private String calculateGrade(Double obtainedMarks, List<Grade> grades) {
+        if (obtainedMarks == null || grades == null) return null;
+        for (Grade g : grades) {
+            if (g.getFromNum() != null && g.getToNum() != null) {
+                if (obtainedMarks >= g.getFromNum() && obtainedMarks <= g.getToNum()) {
+                    return g.getGradeName();
+                }
+            }
+        }
+        return null;
+    }
+
+    private MarksResponseDto mapToResponseDto(MapAssessmentMarks marks, List<Grade> assessmentGrades) {
         String studentName = "";
         String rollNo = "";
         if (marks.getStudent() != null) {
@@ -62,6 +80,8 @@ public class MarksService {
                 studentName = studentName.trim();
             }
         }
+
+        String grade = calculateGrade(marks.getObtainedMarks(), assessmentGrades);
 
         return new MarksResponseDto(
                 marks.getId(),
@@ -74,9 +94,11 @@ public class MarksService {
                 marks.getSchoolClass() != null ? marks.getSchoolClass().getName() : null,
                 marks.getSubject() != null ? marks.getSubject().getId() : null,
                 marks.getSubject() != null ? marks.getSubject().getSubjectName() : null,
-                marks.getObtainedMarks()
+                marks.getObtainedMarks(),
+                grade
         );
     }
+
 
 
     @Transactional
@@ -147,24 +169,49 @@ public class MarksService {
     public ApiResponse getMarkById(Long id) {
         MapAssessmentMarks marks = mapAssessmentMarksRepository.findById(id)
                 .orElseThrow(() -> new AssessmentException(404, "Marks record not found"));
-        return new ApiResponse(200, mapToResponseDto(marks));
+
+        Long assessmentId = marks.getAssessment() != null ? marks.getAssessment().getId() : null;
+        List<Grade> assessmentGrades = assessmentId != null ? gradeRepository.findByAssessmentId(assessmentId) : null;
+
+        return new ApiResponse(200, mapToResponseDto(marks, assessmentGrades));
     }
 
     public ApiResponse getAllMarks() {
         List<MapAssessmentMarks> list = mapAssessmentMarksRepository.findAll();
+
+        List<Grade> allGrades = gradeRepository.findAll();
+        Map<Long, List<Grade>> gradesByAssessment = allGrades.stream()
+                .filter(g -> g.getAssessment() != null)
+                .collect(Collectors.groupingBy(g -> g.getAssessment().getId()));
+
         List<MarksResponseDto> dtos = list.stream()
-                .map(this::mapToResponseDto)
+                .map(m -> {
+                    Long assessmentId = m.getAssessment() != null ? m.getAssessment().getId() : null;
+                    List<Grade> assessmentGrades = assessmentId != null ? gradesByAssessment.get(assessmentId) : null;
+                    return mapToResponseDto(m, assessmentGrades);
+                })
                 .collect(Collectors.toList());
         return new ApiResponse(200, dtos);
     }
 
     public ApiResponse getMarksByFilter(Long studentId, Long assessmentId, Long classId, Long subjectId) {
         List<MapAssessmentMarks> list = mapAssessmentMarksRepository.findByFilters(studentId, assessmentId, classId, subjectId);
+
+        List<Grade> allGrades = gradeRepository.findAll();
+        Map<Long, List<Grade>> gradesByAssessment = allGrades.stream()
+                .filter(g -> g.getAssessment() != null)
+                .collect(Collectors.groupingBy(g -> g.getAssessment().getId()));
+
         List<MarksResponseDto> dtos = list.stream()
-                .map(this::mapToResponseDto)
+                .map(m -> {
+                    Long assId = m.getAssessment() != null ? m.getAssessment().getId() : null;
+                    List<Grade> assessmentGrades = assId != null ? gradesByAssessment.get(assId) : null;
+                    return mapToResponseDto(m, assessmentGrades);
+                })
                 .collect(Collectors.toList());
         return new ApiResponse(200, dtos);
     }
+
 
     @Transactional
     public ApiResponse updateMark(Long id, MarksRequest request) {

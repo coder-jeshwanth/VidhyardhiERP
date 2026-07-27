@@ -36,9 +36,12 @@ public class MarksResponseDto {
     @JsonProperty("obtained_marks")
     private Double obtainedMarks;
 
+    @JsonProperty("grade")
+    private String grade;
+
     public MarksResponseDto() {}
 
-    public MarksResponseDto(Long id, Long assessmentId, String assessmentName, Long studentId, String rollNo, String studentName, Long classId, String className, Long subjectId, String subjectName, Double obtainedMarks) {
+    public MarksResponseDto(Long id, Long assessmentId, String assessmentName, Long studentId, String rollNo, String studentName, Long classId, String className, Long subjectId, String subjectName, Double obtainedMarks, String grade) {
         this.id = id;
         this.assessmentId = assessmentId;
         this.assessmentName = assessmentName;
@@ -50,6 +53,7 @@ public class MarksResponseDto {
         this.subjectId = subjectId;
         this.subjectName = subjectName;
         this.obtainedMarks = obtainedMarks;
+        this.grade = grade;
     }
 
     public Long getId() { return id; }
@@ -84,5 +88,9 @@ public class MarksResponseDto {
 
     public Double getObtainedMarks() { return obtainedMarks; }
     public void setObtainedMarks(Double obtainedMarks) { this.obtainedMarks = obtainedMarks; }
+
+    public String getGrade() { return grade; }
+    public void setGrade(String grade) { this.grade = grade; }
 }
+
 

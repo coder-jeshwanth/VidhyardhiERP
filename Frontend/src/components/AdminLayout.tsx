@@ -8,9 +8,8 @@ import {
   FileEdit,
   CalendarDays,
   ClipboardCheck,
-  CalendarRange,
-  HelpCircle,
-  PartyPopper,
+  Calendar,
+  PenLine,
   LogOut, 
   Menu,
   User,
@@ -19,10 +18,9 @@ import {
   X,
   ShieldCheck,
   Mail,
-  Calendar,
-  BadgeCheck,
-  PenLine
+  BadgeCheck
 } from 'lucide-react'
+
 import { clearAuth, getUserName, getAdminProfile } from '../utils/apiService'
 import '../styles/AdminLayout.css'
 
@@ -65,9 +63,10 @@ export default function AdminLayout({ children, username }: AdminLayoutProps) {
     { label: 'Timetable', path: '/admin/timetable', icon: CalendarDays },
     { label: 'Attendance', path: '/admin/attendance', icon: CalendarCheck },
     { label: 'Assignments', path: '/admin/assignments', icon: ClipboardCheck },
-    { label: 'Leave Approvals', path: '/admin/leave-approvals', icon: CalendarRange },
-    { label: 'Events', path: '/admin/events', icon: PartyPopper },
-    { label: 'Help & Queries', path: '/admin/help-queries', icon: HelpCircle },
+    // { label: 'Leave Approvals', path: '/admin/leave-approvals', icon: CalendarRange },
+    // { label: 'Events', path: '/admin/events', icon: PartyPopper },
+    // { label: 'Help & Queries', path: '/admin/help-queries', icon: HelpCircle },
+
   ]
 
   const handleLogout = () => {

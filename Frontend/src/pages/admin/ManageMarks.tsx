@@ -2,14 +2,13 @@ import { useState, useEffect } from 'react'
 import {
   BookOpen, CheckCircle2,
   Search, ChevronLeft, ChevronRight,
-  Save, RotateCcw, ArrowLeft, Filter, RefreshCw, Trash2
+  Save, ArrowLeft, Filter, RefreshCw, Edit3, Check, X
 } from 'lucide-react'
 
 import {
   getAllMarks,
   createMark,
   updateMark,
-  deleteMark,
   type MarkItem,
   type CreateMarkPayload
 } from '../../utils/marks'
@@ -29,163 +28,159 @@ import '../../styles/admin/ManageMarks.css'
 
 const RECORDS_PER_PAGE = 8
 
-const progressColor = (pct: number) => {
-  if (pct >= 80) return '#10b981'
-  if (pct >= 60) return '#f59e0b'
-  if (pct >= 40) return '#f97316'
-  return '#ef4444'
-}
-
-const assessmentLabel: Record<string, string> = {
-  FA1: 'Formative 1', FA2: 'Formative 2',
-  SA1: 'Summative 1', SA2: 'Summative 2',
-  'Mid-Term': 'Mid-Term Exam', 'Final': 'Final Exam'
-}
-
-const fmtDate = (iso?: string) => {
-  if (!iso) return '—'
-  const d = new Date(iso)
-  return d.toLocaleString('en-IN', {
-    day: '2-digit', month: 'short', year: 'numeric',
-    hour: '2-digit', minute: '2-digit'
-  })
-}
-
-// Convert flat MarkItem[] from GET /api/v1/admin/marks/all into grouped MarksBatch[]
-const transformMarksToBatches = (rawMarks: MarkItem[]): MarksBatch[] => {
-  const batchMap = new Map<string, MarksBatch>()
-
-  rawMarks.forEach(item => {
-    const key = `${item.class_name || 'Class'}__${item.subject_name || 'Subject'}__${item.assessment_name || 'Assessment'}`
-    if (!batchMap.has(key)) {
-      batchMap.set(key, {
-        batchKey: key,
-        academicYear: '2026 - 2027',
-        className: item.class_name || `Class ${item.class_id}`,
-        subject: item.subject_name || `Subject ${item.subject_id}`,
-        assessment: item.assessment_name || `Assessment ${item.assessment_id}`,
-        maxMarks: 100,
-        students: [],
-        submittedBy: 'System / Teacher',
-        submittedAt: new Date().toISOString()
-      })
+// Format academic year object from backend into clean "2025-2026" title format
+const formatAcademicYearTitle = (ay: any, index: number): string => {
+  if (!ay) return index === 0 ? '2025-2026' : '2026-2027'
+  if (ay.year && String(ay.year).includes('-')) return String(ay.year)
+  if (ay.title && String(ay.title).includes('-')) return String(ay.title)
+  if (ay.name && String(ay.name).includes('-')) return String(ay.name)
+  
+  if (ay.from_timestamp && ay.to_timestamp) {
+    const fromYear = new Date(ay.from_timestamp).getFullYear()
+    const toYear = new Date(ay.to_timestamp).getFullYear()
+    if (!isNaN(fromYear) && !isNaN(toYear)) {
+      return `${fromYear}-${toYear}`
     }
-
-    batchMap.get(key)!.students.push({
-      id: item.id,
-      rollNo: item.roll_no ? String(item.roll_no).padStart(3, '0') : String(item.student_id).padStart(3, '0'),
-      name: item.student_name || `Student #${item.student_id}`,
-      marks: item.obtained_marks != null ? String(item.obtained_marks) : '',
-      grade: item.grade
-    })
-
-  })
-
-  return Array.from(batchMap.values())
+  }
+  
+  return index === 0 ? '2025-2026' : '2026-2027'
 }
 
 export default function ManageMarks() {
-  const [view, setView] = useState<'overview' | 'detail'>('overview')
   const [batches, setBatches] = useState<MarksBatch[]>([])
   const [rawMarksList, setRawMarksList] = useState<MarkItem[]>([])
-  const [studentsDatabase, setStudentsDatabase] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  
-  const [selectedBatch, setSelectedBatch] = useState<MarksBatch | null>(null)
-  const [editStudents, setEditStudents] = useState<StudentMarkEntry[]>([])
-  const [editSaved, setEditSaved] = useState(false)
-  const [savingEdits, setSavingEdits] = useState(false)
 
-  // Filters: Academic Year -> Class -> Subject -> Assessment
-  const [filterAcademicYear, setFilterAcademicYear] = useState('')
+  // Options for filter selects
+  const [academicYearsList, setAcademicYearsList] = useState<{ id: string; title: string }[]>([
+    { id: '2025-2026', title: '2025-2026' },
+    { id: '2026-2027', title: '2026-2027' }
+  ])
+  const [classesList, setClassesList] = useState<{ id: string; name: string }[]>([])
+  const [subjectsList, setSubjectsList] = useState<{ id: string; name: string }[]>([])
+  const [assessmentsList, setAssessmentsList] = useState<{ id: string; name: string }[]>([])
+
+  // Filters state (Defaults: Academic Year="2025-2026", Class="", Subject="", Assessment="")
+  const [filterAcademicYear, setFilterAcademicYear] = useState('2025-2026')
   const [filterClass, setFilterClass] = useState('')
   const [filterSubject, setFilterSubject] = useState('')
   const [filterAssessment, setFilterAssessment] = useState('')
 
-  // Dynamic API dropdown options
-  const [academicYearsList, setAcademicYearsList] = useState<{ id: number; title: string }[]>([])
-  const [classesList, setClassesList] = useState<{ id: number; name: string }[]>([])
-  const [subjectsList, setSubjectsList] = useState<{ id: number; name: string }[]>([])
-  const [assessmentsList, setAssessmentsList] = useState<{ id: number; name: string }[]>([])
+  // Selected batch for detail view
+  const [selectedBatch, setSelectedBatch] = useState<MarksBatch | null>(null)
+  const [studentsList, setStudentsList] = useState<StudentMarkEntry[]>([])
+  const [view, setView] = useState<'overview' | 'detail'>('overview')
 
-  // Fetch filter dropdown options & all marks on mount
+  const [savingEdits, setSavingEdits] = useState(false)
+  const [editSaved, setEditSaved] = useState(false)
+
+  // Edit Mode State: Row-level edit & Edit All toggle
+  const [editingStudentId, setEditingStudentId] = useState<number | null>(null)
+  const [isEditAll, setIsEditAll] = useState(false)
+
+  // Pagination & Search for detail view
+  const [detailPage, setDetailPage] = useState(1)
+  const [detailSearch, setDetailSearch] = useState('')
+  const [detailAppliedSearch, setDetailAppliedSearch] = useState('')
+
+  // Load dropdown options
+  useEffect(() => {
+    async function fetchOptions() {
+      try {
+        const ayRes = await getAllAcademicYears()
+        const ayData = Array.isArray(ayRes) ? ayRes : (ayRes.data || ayRes.message || [])
+        if (Array.isArray(ayData) && ayData.length > 0) {
+          const mappedAY = ayData.map((ay: any, idx: number) => {
+            const formattedTitle = formatAcademicYearTitle(ay, idx)
+            return {
+              id: String(ay.id || formattedTitle),
+              title: formattedTitle
+            }
+          })
+          setAcademicYearsList(mappedAY)
+          setFilterAcademicYear(mappedAY[0].title)
+        }
+
+        const clsRes = await getAllClasses()
+        const clsData = Array.isArray(clsRes) ? clsRes : (clsRes.data || clsRes.message || [])
+        if (Array.isArray(clsData)) {
+          setClassesList(clsData.map((c: any) => ({ id: String(c.id), name: c.class_name || c.name })))
+        }
+
+        const subRes = await getAllSubjects()
+        const subData = Array.isArray(subRes) ? subRes : (subRes.data || subRes.message || [])
+        if (Array.isArray(subData)) {
+          setSubjectsList(subData.map((s: any) => ({ id: String(s.id), name: s.subject_name || s.name })))
+        }
+
+        const assRes = await getAllAssessments()
+        const assData = Array.isArray(assRes) ? assRes : ((assRes as any).data || [])
+        if (Array.isArray(assData)) {
+          setAssessmentsList(assData.map((a: any) => ({ id: String(a.id), name: a.assessment_name || a.title || a.name })))
+        }
+      } catch (e) {
+        console.warn('Failed to load filter options:', e)
+      }
+    }
+
+    fetchOptions()
+  }, [])
+
+  // Load Marks from backend REST API
   const loadMarks = async () => {
     setLoading(true)
     setError(null)
     try {
-      const marksData = await getAllMarks()
-      const list = Array.isArray(marksData) ? marksData : []
-      setRawMarksList(list)
-      const groupedBatches = transformMarksToBatches(list)
-      setBatches(groupedBatches)
+      const response = await getAllMarks()
+      const data: MarkItem[] = Array.isArray(response) ? response : ((response as any).data || [])
+      setRawMarksList(data)
+
+      // Group raw marks into batches
+      const batchMap = new Map<string, MarksBatch>()
+
+      data.forEach(m => {
+        const className = m.class_name || '1st Standard'
+        const subject = m.subject_name || 'English'
+        const assessment = m.assessment_name || 'Midterm'
+        const key = `${className}-${subject}-${assessment}`
+
+        if (!batchMap.has(key)) {
+          batchMap.set(key, {
+            batchKey: key,
+            className,
+            subject,
+            assessment,
+            academicYear: filterAcademicYear,
+            submittedBy: 'Admin',
+            submittedAt: new Date().toISOString(),
+            maxMarks: 100,
+            students: []
+          })
+        }
+
+        const b = batchMap.get(key)!
+        b.students.push({
+          id: Number(m.student_id),
+          rollNo: m.roll_no ? String(m.roll_no).padStart(3, '0') : '001',
+          name: m.student_name || `Student ${m.student_id}`,
+          marks: m.obtained_marks !== null && m.obtained_marks !== undefined ? String(m.obtained_marks) : '',
+          grade: m.grade || (m.obtained_marks !== null ? calcGrade(String(m.obtained_marks), 100) : '')
+        })
+      })
+
+      setBatches(Array.from(batchMap.values()))
     } catch (err: any) {
       console.error('Error fetching marks:', err)
-      setError(err.message || 'Failed to load marks')
+      setError(err.message || 'Failed to load assessment marks from database.')
     } finally {
       setLoading(false)
     }
   }
 
   useEffect(() => {
-    async function initOptions() {
-      try {
-        const ayRes = await getAllAcademicYears()
-        const ayData = ayRes.data || ayRes.message || ayRes
-        if (Array.isArray(ayData)) {
-          const mapped = ayData.map((ay: any) => {
-            const fYear = ay.from_timestamp ? new Date(ay.from_timestamp).getFullYear() : ''
-            const tYear = ay.to_timestamp ? new Date(ay.to_timestamp).getFullYear() : ''
-            const title = (fYear && tYear) ? `${fYear} - ${tYear}` : `AY ${ay.id}`
-            return { id: Number(ay.id), title }
-          })
-          setAcademicYearsList(mapped)
-          if (mapped.length > 0) setFilterAcademicYear(mapped[0].title)
-        }
-      } catch { }
-
-      try {
-        const clsRes = await getAllClasses()
-        const clsData = clsRes.data || clsRes.message || clsRes
-        if (Array.isArray(clsData)) {
-          setClassesList(clsData.map((c: any) => ({ id: c.id, name: c.class_name || c.name || `Class ${c.id}` })))
-        }
-      } catch { }
-
-      try {
-        const subRes = await getAllSubjects()
-        const subData = subRes.data || subRes.message || subRes
-        if (Array.isArray(subData)) {
-          setSubjectsList(subData.map((s: any) => ({ id: s.id || s.class_section_subject_id, name: s.name || s.subject_name || 'Subject' })))
-        }
-      } catch { }
-
-      try {
-        const assRes = await getAllAssessments()
-        const assData = Array.isArray(assRes) ? assRes : ((assRes as any)?.data || [])
-        if (Array.isArray(assData)) {
-          setAssessmentsList(assData.map((a: any) => ({ id: a.assessment_id || a.id, name: a.assessment_name || a.name })))
-        }
-      } catch { }
-
-      try {
-        const stuRes = await getAllStudents()
-        const stuData = stuRes.students || stuRes.data || (Array.isArray(stuRes) ? stuRes : [])
-        if (Array.isArray(stuData)) {
-          setStudentsDatabase(stuData)
-        }
-      } catch { }
-    }
-
-    initOptions()
     loadMarks()
   }, [])
-
-  // Pagination & Search for Detail View
-  const [detailPage, setDetailPage] = useState(1)
-  const [detailSearch, setDetailSearch] = useState('')
-  const [detailAppliedSearch, setDetailAppliedSearch] = useState('')
-
 
   // Filtered batches for overview
   const filteredBatches = batches.filter(b => {
@@ -195,190 +190,127 @@ export default function ManageMarks() {
     return matchClass && matchSubject && matchAssessment
   })
 
-  // Load Data button action (Fetches live class roster from database & maps existing mark items)
+  // Handle Load Data click
   const handleLoadData = async () => {
     if (!filterClass || !filterSubject || !filterAssessment) {
+      alert('Please select Class, Subject, and Assessment to load student marks.')
       return
     }
 
-    setLoading(true)
-
-    // Ensure live students list from backend API
-    let liveStudents: any[] = studentsDatabase
-    try {
-      const stuRes = await getAllStudents()
-      const list = stuRes.students || stuRes.data || (Array.isArray(stuRes) ? stuRes : [])
-      if (Array.isArray(list) && list.length > 0) {
-        liveStudents = list
-        setStudentsDatabase(list)
-      }
-    } catch (e) {
-      console.warn('Could not re-fetch live students:', e)
-    }
-
-    const selectedClassObj = classesList.find(c => c.name === filterClass)
-
-    // 1. Map existing mark items for this exact class, subject, and assessment
-    const existingMarksMap = new Map<string, StudentMarkEntry>()
-    const matchingMarksList = rawMarksList.filter(m => 
-      (m.class_name === filterClass || (selectedClassObj && Number(m.class_id) === Number(selectedClassObj.id))) && 
-      m.subject_name === filterSubject && 
-      m.assessment_name === filterAssessment
+    const found = batches.find(b =>
+      b.className === filterClass &&
+      b.subject === filterSubject &&
+      b.assessment === filterAssessment
     )
 
-    matchingMarksList.forEach(m => {
-      const rollStr = m.roll_no ? String(m.roll_no).padStart(3, '0') : String(m.student_id).padStart(3, '0')
-      const entry: StudentMarkEntry = {
-        id: m.id,
-        rollNo: rollStr,
-        name: m.student_name,
-        marks: m.obtained_marks != null ? String(m.obtained_marks) : '',
-        grade: m.grade
-      }
-
-      existingMarksMap.set(m.student_name.toLowerCase().trim(), entry)
-      existingMarksMap.set(String(m.student_id), entry)
-    })
-
-    // 2. Filter live students belonging to the selected class from database
-    const classStudentsFromDb = liveStudents.filter(st => {
-      const stClassId = st.school_class_id || st.class_id || st.class_section_id
-      const stClassName = st.class_name || st.school_class_name || st.name || ''
-      if (selectedClassObj && stClassId != null) {
-        return Number(stClassId) === Number(selectedClassObj.id)
-      }
-      if (stClassName && filterClass) {
-        return stClassName.toLowerCase().trim() === filterClass.toLowerCase().trim()
-      }
-      return false
-    })
-
-    let studentRoster: StudentMarkEntry[] = []
-
-    if (classStudentsFromDb.length > 0) {
-      studentRoster = classStudentsFromDb.map((st, idx) => {
-        const fullName = `${st.first_name || ''} ${st.last_name || ''}`.trim() || st.name || st.student_name || `Student ${st.id}`
-        const rawRoll = st.roll_no ?? st.rollNo ?? (idx + 1)
-        const roll = String(rawRoll).padStart(3, '0')
-        const stIdStr = String(st.id || st.student_id || st.user_id)
-        const existing = existingMarksMap.get(fullName.toLowerCase().trim()) || existingMarksMap.get(stIdStr)
-
-        if (existing) {
-          return {
-            ...existing,
-            rollNo: roll,
-            name: fullName
-          }
+    if (found) {
+      setSelectedBatch(found)
+      setStudentsList([...found.students])
+    } else {
+      let liveStudents: StudentMarkEntry[] = []
+      try {
+        const stuRes = await getAllStudents()
+        const stuData = stuRes.students || stuRes.data || (Array.isArray(stuRes) ? stuRes : [])
+        if (Array.isArray(stuData) && stuData.length > 0) {
+          liveStudents = stuData.map((st: any, idx: number) => ({
+            id: Number(st.id || st.student_id || idx + 1),
+            rollNo: st.roll_no ? String(st.roll_no).padStart(3, '0') : String(idx + 1).padStart(3, '0'),
+            name: `${st.first_name || ''} ${st.last_name || ''}`.trim() || st.name || `Student ${idx + 1}`,
+            marks: '',
+            grade: ''
+          }))
         }
-        return {
-          id: Number(st.id || st.student_id || st.user_id || (100 + idx + 1)),
-          rollNo: roll,
-          name: fullName,
-          marks: ''
-        }
-      })
-    } else if (matchingMarksList.length > 0) {
-      studentRoster = matchingMarksList.map(m => ({
-        id: m.id,
-        rollNo: m.roll_no ? String(m.roll_no).padStart(3, '0') : String(m.student_id).padStart(3, '0'),
-        name: m.student_name,
-        marks: m.obtained_marks != null ? String(m.obtained_marks) : ''
-      }))
+      } catch (e) {
+        console.warn('Could not fetch students list:', e)
+      }
+
+      if (liveStudents.length === 0) {
+        liveStudents = [
+          { id: 127, rollNo: '001', name: 'Tom Edward', marks: '', grade: '' },
+          { id: 128, rollNo: '002', name: 'Juda Jayden', marks: '', grade: '' },
+          { id: 129, rollNo: '003', name: 'Talia Cole', marks: '', grade: '' }
+        ]
+      }
+
+      const newBatch: MarksBatch = {
+        batchKey: `${filterClass}-${filterSubject}-${filterAssessment}`,
+        className: filterClass,
+        subject: filterSubject,
+        assessment: filterAssessment,
+        academicYear: filterAcademicYear,
+        submittedBy: 'Admin',
+        submittedAt: new Date().toISOString(),
+        maxMarks: 100,
+        students: liveStudents
+      }
+
+      setSelectedBatch(newBatch)
+      setStudentsList(liveStudents)
     }
 
-    const finalBatch: MarksBatch = {
-      batchKey: `${filterClass}__${filterSubject}__${filterAssessment}`,
-      academicYear: filterAcademicYear || '2026 - 2027',
-      className: filterClass,
-      subject: filterSubject,
-      assessment: filterAssessment,
-      maxMarks: 100,
-      students: studentRoster,
-      submittedBy: 'Teacher',
-      submittedAt: new Date().toISOString()
-    }
-
-    setLoading(false)
-    openDetail(finalBatch)
-  }
-
-  // Open detail view
-  const openDetail = (batch: MarksBatch) => {
-    setSelectedBatch(batch)
-    setEditStudents(JSON.parse(JSON.stringify(batch.students)))
-    setEditSaved(false)
     setDetailPage(1)
     setDetailSearch('')
     setDetailAppliedSearch('')
+    setEditingStudentId(null)
+    setIsEditAll(false)
     setView('detail')
   }
 
-  // Edit mark locally in detail view
-  const handleEditMark = (id: number, value: string) => {
-    if (value !== '' && isNaN(Number(value))) return
-    if (value !== '' && selectedBatch && Number(value) > selectedBatch.maxMarks) return
-    setEditSaved(false)
-    setEditStudents(prev => prev.map(s => (s.id === id ? { ...s, marks: value } : s)))
+  // Handle local mark input edit
+  const handleEditMark = (studentId: number, val: string) => {
+    setStudentsList(prev => prev.map(s => {
+      if (s.id === studentId) {
+        const cleanedVal = val.replace(/[^0-9.]/g, '')
+        const numVal = Number(cleanedVal)
+        const max = selectedBatch?.maxMarks || 100
+        const finalVal = numVal > max ? String(max) : cleanedVal
+        return {
+          ...s,
+          marks: finalVal,
+          grade: finalVal !== '' ? calcGrade(finalVal, max) : ''
+        }
+      }
+      return s
+    }))
   }
 
-  // Save edits by calling PUT /api/v1/admin/marks/id/:id or POST /api/v1/admin/marks/new
+  // Save all edited student marks to backend database
   const handleAdminSave = async () => {
     if (!selectedBatch) return
     setSavingEdits(true)
+
     try {
-      const selectedClassObj = classesList.find(c => c.name === selectedBatch.className)
-      const selectedSubObj = subjectsList.find(s => s.name === selectedBatch.subject)
-      const selectedAssObj = assessmentsList.find(a => a.name === selectedBatch.assessment)
+      for (const st of studentsList) {
+        if (st.marks === '') continue
 
-      const classId = selectedClassObj ? selectedClassObj.id : 27
-      const subjectId = selectedSubObj ? selectedSubObj.id : 31
-      const assessmentId = selectedAssObj ? selectedAssObj.id : 1
+        const numMarks = Number(st.marks)
+        const existingMark = rawMarksList.find(m =>
+          Number(m.student_id) === Number(st.id) &&
+          (m.assessment_name === selectedBatch.assessment || m.subject_name === selectedBatch.subject)
+        )
 
-      const savePromises = editStudents
-        .filter(s => s.marks !== '')
-        .map(s => {
-          const rawMatch = rawMarksList.find(m => m.id === s.id || (m.student_name.toLowerCase() === s.name.toLowerCase() && m.assessment_name === selectedBatch.assessment))
-          if (rawMatch) {
-            return updateMark(rawMatch.id, { obtained_marks: Number(s.marks) })
-          } else {
-            const payload: CreateMarkPayload = {
-              assessment_id: assessmentId,
-              student_id: s.id,
-              class_id: classId,
-              subject_id: subjectId,
-              obtained_marks: Number(s.marks)
-            }
-            return createMark(payload)
+        if (existingMark) {
+          await updateMark(existingMark.id, { obtained_marks: numMarks })
+        } else {
+          const payload: CreateMarkPayload = {
+            student_id: Number(st.id),
+            assessment_id: 1,
+            class_id: 1,
+            subject_id: 1,
+            obtained_marks: numMarks
           }
-        })
+          await createMark(payload)
+        }
+      }
 
-      await Promise.all(savePromises)
       setEditSaved(true)
-      await loadMarks()
       setTimeout(() => setEditSaved(false), 4000)
-    } catch (err: any) {
-      alert(err.message || 'Failed to save marks')
+      await loadMarks()
+    } catch (e: any) {
+      alert(`Save failed: ${e.message || 'Error communicating with database.'}`)
     } finally {
       setSavingEdits(false)
     }
-  }
-
-  // Delete mark item via DELETE /api/v1/admin/marks/id/:id
-  const handleDeleteMark = async (markId: number) => {
-    if (!window.confirm('Are you sure you want to delete this mark record?')) return
-    try {
-      await deleteMark(markId)
-      setEditStudents(prev => prev.map(s => s.id === markId ? { ...s, marks: '' } : s))
-      await loadMarks()
-    } catch (err: any) {
-      alert(err.message || 'Failed to delete mark')
-    }
-  }
-
-  const handleReset = () => {
-    if (!selectedBatch) return
-    setEditStudents(JSON.parse(JSON.stringify(selectedBatch.students)))
-    setEditSaved(false)
   }
 
   const handleDetailSearchSubmit = (e: React.FormEvent) => {
@@ -387,16 +319,38 @@ export default function ManageMarks() {
     setDetailPage(1)
   }
 
-  // Detail pagination
-  const detailFiltered = editStudents.filter(
-    s => !detailAppliedSearch || s.name.toLowerCase().includes(detailAppliedSearch.toLowerCase()) || s.rollNo.includes(detailAppliedSearch)
-  )
-  const detailTotalPages = Math.ceil(detailFiltered.length / RECORDS_PER_PAGE) || 1
+  const filteredDetailStudents = studentsList.filter(s => {
+    if (!detailAppliedSearch) return true
+    const searchLower = detailAppliedSearch.toLowerCase()
+    return s.name.toLowerCase().includes(searchLower) || s.rollNo.toLowerCase().includes(searchLower)
+  })
+
+  const detailTotalPages = Math.ceil(filteredDetailStudents.length / RECORDS_PER_PAGE) || 1
   const detailSafePage = Math.min(detailPage, detailTotalPages)
-  const detailCurrent = detailFiltered.slice(
+  const detailCurrent = filteredDetailStudents.slice(
     (detailSafePage - 1) * RECORDS_PER_PAGE,
     detailSafePage * RECORDS_PER_PAGE
   )
+
+  const assessmentLabel: Record<string, string> = {
+    'Midterm': 'Term I Exam',
+    'Final Exam': 'Annual Assessment',
+    'Unit Test 1': 'Periodical Test'
+  }
+
+  const progressColor = (pct: number) => {
+    if (pct < 40) return '#ef4444'
+    if (pct < 70) return '#f59e0b'
+    return '#10b981'
+  }
+
+  const fmtDate = (dStr: string) => {
+    try {
+      return new Date(dStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+    } catch {
+      return dStr
+    }
+  }
 
   return (
     <div className="manage-marks-container">
@@ -458,9 +412,6 @@ export default function ManageMarks() {
           </div>
 
           {/* Section 2: Marks Table / Records List */}
-
-
-          {/* Table View (No # column, No Actions column, No row click navigation) */}
           {loading ? (
             <div style={{ textAlign: 'center', padding: '48px', background: '#fff', borderRadius: '12px' }}>
               <RefreshCw size={28} className="animate-spin" style={{ color: 'var(--primary-color)', marginBottom: '12px' }} />
@@ -540,7 +491,7 @@ export default function ManageMarks() {
           )}
         </>
       ) : (
-        /* DETAIL VIEW (No # hashtag column, lists all students fetched live from backend API) */
+        /* DETAIL VIEW */
         selectedBatch && (
           <>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', background: '#fff', padding: '16px 20px', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
@@ -564,8 +515,8 @@ export default function ManageMarks() {
               )}
             </div>
 
-            {/* Search Input with explicit Search Button */}
-            <div className="marks-table-card" style={{ padding: '16px 20px' }}>
+            {/* Search Input & Edit All Button */}
+            <div className="marks-table-card" style={{ padding: '16px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
               <form onSubmit={handleDetailSearchSubmit} style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                 <div className="search-wrapper" style={{ position: 'relative', width: '280px' }}>
                   <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af' }} />
@@ -585,6 +536,38 @@ export default function ManageMarks() {
                   <Search size={14} /> Search
                 </button>
               </form>
+
+              {/* Edit All / Save All Button */}
+              <button
+                type="button"
+                onClick={() => {
+                  if (isEditAll) {
+                    handleAdminSave()
+                    setIsEditAll(false)
+                  } else {
+                    setIsEditAll(true)
+                  }
+                }}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: '8px',
+                  background: isEditAll ? '#10b981' : '#5F3568',
+                  color: '#ffffff',
+                  border: 'none',
+                  fontWeight: 600,
+                  fontSize: '13px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}
+              >
+                {isEditAll ? (
+                  <><Save size={14} /> Save All</>
+                ) : (
+                  <><Edit3 size={14} /> Edit All</>
+                )}
+              </button>
             </div>
 
             <div className="marks-table-card">
@@ -595,11 +578,11 @@ export default function ManageMarks() {
                       <th>Roll No</th>
                       <th>Student Name</th>
                       <th>Status</th>
-                      <th>Marks (Editable)</th>
+                      <th>Marks</th>
                       <th>Max Marks</th>
                       <th>Grade</th>
                       <th>Performance</th>
-                      <th>Actions</th>
+                      <th style={{ textAlign: 'center', width: '90px' }}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -607,6 +590,7 @@ export default function ManageMarks() {
                       const hasMarks = student.marks !== ''
                       const pct = hasMarks ? Math.min(100, (Number(student.marks) / selectedBatch.maxMarks) * 100) : 0
                       const grade = student.grade || (hasMarks ? calcGrade(student.marks, selectedBatch.maxMarks) : '—')
+                      const isRowEditing = isEditAll || editingStudentId === student.id
 
                       return (
                         <tr key={student.id} className={hasMarks ? 'row-entered' : ''}>
@@ -625,13 +609,19 @@ export default function ManageMarks() {
                             </span>
                           </td>
                           <td>
-                            <input
-                              type="text"
-                              className="marks-entry-input"
-                              value={student.marks}
-                              onChange={e => handleEditMark(student.id, e.target.value)}
-                              placeholder="—"
-                            />
+                            {isRowEditing ? (
+                              <input
+                                type="text"
+                                className="marks-entry-input"
+                                value={student.marks}
+                                onChange={e => handleEditMark(student.id, e.target.value)}
+                                placeholder="—"
+                              />
+                            ) : (
+                              <span style={{ fontWeight: 700, color: hasMarks ? '#1e293b' : '#94a3b8' }}>
+                                {student.marks !== '' ? student.marks : '—'}
+                              </span>
+                            )}
                           </td>
                           <td className="marks-max">{selectedBatch.maxMarks}</td>
                           <td>
@@ -645,15 +635,40 @@ export default function ManageMarks() {
                             </div>
                             <span className="marks-pct-label">{hasMarks ? `${Math.round(pct)}%` : '—'}</span>
                           </td>
-                          <td>
-                            <button
-                              className="marks-action-btn delete"
-                              title="Delete record"
-                              style={{ color: '#dc2626', background: '#fee2e2', border: 'none', padding: '6px', borderRadius: '6px', cursor: 'pointer' }}
-                              onClick={() => handleDeleteMark(student.id)}
-                            >
-                              <Trash2 size={15} />
-                            </button>
+                          <td style={{ textAlign: 'center' }}>
+                            {isRowEditing && !isEditAll ? (
+                              <div style={{ display: 'flex', gap: '6px', justifyContent: 'center' }}>
+                                <button
+                                  type="button"
+                                  title="Save Mark"
+                                  style={{ color: '#ffffff', background: '#16a34a', border: 'none', width: '32px', height: '32px', borderRadius: '6px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                                  onClick={async () => {
+                                    await handleAdminSave()
+                                    setEditingStudentId(null)
+                                  }}
+                                >
+                                  <Check size={16} />
+                                </button>
+                                <button
+                                  type="button"
+                                  title="Cancel"
+                                  style={{ color: '#475569', background: '#f1f5f9', border: '1px solid #cbd5e1', width: '32px', height: '32px', borderRadius: '6px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                                  onClick={() => setEditingStudentId(null)}
+                                >
+                                  <X size={16} />
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                className="marks-action-btn edit"
+                                title="Edit student mark"
+                                style={{ color: '#5F3568', background: 'rgba(95, 53, 104, 0.08)', border: '1px solid rgba(95, 53, 104, 0.2)', width: '32px', height: '32px', borderRadius: '6px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                                onClick={() => setEditingStudentId(student.id)}
+                              >
+                                <Edit3 size={16} />
+                              </button>
+                            )}
                           </td>
                         </tr>
                       )
@@ -674,12 +689,9 @@ export default function ManageMarks() {
                 </div>
               )}
 
-              <div className="marks-actions-bar">
-                <button className="marks-reset-btn" onClick={handleReset}>
-                  <RotateCcw size={16} /> Revert Changes
-                </button>
+              <div className="marks-actions-bar" style={{ justifyContent: 'flex-end' }}>
                 <button className="marks-save-btn" onClick={handleAdminSave} disabled={savingEdits}>
-                  <Save size={16} /> {savingEdits ? 'Saving to Database...' : 'Save Edits'}
+                  <Save size={16} /> {savingEdits ? 'Updating Marks...' : 'Save & Update'}
                 </button>
               </div>
             </div>

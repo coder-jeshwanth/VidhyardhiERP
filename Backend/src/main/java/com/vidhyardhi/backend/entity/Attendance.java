@@ -5,7 +5,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "attendance")
+@Table(name = "attendance", uniqueConstraints = {
+    @UniqueConstraint(name = "uk_attendance_class_section_period_date", columnNames = {"school_class_id", "class_section_id", "time_period_id", "attendance_date"})
+})
 public class Attendance {
 
     @Id

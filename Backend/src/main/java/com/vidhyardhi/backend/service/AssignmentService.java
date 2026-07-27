@@ -1,0 +1,329 @@
+package com.vidhyardhi.backend.service;
+
+import com.vidhyardhi.backend.dto.ApiResponse;
+import com.vidhyardhi.backend.dto.AssignmentOverviewDto;
+import com.vidhyardhi.backend.dto.AssignmentRequest;
+import com.vidhyardhi.backend.dto.AssignmentResponseDto;
+import com.vidhyardhi.backend.dto.UpdateAssignmentRequest;
+import com.vidhyardhi.backend.entity.*;
+import com.vidhyardhi.backend.exceptions.AssessmentException;
+import com.vidhyardhi.backend.repository.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+@Service
+public class AssignmentService {
+
+    @Autowired
+    private AssignmentRepository assignmentRepository;
+
+    @Autowired
+    private StudentAssignmentRepository studentAssignmentRepository;
+
+    @Autowired
+    private AcademicYearRepository academicYearRepository;
+
+    @Autowired
+    private SchoolClassRepository schoolClassRepository;
+
+    @Autowired
+    private SubjectRepository subjectRepository;
+
+    @Autowired
+    private TeacherRepository teacherRepository;
+
+    @Autowired
+    private StudentRepository studentRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private ClassSectionSubjectRepository classSectionSubjectRepository;
+
+    @Autowired
+    private TeacherSubjectMappingRepository teacherSubjectMappingRepository;
+
+    private User getLoggedInUser() {
+        org.springframework.security.core.Authentication auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getName())) {
+            throw new AssessmentException(401, "User is not authenticated");
+        }
+        String identifier = auth.getName();
+        return userRepository.findByEmailOrPhoneNumber(identifier, identifier)
+                .orElseThrow(() -> new AssessmentException(404, "Authenticated user not found in the database"));
+    }
+
+    private void verifyAssignmentPermission(Long schoolClassId, Long subjectId, Long teacherId) {
+        User user = getLoggedInUser();
+
+        // 1. Admin role always allowed (subject mapping check still runs)
+        if (user.getRole() == com.vidhyardhi.backend.enums.Role.Admin) {
+            validateMapping(schoolClassId, subjectId, teacherId);
+            return;
+        }
+
+        // 2. Only Teachers can manage assignments
+        if (user.getRole() != com.vidhyardhi.backend.enums.Role.Teacher) {
+            throw new AssessmentException(403, "Access Denied: Only teachers or admins can manage assignments");
+        }
+
+        // 3. Find Teacher profile linked to the logged-in user
+        Teacher loggedInTeacher = teacherRepository.findByUserIdOrId(user.getId())
+                .orElseThrow(() -> new AssessmentException(403, "Access Denied: Teacher profile not found"));
+
+        // 4. Verify the logged-in teacher is creating/updating the assignment for themselves
+        if (!loggedInTeacher.getId().equals(teacherId)) {
+            throw new AssessmentException(403, "Access Denied: You cannot create or post assignments on behalf of other teachers.");
+        }
+
+        // 5. Verify mapping exists
+        validateMapping(schoolClassId, subjectId, teacherId);
+    }
+
+    private void validateMapping(Long schoolClassId, Long subjectId, Long teacherId) {
+        // Find class section subjects for this class
+        List<ClassSectionSubject> cssList = classSectionSubjectRepository.findBySchoolClassIdAndIsActiveTrue(schoolClassId);
+
+        // Filter by subject
+        List<ClassSectionSubject> matchingCss = cssList.stream()
+                .filter(css -> css.getSubject() != null && css.getSubject().getId().equals(subjectId))
+                .collect(java.util.stream.Collectors.toList());
+
+        if (matchingCss.isEmpty()) {
+            throw new AssessmentException(400, "The specified class is not mapped to the specified subject.");
+        }
+
+        // Check if there is an active TeacherSubjectMapping for the given teacher and any of the matching ClassSectionSubjects
+        List<TeacherSubjectMapping> mappings = teacherSubjectMappingRepository.findByTeacherIdAndIsActiveTrue(teacherId);
+        boolean isMapped = mappings.stream()
+                .anyMatch(m -> m.getClassSectionSubject() != null &&
+                               matchingCss.stream().anyMatch(css -> css.getId().equals(m.getClassSectionSubject().getId())));
+
+        if (!isMapped) {
+            throw new AssessmentException(403, "Access Denied: The teacher is not assigned to this class and subject.");
+        }
+    }
+
+    @Transactional
+    public ApiResponse recordAssignment(AssignmentRequest request) {
+        if (request.getTitle() == null || request.getTitle().trim().isEmpty()) {
+            throw new AssessmentException(400, "Assignment title is required");
+        }
+        if (request.getAcademicYearId() == null) {
+            throw new AssessmentException(400, "Academic year is required");
+        }
+        if (request.getSchoolClassId() == null) {
+            throw new AssessmentException(400, "School class is required");
+        }
+        if (request.getSubjectId() == null) {
+            throw new AssessmentException(400, "Subject is required");
+        }
+        if (request.getTeacherId() == null) {
+            throw new AssessmentException(400, "Teacher is required");
+        }
+        if (request.getAssignmentCode() == null || request.getAssignmentCode().trim().isEmpty()) {
+            throw new AssessmentException(400, "Assignment code is required");
+        }
+        if (request.getDueDate() == null) {
+            throw new AssessmentException(400, "Due date is required");
+        }
+
+        // Verify that the teacher has permission and is mapped to the class & subject
+        verifyAssignmentPermission(request.getSchoolClassId(), request.getSubjectId(), request.getTeacherId());
+
+        String code = request.getAssignmentCode().trim();
+        if (assignmentRepository.existsByAssignmentCodeAndNotDeleted(code)) {
+            throw new AssessmentException(400, "Assignment code '" + code + "' already exists");
+        }
+
+        AcademicYear academicYear = academicYearRepository.findById(request.getAcademicYearId())
+                .orElseThrow(() -> new AssessmentException(404, "Academic year not found"));
+
+        SchoolClass schoolClass = schoolClassRepository.findById(request.getSchoolClassId())
+                .orElseThrow(() -> new AssessmentException(404, "School class not found"));
+
+        Subject subject = subjectRepository.findById(request.getSubjectId())
+                .orElseThrow(() -> new AssessmentException(404, "Subject not found"));
+
+        Teacher teacher = teacherRepository.findById(request.getTeacherId())
+                .orElseThrow(() -> new AssessmentException(404, "Teacher not found"));
+
+        Assignment assignment = new Assignment(
+                code,
+                request.getTitle().trim(),
+                academicYear,
+                schoolClass,
+                subject,
+                teacher,
+                request.getDueDate()
+        );
+
+        assignment = assignmentRepository.save(assignment);
+
+        // Fetch all active students in the class
+        List<Student> classStudents = studentRepository.findAllBySchoolClassId(schoolClass.getId());
+
+        for (Student student : classStudents) {
+            StudentAssignment studentAssignment = new StudentAssignment(
+                    assignment,
+                    student,
+                    "Pending"
+            );
+            studentAssignmentRepository.save(studentAssignment);
+        }
+
+        return new ApiResponse(200, "Assignment created successfully");
+    }
+
+    public ApiResponse getOverview(Long academicYearId, Long classId, Long subjectId, String status) {
+        List<Assignment> assignments = assignmentRepository.findByFilters(academicYearId, classId, subjectId);
+
+        List<AssignmentResponseDto> dtos = new ArrayList<>();
+        int activeCount = 0;
+        int completedCount = 0;
+
+        LocalDate today = LocalDate.now();
+
+        for (Assignment a : assignments) {
+            long totalStudents = studentRepository.findAllBySchoolClassId(a.getSchoolClass().getId()).size();
+            long submittedCount = studentAssignmentRepository.countByAssignmentIdAndStatus(a.getId(), "Submitted");
+
+            double percentage = totalStudents > 0 ? ((double) submittedCount / totalStudents) * 100 : 0.0;
+            percentage = Math.round(percentage * 10.0) / 10.0;
+
+            String assignmentStatus = "Active";
+            if (totalStudents > 0 && submittedCount == totalStudents) {
+                assignmentStatus = "Completed";
+            } else if (today.isAfter(a.getDueDate())) {
+                assignmentStatus = "Overdue";
+            }
+
+            if ("Completed".equals(assignmentStatus)) {
+                completedCount++;
+            } else if ("Active".equals(assignmentStatus)) {
+                activeCount++;
+            }
+
+            if (status != null && !status.isEmpty() && !"All Status".equalsIgnoreCase(status)) {
+                if (!assignmentStatus.equalsIgnoreCase(status)) {
+                    continue;
+                }
+            }
+
+            String teacherName = "";
+            if (a.getTeacher() != null && a.getTeacher().getUser() != null) {
+                User u = a.getTeacher().getUser();
+                teacherName = (u.getFirstName() != null ? u.getFirstName() : "") + " " + (u.getLastName() != null ? u.getLastName() : "");
+                teacherName = teacherName.trim();
+            }
+
+            dtos.add(new AssignmentResponseDto(
+                    a.getId(),
+                    a.getAssignmentCode(),
+                    a.getTitle(),
+                    a.getSchoolClass().getName(),
+                    a.getSubject().getSubjectName(),
+                    teacherName,
+                    a.getDueDate(),
+                    submittedCount,
+                    totalStudents,
+                    percentage,
+                    assignmentStatus
+            ));
+        }
+
+        int totalAssignments = (int) assignmentRepository.countAllNonDeleted();
+
+        AssignmentOverviewDto overview = new AssignmentOverviewDto(
+                totalAssignments,
+                activeCount,
+                completedCount,
+                dtos
+        );
+
+        return new ApiResponse(200, overview);
+    }
+
+
+    @Transactional
+    public ApiResponse updateAssignment(Long id, UpdateAssignmentRequest request) {
+        Assignment assignment = assignmentRepository.findById(id)
+                .orElseThrow(() -> new AssessmentException(404, "Assignment not found"));
+
+        // Determine final classId, subjectId, teacherId after updating
+        Long finalClassId = request.getSchoolClassId() != null ? request.getSchoolClassId() : assignment.getSchoolClass().getId();
+        Long finalSubjectId = request.getSubjectId() != null ? request.getSubjectId() : assignment.getSubject().getId();
+        Long finalTeacherId = request.getTeacherId() != null ? request.getTeacherId() : assignment.getTeacher().getId();
+
+        // 1. Verify that the logged-in user has permission for the original teacher if they are a teacher
+        User user = getLoggedInUser();
+        if (user.getRole() == com.vidhyardhi.backend.enums.Role.Teacher) {
+            Teacher loggedInTeacher = teacherRepository.findByUserIdOrId(user.getId())
+                    .orElseThrow(() -> new AssessmentException(403, "Access Denied: Teacher profile not found"));
+            if (!assignment.getTeacher().getId().equals(loggedInTeacher.getId())) {
+                throw new AssessmentException(403, "Access Denied: You cannot modify another teacher's assignment.");
+            }
+        }
+
+        // 2. Verify that the final teacher has mapping to final class and subject
+        verifyAssignmentPermission(finalClassId, finalSubjectId, finalTeacherId);
+
+        if (request.getTitle() != null && !request.getTitle().trim().isEmpty()) {
+            assignment.setTitle(request.getTitle().trim());
+        }
+        if (request.getDueDate() != null) {
+            assignment.setDueDate(request.getDueDate());
+        }
+        if (request.getAcademicYearId() != null) {
+            AcademicYear ay = academicYearRepository.findById(request.getAcademicYearId())
+                    .orElseThrow(() -> new AssessmentException(404, "Academic year not found"));
+            assignment.setAcademicYear(ay);
+        }
+        if (request.getSchoolClassId() != null) {
+            SchoolClass sc = schoolClassRepository.findById(request.getSchoolClassId())
+                    .orElseThrow(() -> new AssessmentException(404, "School class not found"));
+            assignment.setSchoolClass(sc);
+        }
+        if (request.getSubjectId() != null) {
+            Subject sub = subjectRepository.findById(request.getSubjectId())
+                    .orElseThrow(() -> new AssessmentException(404, "Subject not found"));
+            assignment.setSubject(sub);
+        }
+        if (request.getTeacherId() != null) {
+            Teacher teacher = teacherRepository.findById(request.getTeacherId())
+                    .orElseThrow(() -> new AssessmentException(404, "Teacher not found"));
+            assignment.setTeacher(teacher);
+        }
+
+        assignmentRepository.save(assignment);
+        return new ApiResponse(200, "Assignment updated successfully");
+    }
+
+    @Transactional
+    public ApiResponse deleteAssignment(Long id) {
+        Assignment assignment = assignmentRepository.findById(id)
+                .orElseThrow(() -> new AssessmentException(404, "Assignment not found"));
+
+        User user = getLoggedInUser();
+        if (user.getRole() == com.vidhyardhi.backend.enums.Role.Teacher) {
+            Teacher loggedInTeacher = teacherRepository.findByUserIdOrId(user.getId())
+                    .orElseThrow(() -> new AssessmentException(403, "Access Denied: Teacher profile not found"));
+            if (!assignment.getTeacher().getId().equals(loggedInTeacher.getId())) {
+                throw new AssessmentException(403, "Access Denied: You cannot delete another teacher's assignment.");
+            }
+        }
+
+        assignment.setIsDeleted(true);
+        assignment.setIsActive(false);
+        assignmentRepository.save(assignment);
+
+        return new ApiResponse(200, "Assignment deleted successfully");
+    }
+}

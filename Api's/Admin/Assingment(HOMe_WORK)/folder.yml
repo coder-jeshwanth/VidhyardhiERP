@@ -1,0 +1,7 @@
+info:
+  name: Assingment(HOMe_WORK)
+  type: folder
+  seq: 7
+
+request:
+  auth: inherit

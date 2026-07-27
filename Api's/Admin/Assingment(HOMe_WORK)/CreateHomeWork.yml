@@ -1,0 +1,30 @@
+info:
+  name: CreateHomeWork
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: http://localhost:8081/api/v1/assignments/new
+  body:
+    type: json
+    data: |
+      {
+      //   "assignment_code":"asn-103",
+        "title": "Science FOOD CHAPTER REWRITE",
+        "academic_year_id": 1,
+      //   "school_class_id": 1, i want class_sections_subjects_Id
+      ,class_sections_subjects_Id
+      //   "subject_id": 1,
+      //   "teacher_id": 1,
+        "due_date": "2026-08-01"
+      }
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJ2aW5heXVub2ZmaWNpYWwyMDAzQGdtYWlsLmNvbSIsInJvbGUiOiJBZG1pbiIsImlhdCI6MTc4NDkxMDg5NywiZXhwIjoyMTAwMjcwODk3fQ.CsWJbz8pE7bTNbbp9TleKIeNv01Bi7P-3IUaDqlhR9AOwj_zS-9bbPqPJRnYCHY5UF_bJaJqiLmHzG0Gx5vH_Q
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

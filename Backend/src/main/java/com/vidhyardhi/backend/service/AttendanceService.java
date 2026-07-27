@@ -115,7 +115,7 @@ public class AttendanceService {
         verifyAttendanceWritePermission(schoolClass, css);
 
         // Check if attendance already recorded for this combination
-        Optional<Attendance> existing = attendanceRepository
+        List<Attendance> existing = attendanceRepository
                 .findBySchoolClassIdAndClassSectionIdAndTimePeriodIdAndDate(
                         schoolClass.getId(),
                         request.getClassSectionId(),
@@ -123,7 +123,7 @@ public class AttendanceService {
                         request.getDate()
                 );
 
-        if (existing.isPresent()) {
+        if (!existing.isEmpty()) {
             throw new AssessmentException(400, "Attendance already recorded for this class, period and date. Use update endpoint instead.");
         }
 

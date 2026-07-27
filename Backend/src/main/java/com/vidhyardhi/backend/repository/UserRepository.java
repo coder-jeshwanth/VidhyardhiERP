@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -14,8 +15,18 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByPhoneNumber(String phoneNumber);
 
     @Query("SELECT u FROM User u WHERE (u.email = :email OR u.phoneNumber = :phone) AND (u.isDeleted = false OR u.isDeleted IS NULL)")
-    Optional<User> findByEmailOrPhoneNumber(@Param("email") String email, @Param("phone") String phone);
+    List<User> findListByEmailOrPhoneNumber(@Param("email") String email, @Param("phone") String phone);
+
+    default Optional<User> findByEmailOrPhoneNumber(String email, String phone) {
+        List<User> users = findListByEmailOrPhoneNumber(email, phone);
+        return users.isEmpty() ? Optional.empty() : Optional.of(users.get(0));
+    }
 
     @Query("SELECT u FROM User u WHERE u.id = :id AND (u.isDeleted = false OR u.isDeleted IS NULL)")
-    Optional<User> findByIdAndNotDeleted(@Param("id") Long id);
+    List<User> findListByIdAndNotDeleted(@Param("id") Long id);
+
+    default Optional<User> findByIdAndNotDeleted(Long id) {
+        List<User> users = findListByIdAndNotDeleted(id);
+        return users.isEmpty() ? Optional.empty() : Optional.of(users.get(0));
+    }
 }

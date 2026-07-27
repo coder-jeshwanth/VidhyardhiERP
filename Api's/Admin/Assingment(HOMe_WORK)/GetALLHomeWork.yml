@@ -1,0 +1,33 @@
+info:
+  name: GetALLHomeWork
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: http://localhost:8081/api/v1/assignments/overview?status=Active
+  params:
+    - name: subjectId
+      value: "1"
+      type: query
+      disabled: true
+    - name: academicYearId
+      value: "1"
+      type: query
+      disabled: true
+    - name: status
+      value: Active
+      type: query
+    - name: classId
+      value: "1"
+      type: query
+      disabled: true
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJ2aW5heXVub2ZmaWNpYWwyMDAzQGdtYWlsLmNvbSIsInJvbGUiOiJBZG1pbiIsImlhdCI6MTc4NDkxMDg5NywiZXhwIjoyMTAwMjcwODk3fQ.CsWJbz8pE7bTNbbp9TleKIeNv01Bi7P-3IUaDqlhR9AOwj_zS-9bbPqPJRnYCHY5UF_bJaJqiLmHzG0Gx5vH_Q
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -10,7 +10,7 @@ http:
     type: json
     data: |-
       {
-        "academic_year_id": 1,
+       "academic_year_id": 1,
        "school_class_id": 1,
        "period_name": "Period I",
        "start_time": "09:15:00", 

@@ -10,6 +10,6 @@ import java.util.Optional;
 @Repository
 public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
     List<Attendance> findBySchoolClassIdAndDate(Long classId, LocalDate date);
-    Optional<Attendance> findBySchoolClassIdAndClassSectionIdAndTimePeriodIdAndDate(Long classId, Long sectionId, Long periodId, LocalDate date);
+    List<Attendance> findBySchoolClassIdAndClassSectionIdAndTimePeriodIdAndDate(Long classId, Long sectionId, Long periodId, LocalDate date);
     List<Attendance> findByDate(LocalDate date);
 }

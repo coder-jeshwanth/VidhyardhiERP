@@ -1,0 +1,27 @@
+info:
+  name: Assign Slot
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: http://localhost:8081/api/v1/admin/timetable/slot/assign
+  body:
+    type: json
+    data: |-
+      {
+        "school_class_id": 1, 
+      //  "class_section_id": 1,
+       "time_period_id": 1,
+        "day_of_week": "TUESDAY",
+        "class_section_subject_id": 1
+      }
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJ2aW5heXVub2ZmaWNpYWwyMDAzQGdtYWlsLmNvbSIsInJvbGUiOiJBZG1pbiIsImlhdCI6MTc4NDkxMDg5NywiZXhwIjoyMTAwMjcwODk3fQ.CsWJbz8pE7bTNbbp9TleKIeNv01Bi7P-3IUaDqlhR9AOwj_zS-9bbPqPJRnYCHY5UF_bJaJqiLmHzG0Gx5vH_Q
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

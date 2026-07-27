@@ -1,0 +1,25 @@
+info:
+  name: Update Period
+  type: http
+  seq: 2
+
+http:
+  method: PUT
+  url: http://localhost:8081/api/v1/admin/timetable/period/id/1
+  body:
+    type: json
+    data: |-
+      {
+        "period_name": "Period I (Updated)", 
+       "start_time": "09:00:00",
+       "end_time": "09:40:00"
+      }
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJ2aW5heXVub2ZmaWNpYWwyMDAzQGdtYWlsLmNvbSIsInJvbGUiOiJBZG1pbiIsImlhdCI6MTc4NDkxMDg5NywiZXhwIjoyMTAwMjcwODk3fQ.CsWJbz8pE7bTNbbp9TleKIeNv01Bi7P-3IUaDqlhR9AOwj_zS-9bbPqPJRnYCHY5UF_bJaJqiLmHzG0Gx5vH_Q
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

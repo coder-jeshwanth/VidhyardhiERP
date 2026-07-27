@@ -1,25 +1,33 @@
 import { useState, useEffect } from 'react'
 import {
-  PenLine, BookOpen, Users, Award, CheckCircle2, Clock,
-  Search, Edit2, Eye, ChevronLeft, ChevronRight,
-  Save, RotateCcw, ArrowLeft, Filter, RefreshCw
+  BookOpen, Users, Clock, CheckCircle2,
+  Search, ChevronLeft, ChevronRight,
+  Save, RotateCcw, ArrowLeft, Filter, RefreshCw, Trash2
 } from 'lucide-react'
 import {
-  getAllBatches,
-  saveBatch,
+  getAllMarks,
+  createMark,
+  updateMark,
+  deleteMark,
+  type MarkItem,
+  type CreateMarkPayload
+} from '../../utils/marks'
+
+import {
   calcGrade,
   calcAverage,
   calcCompletion,
-  getBatch,
   type MarksBatch,
   type StudentMarkEntry
 } from '../../utils/marksStore'
 import { getAllClasses, getAllSubjects } from '../../utils/classesAndSubjects'
+import { getAllAssessments } from '../../utils/assessment'
+import { getAllAcademicYears } from '../../utils/academicYear'
+import { getAllStudents } from '../../utils/student'
 import '../../styles/admin/ManageMarks.css'
 
 const RECORDS_PER_PAGE = 8
 
-// ── Grade progress color ──────────────────────────────────────
 const progressColor = (pct: number) => {
   if (pct >= 80) return '#10b981'
   if (pct >= 60) return '#f59e0b'
@@ -27,13 +35,12 @@ const progressColor = (pct: number) => {
   return '#ef4444'
 }
 
-// ── Assessment type label ─────────────────────────────────────
 const assessmentLabel: Record<string, string> = {
   FA1: 'Formative 1', FA2: 'Formative 2',
-  SA1: 'Summative 1', SA2: 'Summative 2'
+  SA1: 'Summative 1', SA2: 'Summative 2',
+  'Mid-Term': 'Mid-Term Exam', 'Final': 'Final Exam'
 }
 
-// ── Format timestamp ──────────────────────────────────────────
 const fmtDate = (iso?: string) => {
   if (!iso) return '—'
   const d = new Date(iso)
@@ -43,113 +50,328 @@ const fmtDate = (iso?: string) => {
   })
 }
 
-// ─────────────────────────────────────────────────────────────
+// Convert flat MarkItem[] from GET /api/v1/admin/marks/all into grouped MarksBatch[]
+const transformMarksToBatches = (rawMarks: MarkItem[]): MarksBatch[] => {
+  const batchMap = new Map<string, MarksBatch>()
+
+  rawMarks.forEach(item => {
+    const key = `${item.class_name || 'Class'}__${item.subject_name || 'Subject'}__${item.assessment_name || 'Assessment'}`
+    if (!batchMap.has(key)) {
+      batchMap.set(key, {
+        batchKey: key,
+        academicYear: '2026 - 2027',
+        className: item.class_name || `Class ${item.class_id}`,
+        subject: item.subject_name || `Subject ${item.subject_id}`,
+        assessment: item.assessment_name || `Assessment ${item.assessment_id}`,
+        maxMarks: 100,
+        students: [],
+        submittedBy: 'System / Teacher',
+        submittedAt: new Date().toISOString()
+      })
+    }
+
+    batchMap.get(key)!.students.push({
+      id: item.id,
+      rollNo: item.roll_no ? String(item.roll_no).padStart(3, '0') : String(item.student_id).padStart(3, '0'),
+      name: item.student_name || `Student #${item.student_id}`,
+      marks: item.obtained_marks != null ? String(item.obtained_marks) : ''
+    })
+  })
+
+  return Array.from(batchMap.values())
+}
+
 export default function ManageMarks() {
-  // ── View state: 'overview' | 'detail' ──────────────────────
   const [view, setView] = useState<'overview' | 'detail'>('overview')
   const [batches, setBatches] = useState<MarksBatch[]>([])
+  const [rawMarksList, setRawMarksList] = useState<MarkItem[]>([])
+  const [studentsDatabase, setStudentsDatabase] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  
   const [selectedBatch, setSelectedBatch] = useState<MarksBatch | null>(null)
   const [editStudents, setEditStudents] = useState<StudentMarkEntry[]>([])
   const [editSaved, setEditSaved] = useState(false)
+  const [savingEdits, setSavingEdits] = useState(false)
 
-  // ── Overview filters ────────────────────────────────────────
+  // Filters: Academic Year -> Class -> Subject -> Assessment
+  const [filterAcademicYear, setFilterAcademicYear] = useState('')
   const [filterClass, setFilterClass] = useState('')
   const [filterSubject, setFilterSubject] = useState('')
   const [filterAssessment, setFilterAssessment] = useState('')
-  const [searchQuery, setSearchQuery] = useState('')
 
-  // ── API/Hardcoded dynamic list options ──────────────────────
-  const [classesList, setClassesList] = useState<string[]>([])
-  const [subjectsList, setSubjectsList] = useState<string[]>([])
+  // Dynamic API dropdown options
+  const [academicYearsList, setAcademicYearsList] = useState<{ id: number; title: string }[]>([])
+  const [classesList, setClassesList] = useState<{ id: number; name: string }[]>([])
+  const [subjectsList, setSubjectsList] = useState<{ id: number; name: string }[]>([])
+  const [assessmentsList, setAssessmentsList] = useState<{ id: number; name: string }[]>([])
 
-  // Fetch API options on component mount
+  // Fetch filter dropdown options & all marks on mount
+  const loadMarks = async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const marksData = await getAllMarks()
+      const list = Array.isArray(marksData) ? marksData : []
+      setRawMarksList(list)
+      const groupedBatches = transformMarksToBatches(list)
+      setBatches(groupedBatches)
+    } catch (err: any) {
+      console.error('Error fetching marks:', err)
+      setError(err.message || 'Failed to load marks')
+    } finally {
+      setLoading(false)
+    }
+  }
+
   useEffect(() => {
-    async function fetchFilterOptions() {
+    async function initOptions() {
+      try {
+        const ayRes = await getAllAcademicYears()
+        const ayData = ayRes.data || ayRes.message || ayRes
+        if (Array.isArray(ayData)) {
+          const mapped = ayData.map((ay: any) => {
+            const fYear = ay.from_timestamp ? new Date(ay.from_timestamp).getFullYear() : ''
+            const tYear = ay.to_timestamp ? new Date(ay.to_timestamp).getFullYear() : ''
+            const title = (fYear && tYear) ? `${fYear} - ${tYear}` : `AY ${ay.id}`
+            return { id: Number(ay.id), title }
+          })
+          setAcademicYearsList(mapped)
+          if (mapped.length > 0) setFilterAcademicYear(mapped[0].title)
+        }
+      } catch { }
+
       try {
         const clsRes = await getAllClasses()
         const clsData = clsRes.data || clsRes.message || clsRes
         if (Array.isArray(clsData)) {
-          setClassesList(clsData.map((c: any) => c.name || `Class ${c.id}`))
-        } else {
-          setClassesList(['10-A', '10-B', '9-A', '5', '6', '7', '8'])
+          setClassesList(clsData.map((c: any) => ({ id: c.id, name: c.class_name || c.name || `Class ${c.id}` })))
         }
-      } catch {
-        setClassesList(['10-A', '10-B', '9-A', '5', '6', '7', '8'])
-      }
+      } catch { }
 
       try {
         const subRes = await getAllSubjects()
         const subData = subRes.data || subRes.message || subRes
         if (Array.isArray(subData)) {
-          const names = subData.map((s: any) => (typeof s === 'string' ? s : (s.name || s.subject_name || ''))).filter(Boolean)
-          setSubjectsList(Array.from(new Set(names)))
-        } else {
-          setSubjectsList(['Mathematics', 'Science', 'English', 'Social Studies'])
+          setSubjectsList(subData.map((s: any) => ({ id: s.id || s.class_section_subject_id, name: s.name || s.subject_name || 'Subject' })))
         }
-      } catch {
-        setSubjectsList(['Mathematics', 'Science', 'English', 'Social Studies'])
-      }
+      } catch { }
+
+      try {
+        const assRes = await getAllAssessments()
+        const assData = Array.isArray(assRes) ? assRes : ((assRes as any)?.data || [])
+        if (Array.isArray(assData)) {
+          setAssessmentsList(assData.map((a: any) => ({ id: a.assessment_id || a.id, name: a.assessment_name || a.name })))
+        }
+      } catch { }
+
+      try {
+        const stuRes = await getAllStudents()
+        const stuData = stuRes.students || stuRes.data || (Array.isArray(stuRes) ? stuRes : [])
+        if (Array.isArray(stuData)) {
+          setStudentsDatabase(stuData)
+        }
+      } catch { }
     }
-    fetchFilterOptions()
+
+    initOptions()
+    loadMarks()
   }, [])
 
-  // ── Detail pagination ───────────────────────────────────────
+  // Pagination & Search for Detail View
   const [detailPage, setDetailPage] = useState(1)
   const [detailSearch, setDetailSearch] = useState('')
+  const [detailAppliedSearch, setDetailAppliedSearch] = useState('')
 
-  // ── Load all batches from store ─────────────────────────────
-  const loadBatches = () => setBatches(getAllBatches())
-  useEffect(() => { loadBatches() }, [])
-
-  // ── KPI stats ───────────────────────────────────────────────
+  // KPI stats (3 Cards Layout)
   const totalBatches = batches.length
-  const totalStudentsMarked = batches.reduce((s, b) => s + b.students.filter(st => st.marks !== '').length, 0)
-  const completeBatches = batches.filter(b => calcCompletion(b) === 100).length
+  const totalStudentsMarked = rawMarksList.length
   const pendingBatches = batches.filter(b => calcCompletion(b) < 100).length
 
-  // ── Filtered batches for overview table ─────────────────────
+  // Filtered batches for overview
   const filteredBatches = batches.filter(b => {
     const matchClass = !filterClass || b.className === filterClass
     const matchSubject = !filterSubject || b.subject === filterSubject
     const matchAssessment = !filterAssessment || b.assessment === filterAssessment
-    const matchSearch = !searchQuery ||
-      b.className.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      b.subject.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      b.submittedBy.toLowerCase().includes(searchQuery.toLowerCase())
-    return matchClass && matchSubject && matchAssessment && matchSearch
+    return matchClass && matchSubject && matchAssessment
   })
 
-  // ── Open detail view ─────────────────────────────────────────
+  // Load Data button action (Fetches live class roster from database & maps existing mark items)
+  const handleLoadData = async () => {
+    if (!filterClass || !filterSubject || !filterAssessment) {
+      return
+    }
+
+    setLoading(true)
+
+    // Ensure live students list from backend API
+    let liveStudents: any[] = studentsDatabase
+    try {
+      const stuRes = await getAllStudents()
+      const list = stuRes.students || stuRes.data || (Array.isArray(stuRes) ? stuRes : [])
+      if (Array.isArray(list) && list.length > 0) {
+        liveStudents = list
+        setStudentsDatabase(list)
+      }
+    } catch (e) {
+      console.warn('Could not re-fetch live students:', e)
+    }
+
+    const selectedClassObj = classesList.find(c => c.name === filterClass)
+
+    // 1. Map existing mark items for this exact class, subject, and assessment
+    const existingMarksMap = new Map<string, StudentMarkEntry>()
+    const matchingMarksList = rawMarksList.filter(m => 
+      (m.class_name === filterClass || (selectedClassObj && Number(m.class_id) === Number(selectedClassObj.id))) && 
+      m.subject_name === filterSubject && 
+      m.assessment_name === filterAssessment
+    )
+
+    matchingMarksList.forEach(m => {
+      const rollStr = m.roll_no ? String(m.roll_no).padStart(3, '0') : String(m.student_id).padStart(3, '0')
+      const entry: StudentMarkEntry = {
+        id: m.id,
+        rollNo: rollStr,
+        name: m.student_name,
+        marks: m.obtained_marks != null ? String(m.obtained_marks) : ''
+      }
+      existingMarksMap.set(m.student_name.toLowerCase().trim(), entry)
+      existingMarksMap.set(String(m.student_id), entry)
+    })
+
+    // 2. Filter live students belonging to the selected class from database
+    const classStudentsFromDb = liveStudents.filter(st => {
+      const stClassId = st.school_class_id || st.class_id || st.class_section_id
+      const stClassName = st.class_name || st.school_class_name || st.name || ''
+      if (selectedClassObj && stClassId != null) {
+        return Number(stClassId) === Number(selectedClassObj.id)
+      }
+      if (stClassName && filterClass) {
+        return stClassName.toLowerCase().trim() === filterClass.toLowerCase().trim()
+      }
+      return false
+    })
+
+    let studentRoster: StudentMarkEntry[] = []
+
+    if (classStudentsFromDb.length > 0) {
+      studentRoster = classStudentsFromDb.map((st, idx) => {
+        const fullName = `${st.first_name || ''} ${st.last_name || ''}`.trim() || st.name || st.student_name || `Student ${st.id}`
+        const rawRoll = st.roll_no ?? st.rollNo ?? (idx + 1)
+        const roll = String(rawRoll).padStart(3, '0')
+        const stIdStr = String(st.id || st.student_id || st.user_id)
+        const existing = existingMarksMap.get(fullName.toLowerCase().trim()) || existingMarksMap.get(stIdStr)
+
+        if (existing) {
+          return {
+            ...existing,
+            rollNo: roll,
+            name: fullName
+          }
+        }
+        return {
+          id: Number(st.id || st.student_id || st.user_id || (100 + idx + 1)),
+          rollNo: roll,
+          name: fullName,
+          marks: ''
+        }
+      })
+    } else if (matchingMarksList.length > 0) {
+      studentRoster = matchingMarksList.map(m => ({
+        id: m.id,
+        rollNo: m.roll_no ? String(m.roll_no).padStart(3, '0') : String(m.student_id).padStart(3, '0'),
+        name: m.student_name,
+        marks: m.obtained_marks != null ? String(m.obtained_marks) : ''
+      }))
+    }
+
+    const finalBatch: MarksBatch = {
+      batchKey: `${filterClass}__${filterSubject}__${filterAssessment}`,
+      academicYear: filterAcademicYear || '2026 - 2027',
+      className: filterClass,
+      subject: filterSubject,
+      assessment: filterAssessment,
+      maxMarks: 100,
+      students: studentRoster,
+      submittedBy: 'Teacher',
+      submittedAt: new Date().toISOString()
+    }
+
+    setLoading(false)
+    openDetail(finalBatch)
+  }
+
+  // Open detail view
   const openDetail = (batch: MarksBatch) => {
     setSelectedBatch(batch)
     setEditStudents(JSON.parse(JSON.stringify(batch.students)))
     setEditSaved(false)
     setDetailPage(1)
     setDetailSearch('')
+    setDetailAppliedSearch('')
     setView('detail')
   }
 
-  // ── Edit mark in detail ──────────────────────────────────────
+  // Edit mark locally in detail view
   const handleEditMark = (id: number, value: string) => {
-    if (value !== '' && !/^\d+$/.test(value)) return
+    if (value !== '' && isNaN(Number(value))) return
     if (value !== '' && selectedBatch && Number(value) > selectedBatch.maxMarks) return
     setEditSaved(false)
     setEditStudents(prev => prev.map(s => (s.id === id ? { ...s, marks: value } : s)))
   }
 
-  // ── Save edits (admin override) ──────────────────────────────
-  const handleAdminSave = () => {
+  // Save edits by calling PUT /api/v1/admin/marks/id/:id or POST /api/v1/admin/marks/new
+  const handleAdminSave = async () => {
     if (!selectedBatch) return
-    const updated: MarksBatch = {
-      ...selectedBatch,
-      students: JSON.parse(JSON.stringify(editStudents)),
-      updatedAt: new Date().toISOString(),
-      updatedBy: 'Admin'
+    setSavingEdits(true)
+    try {
+      const selectedClassObj = classesList.find(c => c.name === selectedBatch.className)
+      const selectedSubObj = subjectsList.find(s => s.name === selectedBatch.subject)
+      const selectedAssObj = assessmentsList.find(a => a.name === selectedBatch.assessment)
+
+      const classId = selectedClassObj ? selectedClassObj.id : 27
+      const subjectId = selectedSubObj ? selectedSubObj.id : 31
+      const assessmentId = selectedAssObj ? selectedAssObj.id : 1
+
+      const savePromises = editStudents
+        .filter(s => s.marks !== '')
+        .map(s => {
+          const rawMatch = rawMarksList.find(m => m.id === s.id || (m.student_name.toLowerCase() === s.name.toLowerCase() && m.assessment_name === selectedBatch.assessment))
+          if (rawMatch) {
+            return updateMark(rawMatch.id, { obtained_marks: Number(s.marks) })
+          } else {
+            const payload: CreateMarkPayload = {
+              assessment_id: assessmentId,
+              student_id: s.id,
+              class_id: classId,
+              subject_id: subjectId,
+              obtained_marks: Number(s.marks)
+            }
+            return createMark(payload)
+          }
+        })
+
+      await Promise.all(savePromises)
+      setEditSaved(true)
+      await loadMarks()
+      setTimeout(() => setEditSaved(false), 4000)
+    } catch (err: any) {
+      alert(err.message || 'Failed to save marks')
+    } finally {
+      setSavingEdits(false)
     }
-    saveBatch(updated)
-    setSelectedBatch(updated)
-    setEditSaved(true)
-    loadBatches()
+  }
+
+  // Delete mark item via DELETE /api/v1/admin/marks/id/:id
+  const handleDeleteMark = async (markId: number) => {
+    if (!window.confirm('Are you sure you want to delete this mark record?')) return
+    try {
+      await deleteMark(markId)
+      setEditStudents(prev => prev.map(s => s.id === markId ? { ...s, marks: '' } : s))
+      await loadMarks()
+    } catch (err: any) {
+      alert(err.message || 'Failed to delete mark')
+    }
   }
 
   const handleReset = () => {
@@ -158,52 +380,15 @@ export default function ManageMarks() {
     setEditSaved(false)
   }
 
-  // ── Custom Load Data Handler for Selected Filters ───────────
-  const academicYear = '2025-2026'
-  const handleLoadCustomData = () => {
-    if (!filterClass || !filterSubject || !filterAssessment) {
-      alert('Please select Class, Subject, and Assessment to load data.')
-      return
-    }
-    const derivedKey = `${academicYear}__${filterClass}__${filterSubject}__${filterAssessment}`
-    const existing = getBatch(derivedKey)
-    if (existing) {
-      openDetail(existing)
-    } else {
-      // Mock students template with hardcoded marks pre-entered (simulating teacher submission)
-      const mockStudents: StudentMarkEntry[] = Array.from({ length: 32 }, (_, i) => {
-        // Pre-fill realistic hardcoded marks (e.g. between 45 and 98)
-        const hardcodedMark = String(45 + ((i * 7) % 54))
-        return {
-          id: i + 1,
-          rollNo: String(101 + i),
-          name: `${['Aarav','Vivaan','Aditya','Vihaan','Arjun','Sai','Reyansh','Krishna'][i % 8]} ${['Sharma','Patel','Kumar','Singh','Reddy'][i % 5]}`,
-          marks: hardcodedMark
-        }
-      })
-      const newMockBatch: MarksBatch = {
-        batchKey: derivedKey,
-        academicYear,
-        className: filterClass,
-        subject: filterSubject,
-        assessment: filterAssessment,
-        maxMarks: 100,
-        students: mockStudents,
-        submittedBy: 'Teacher Pre-entered',
-        submittedAt: new Date().toISOString()
-      }
-      setSelectedBatch(newMockBatch)
-      setEditStudents(mockStudents)
-      setEditSaved(false)
-      setDetailPage(1)
-      setDetailSearch('')
-      setView('detail')
-    }
+  const handleDetailSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    setDetailAppliedSearch(detailSearch.trim())
+    setDetailPage(1)
   }
 
-  // ── Detail pagination ────────────────────────────────────────
+  // Detail pagination
   const detailFiltered = editStudents.filter(
-    s => s.name.toLowerCase().includes(detailSearch.toLowerCase()) || s.rollNo.includes(detailSearch)
+    s => !detailAppliedSearch || s.name.toLowerCase().includes(detailAppliedSearch.toLowerCase()) || s.rollNo.includes(detailAppliedSearch)
   )
   const detailTotalPages = Math.ceil(detailFiltered.length / RECORDS_PER_PAGE) || 1
   const detailSafePage = Math.min(detailPage, detailTotalPages)
@@ -212,32 +397,13 @@ export default function ManageMarks() {
     detailSafePage * RECORDS_PER_PAGE
   )
 
-  // ─────────────────────────────────────────────────────────────
-  // RENDER
-  // ─────────────────────────────────────────────────────────────
   return (
     <div className="manage-marks-container">
 
       {view === 'overview' ? (
         <>
-          {/* ── Page Header ────────────────────────────────── */}
-          <div className="marks-page-header">
-            <div>
-              <h1 className="marks-page-title">
-                <PenLine size={22} className="marks-title-icon" />
-                Marks Overview
-              </h1>
-              <p className="marks-page-subtitle">
-                View all assessment marks submitted by teachers — edit any batch if needed
-              </p>
-            </div>
-            <button className="marks-load-btn" onClick={loadBatches} style={{ alignSelf: 'flex-start' }}>
-              <RefreshCw size={15} /> Refresh
-            </button>
-          </div>
-
-          {/* ── KPI Cards ───────────────────────────────────── */}
-          <div className="marks-kpi-grid">
+          {/* KPI Cards (3 Cards Layout: Total Batches, Students Marked, Pending Entry) */}
+          <div className="marks-kpi-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
             <div className="marks-kpi-card purple">
               <div className="marks-kpi-icon-box purple"><BookOpen size={20} /></div>
               <div className="marks-kpi-info">
@@ -252,13 +418,6 @@ export default function ManageMarks() {
                 <span className="marks-kpi-value">{totalStudentsMarked}</span>
               </div>
             </div>
-            <div className="marks-kpi-card blue">
-              <div className="marks-kpi-icon-box blue"><CheckCircle2 size={20} /></div>
-              <div className="marks-kpi-info">
-                <span className="marks-kpi-label">Complete Batches</span>
-                <span className="marks-kpi-value">{completeBatches}</span>
-              </div>
-            </div>
             <div className="marks-kpi-card orange">
               <div className="marks-kpi-icon-box orange"><Clock size={20} /></div>
               <div className="marks-kpi-info">
@@ -268,19 +427,27 @@ export default function ManageMarks() {
             </div>
           </div>
 
-          {/* ── Filter + Search Bar ─────────────────────────── */}
+          {/* Filters Card Order: Academic Year -> Class -> Subject -> Assessment -> Load Data */}
           <div className="marks-filters-card">
             <div className="marks-filters-header">
               <Filter size={16} className="marks-filter-icon" />
-              <span>Filter Marks Records / Load New Data</span>
+              <span>Filter Marks Records</span>
             </div>
-            <div className="marks-filters-grid" style={{ gridTemplateColumns: 'repeat(5, 1fr)', gap: '10px' }}>
+            <div className="marks-filters-grid" style={{ gridTemplateColumns: 'repeat(5, 1fr)', gap: '10px', alignItems: 'flex-end' }}>
+              <div className="marks-filter-group">
+                <label className="marks-filter-label">Academic Year</label>
+                <select className="marks-filter-select" value={filterAcademicYear} onChange={e => setFilterAcademicYear(e.target.value)}>
+                  {academicYearsList.map(ay => (
+                    <option key={ay.id} value={ay.title}>{ay.title}</option>
+                  ))}
+                </select>
+              </div>
               <div className="marks-filter-group">
                 <label className="marks-filter-label">Class</label>
                 <select className="marks-filter-select" value={filterClass} onChange={e => setFilterClass(e.target.value)}>
                   <option value="">Select Class</option>
                   {classesList.map(c => (
-                    <option key={c} value={c}>{c}</option>
+                    <option key={c.id} value={c.name}>{c.name}</option>
                   ))}
                 </select>
               </div>
@@ -289,7 +456,7 @@ export default function ManageMarks() {
                 <select className="marks-filter-select" value={filterSubject} onChange={e => setFilterSubject(e.target.value)}>
                   <option value="">Select Subject</option>
                   {subjectsList.map(s => (
-                    <option key={s} value={s}>{s}</option>
+                    <option key={s.id} value={s.name}>{s.name}</option>
                   ))}
                 </select>
               </div>
@@ -297,31 +464,16 @@ export default function ManageMarks() {
                 <label className="marks-filter-label">Assessment</label>
                 <select className="marks-filter-select" value={filterAssessment} onChange={e => setFilterAssessment(e.target.value)}>
                   <option value="">Select Assessment</option>
-                  <option value="FA1">FA1</option>
-                  <option value="FA2">FA2</option>
-                  <option value="SA1">SA1</option>
-                  <option value="SA2">SA2</option>
+                  {assessmentsList.map(a => (
+                    <option key={a.id} value={a.name}>{a.name}</option>
+                  ))}
                 </select>
-              </div>
-              <div className="marks-filter-group">
-                <label className="marks-filter-label">Search / Filter</label>
-                <div style={{ position: 'relative' }}>
-                  <Search size={14} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#9ca3af', pointerEvents: 'none' }} />
-                  <input
-                    type="text"
-                    className="marks-filter-select"
-                    style={{ paddingLeft: '32px' }}
-                    placeholder="Search by teacher..."
-                    value={searchQuery}
-                    onChange={e => setSearchQuery(e.target.value)}
-                  />
-                </div>
               </div>
               <div className="marks-filter-group">
                 <button
                   className="marks-load-btn"
                   style={{ width: '100%', padding: '9px 12px', justifyContent: 'center' }}
-                  onClick={handleLoadCustomData}
+                  onClick={handleLoadData}
                 >
                   Load Data
                 </button>
@@ -329,19 +481,22 @@ export default function ManageMarks() {
             </div>
           </div>
 
-
-          {/* ── Batches Table ────────────────────────────────── */}
-          {batches.length === 0 ? (
+          {/* Table View (No # column, No Actions column, No row click navigation) */}
+          {loading ? (
+            <div style={{ textAlign: 'center', padding: '48px', background: '#fff', borderRadius: '12px' }}>
+              <RefreshCw size={28} className="animate-spin" style={{ color: 'var(--primary-color)', marginBottom: '12px' }} />
+              <p>Loading assessment marks from API...</p>
+            </div>
+          ) : error ? (
+            <div className="marks-empty-state">
+              <p style={{ color: '#dc2626' }}>{error}</p>
+              <button className="marks-load-btn" onClick={loadMarks} style={{ marginTop: '12px' }}>Retry</button>
+            </div>
+          ) : batches.length === 0 ? (
             <div className="marks-empty-state">
               <div className="marks-empty-icon"><BookOpen size={48} /></div>
-              <h3>No Marks Submitted Yet</h3>
-              <p>Teachers submit marks from the <strong>Teacher → Assessment/Marks</strong> page. Once submitted, they appear here for admin review.</p>
-            </div>
-          ) : filteredBatches.length === 0 ? (
-            <div className="marks-empty-state">
-              <div className="marks-empty-icon"><Filter size={40} /></div>
-              <h3>No Matching Records</h3>
-              <p>Try adjusting your filters or search term.</p>
+              <h3>No Marks Records Found</h3>
+              <p>Select Class, Subject, Assessment and click <strong>"Load Data"</strong> to view or enter student marks.</p>
             </div>
           ) : (
             <div className="marks-table-card">
@@ -349,7 +504,6 @@ export default function ManageMarks() {
                 <table className="marks-table">
                   <thead>
                     <tr>
-                      <th>#</th>
                       <th>Class</th>
                       <th>Subject</th>
                       <th>Assessment</th>
@@ -357,17 +511,15 @@ export default function ManageMarks() {
                       <th>Submitted At</th>
                       <th>Completion</th>
                       <th>Class Avg</th>
-                      <th>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredBatches.map((batch, idx) => {
+                    {filteredBatches.map((batch) => {
                       const completion = calcCompletion(batch)
                       const avg = calcAverage(batch)
                       const isComplete = completion === 100
                       return (
                         <tr key={batch.batchKey} className={isComplete ? 'row-entered' : ''}>
-                          <td className="marks-serial">{idx + 1}</td>
                           <td>
                             <span className="marks-rollno">{batch.className}</span>
                           </td>
@@ -375,17 +527,12 @@ export default function ManageMarks() {
                           <td>
                             <span className={`marks-assessment-badge badge-${batch.assessment}`}>
                               {batch.assessment}
-                              <span className="badge-sub">{assessmentLabel[batch.assessment]}</span>
+                              <span className="badge-sub">{assessmentLabel[batch.assessment] || batch.assessment}</span>
                             </span>
                           </td>
                           <td>{batch.submittedBy}</td>
                           <td className="marks-max" style={{ fontSize: '12px' }}>
                             <div>{fmtDate(batch.submittedAt)}</div>
-                            {batch.updatedAt && (
-                              <div style={{ color: '#f97316', fontSize: '11px', marginTop: '2px' }}>
-                                Edited: {fmtDate(batch.updatedAt)}
-                              </div>
-                            )}
                           </td>
                           <td>
                             <div className="marks-overview-progress">
@@ -404,24 +551,6 @@ export default function ManageMarks() {
                               <span className="marks-avg-pill gray">—</span>
                             )}
                           </td>
-                          <td>
-                            <div style={{ display: 'flex', gap: '6px' }}>
-                              <button
-                                className="marks-action-btn view"
-                                title="View marks"
-                                onClick={() => openDetail(batch)}
-                              >
-                                <Eye size={15} />
-                              </button>
-                              <button
-                                className="marks-action-btn edit"
-                                title="Edit marks"
-                                onClick={() => openDetail(batch)}
-                              >
-                                <Edit2 size={15} />
-                              </button>
-                            </div>
-                          </td>
                         </tr>
                       )
                     })}
@@ -432,98 +561,89 @@ export default function ManageMarks() {
           )}
         </>
       ) : (
-        /* ── DETAIL VIEW ─────────────────────────────────── */
+        /* DETAIL VIEW (No # hashtag column, lists all students fetched live from backend API) */
         selectedBatch && (
           <>
-            {/* Back + Header */}
-            <div className="marks-page-header">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', background: '#fff', padding: '16px 20px', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                 <button className="marks-back-btn" onClick={() => { setView('overview'); setEditSaved(false) }}>
-                  <ArrowLeft size={18} /> Back to Overview
+                  <ArrowLeft size={16} /> Back to Overview
                 </button>
                 <div>
-                  <h1 className="marks-page-title">
-                    <Award size={22} className="marks-title-icon" />
-                    {selectedBatch.assessment} — {selectedBatch.subject}
-                  </h1>
-                  <p className="marks-page-subtitle">
-                    Class {selectedBatch.className} &nbsp;·&nbsp; AY: {selectedBatch.academicYear} &nbsp;·&nbsp; Max: {selectedBatch.maxMarks}
-                  </p>
+                  <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: 'var(--text-dark)' }}>
+                    {selectedBatch.className} — {selectedBatch.subject} ({selectedBatch.assessment})
+                  </h2>
+                  <span style={{ fontSize: '12.5px', color: '#64748b' }}>
+                    Max Marks: {selectedBatch.maxMarks} &nbsp;·&nbsp; AY: {selectedBatch.academicYear}
+                  </span>
                 </div>
               </div>
               {editSaved && (
                 <div className="marks-admin-saved-pill">
-                  <CheckCircle2 size={15} /> Admin edits saved
+                  <CheckCircle2 size={15} /> Admin edits saved to database!
                 </div>
               )}
             </div>
 
-            {/* Submission meta card */}
-            <div className="marks-meta-card">
-              <div className="marks-meta-item">
-                <span className="marks-meta-label">Submitted By</span>
-                <span className="marks-meta-value">{selectedBatch.submittedBy}</span>
-              </div>
-              <div className="marks-meta-item">
-                <span className="marks-meta-label">Submitted At</span>
-                <span className="marks-meta-value">{fmtDate(selectedBatch.submittedAt)}</span>
-              </div>
-              {selectedBatch.updatedAt && (
-                <div className="marks-meta-item">
-                  <span className="marks-meta-label">Last Edited By</span>
-                  <span className="marks-meta-value" style={{ color: '#f97316' }}>{selectedBatch.updatedBy} — {fmtDate(selectedBatch.updatedAt)}</span>
+            {/* Search Input with explicit Search Button */}
+            <div className="marks-table-card" style={{ padding: '16px 20px' }}>
+              <form onSubmit={handleDetailSearchSubmit} style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                <div className="search-wrapper" style={{ position: 'relative', width: '280px' }}>
+                  <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af' }} />
+                  <input
+                    type="text"
+                    placeholder="Search student name or roll..."
+                    value={detailSearch}
+                    onChange={e => {
+                      setDetailSearch(e.target.value)
+                      setDetailAppliedSearch(e.target.value)
+                      setDetailPage(1)
+                    }}
+                    style={{ width: '100%', padding: '8px 12px 8px 36px', borderRadius: '8px', border: '1px solid #e5e7eb', outline: 'none', fontSize: '13.5px' }}
+                  />
                 </div>
-              )}
-              <div className="marks-meta-item">
-                <span className="marks-meta-label">Completion</span>
-                <span className="marks-meta-value">{calcCompletion(selectedBatch)}% ({selectedBatch.students.filter(s => s.marks !== '').length}/{selectedBatch.students.length})</span>
-              </div>
-              <div className="marks-meta-item">
-                <span className="marks-meta-label">Class Average</span>
-                <span className="marks-meta-value" style={{ color: '#5F3568', fontWeight: 800 }}>{calcAverage(selectedBatch)}/{selectedBatch.maxMarks}</span>
-              </div>
-              <div className="marks-meta-item">
-                <span className="marks-meta-label">AY</span>
-                <span className="marks-meta-value">{selectedBatch.academicYear}</span>
-              </div>
+                <button type="submit" style={{ padding: '8px 16px', borderRadius: '8px', background: 'var(--primary-color)', color: '#fff', border: 'none', fontWeight: 600, fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <Search size={14} /> Search
+                </button>
+              </form>
             </div>
 
-            {/* Search */}
-            <div className="marks-search-wrapper">
-              <Search size={16} className="marks-search-icon" />
-              <input
-                type="text"
-                className="marks-search-input"
-                placeholder="Search by student name or roll number..."
-                value={detailSearch}
-                onChange={e => { setDetailSearch(e.target.value); setDetailPage(1) }}
-              />
-            </div>
-
-            {/* Marks table */}
             <div className="marks-table-card">
               <div className="marks-table-responsive">
                 <table className="marks-table">
                   <thead>
                     <tr>
-                      <th>#</th>
                       <th>Roll No</th>
                       <th>Student Name</th>
+                      <th>Status</th>
                       <th>Marks (Editable)</th>
                       <th>Max Marks</th>
                       <th>Grade</th>
                       <th>Performance</th>
+                      <th>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {detailCurrent.map((student, idx) => {
-                      const pct = student.marks ? Math.min(100, (Number(student.marks) / selectedBatch.maxMarks) * 100) : 0
+                    {detailCurrent.map((student) => {
+                      const hasMarks = student.marks !== ''
+                      const pct = hasMarks ? Math.min(100, (Number(student.marks) / selectedBatch.maxMarks) * 100) : 0
                       const grade = calcGrade(student.marks, selectedBatch.maxMarks)
                       return (
-                        <tr key={student.id} className={student.marks ? 'row-entered' : ''}>
-                          <td className="marks-serial">{(detailSafePage - 1) * RECORDS_PER_PAGE + idx + 1}</td>
+                        <tr key={student.id} className={hasMarks ? 'row-entered' : ''}>
                           <td className="marks-rollno">{student.rollNo}</td>
                           <td className="marks-student-name">{student.name}</td>
+                          <td>
+                            <span style={{ 
+                              padding: '4px 10px', 
+                              borderRadius: '12px', 
+                              fontSize: '11.5px', 
+                              fontWeight: 700, 
+                              backgroundColor: hasMarks ? '#dcfce7' : '#fff7ed', 
+                              color: hasMarks ? '#15803d' : '#c2410c' 
+                            }}>
+                              {hasMarks ? 'Marks Entered' : 'Pending Entry'}
+                            </span>
+                          </td>
                           <td>
                             <input
                               type="text"
@@ -531,7 +651,6 @@ export default function ManageMarks() {
                               value={student.marks}
                               onChange={e => handleEditMark(student.id, e.target.value)}
                               placeholder="—"
-                              maxLength={3}
                             />
                           </td>
                           <td className="marks-max">{selectedBatch.maxMarks}</td>
@@ -544,7 +663,17 @@ export default function ManageMarks() {
                             <div className="marks-progress-bar">
                               <div className="marks-progress-fill" style={{ width: `${pct}%`, background: progressColor(pct) }} />
                             </div>
-                            <span className="marks-pct-label">{student.marks ? `${Math.round(pct)}%` : '—'}</span>
+                            <span className="marks-pct-label">{hasMarks ? `${Math.round(pct)}%` : '—'}</span>
+                          </td>
+                          <td>
+                            <button
+                              className="marks-action-btn delete"
+                              title="Delete record"
+                              style={{ color: '#dc2626', background: '#fee2e2', border: 'none', padding: '6px', borderRadius: '6px', cursor: 'pointer' }}
+                              onClick={() => handleDeleteMark(student.id)}
+                            >
+                              <Trash2 size={15} />
+                            </button>
                           </td>
                         </tr>
                       )
@@ -553,7 +682,6 @@ export default function ManageMarks() {
                 </table>
               </div>
 
-              {/* Pagination */}
               {detailTotalPages > 1 && (
                 <div className="marks-pagination">
                   <button className="marks-page-btn" onClick={() => setDetailPage(p => Math.max(p - 1, 1))} disabled={detailSafePage === 1}>
@@ -566,13 +694,12 @@ export default function ManageMarks() {
                 </div>
               )}
 
-              {/* Save / Reset */}
               <div className="marks-actions-bar">
                 <button className="marks-reset-btn" onClick={handleReset}>
                   <RotateCcw size={16} /> Revert Changes
                 </button>
-                <button className="marks-save-btn" onClick={handleAdminSave}>
-                  <Save size={16} /> Save Admin Edits
+                <button className="marks-save-btn" onClick={handleAdminSave} disabled={savingEdits}>
+                  <Save size={16} /> {savingEdits ? 'Saving to Database...' : 'Save Edits'}
                 </button>
               </div>
             </div>

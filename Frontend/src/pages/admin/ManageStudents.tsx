@@ -943,9 +943,14 @@ export default function ManageStudents() {
   }
 
   const getAcademicYearLabel = (ayId: number | string) => {
+    if (ayId === null || ayId === undefined || ayId === '' || ayId === 0 || ayId === '0' || String(ayId) === 'null') {
+      return academicYearsList.length > 0 ? academicYearsList[0].label : '2026 - 2027'
+    }
     const found = academicYearsList.find(ay => Number(ay.id) === Number(ayId))
-    return found ? found.label : `AY ${ayId}`
+    if (found) return found.label
+    return academicYearsList.length > 0 ? academicYearsList[0].label : `AY ${ayId}`
   }
+
 
   const getAcademicYearLabelForClass = (cls: DropdownOption) => {
     if (cls.academic_year_label) return cls.academic_year_label

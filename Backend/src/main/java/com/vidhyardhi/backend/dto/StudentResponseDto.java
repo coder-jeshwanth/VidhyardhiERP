@@ -30,7 +30,7 @@ public class StudentResponseDto {
     private String idNo;
 
     @JsonProperty("academic_year_id")
-    private Long academicYearId;
+    private Object academicYearId;
 
     @JsonProperty("academic_year_from")
     private LocalDateTime academicYearFrom;
@@ -97,8 +97,8 @@ public class StudentResponseDto {
     public String getIdNo() { return idNo; }
     public void setIdNo(String idNo) { this.idNo = idNo; }
 
-    public Long getAcademicYearId() { return academicYearId; }
-    public void setAcademicYearId(Long academicYearId) { this.academicYearId = academicYearId; }
+    public Object getAcademicYearId() { return academicYearId; }
+    public void setAcademicYearId(Object academicYearId) { this.academicYearId = academicYearId; }
 
     public LocalDateTime getAcademicYearFrom() { return academicYearFrom; }
     public void setAcademicYearFrom(LocalDateTime academicYearFrom) { this.academicYearFrom = academicYearFrom; }

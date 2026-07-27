@@ -47,10 +47,5 @@ public class MarksController {
         ApiResponse response = marksService.updateMark(id, request);
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
-
-    @DeleteMapping("/id/{id}")
-    public ResponseEntity<ApiResponse> deleteMark(@PathVariable Long id) {
-        ApiResponse response = marksService.deleteMark(id);
-        return ResponseEntity.status(response.getStatusCode()).body(response);
-    }
 }
+

@@ -1,0 +1,20 @@
+info:
+  name: Create Marks
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: http://localhost:8081/api/v1/admin/marks/new
+  body:
+    type: json
+    data: '{"assessment_id": 1, "student_id": 3, "class_id": 1, "subject_id": 1, "obtained_marks": 90.5}'
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJ2aW5heXVub2ZmaWNpYWwyMDAzQGdtYWlsLmNvbSIsInJvbGUiOiJBZG1pbiIsImlhdCI6MTc4NDkxMDg5NywiZXhwIjoyMTAwMjcwODk3fQ.CsWJbz8pE7bTNbbp9TleKIeNv01Bi7P-3IUaDqlhR9AOwj_zS-9bbPqPJRnYCHY5UF_bJaJqiLmHzG0Gx5vH_Q
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

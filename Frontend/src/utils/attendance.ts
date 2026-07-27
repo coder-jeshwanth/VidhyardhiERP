@@ -1,0 +1,109 @@
+import { authenticatedFetch } from './apiService';
+
+export interface StudentAttendanceRecord {
+  student_attendance_id?: number;
+  student_id: number;
+  roll_no?: string;
+  student_name?: string;
+  status: string;
+  remarks?: string | null;
+}
+
+export interface AttendanceHistoryItem {
+  id: number;
+  date: string;
+  school_class_id: number;
+  school_class_name: string;
+  class_section_id?: number | null;
+  class_section_name?: string | null;
+  time_period_id?: number | null;
+  time_period_name?: string | null;
+  class_section_subject_id?: number | null;
+  subject_name?: string | null;
+  recorded_by_id?: number | null;
+  recorded_by_name?: string | null;
+  recorded_at?: string;
+  records: StudentAttendanceRecord[];
+}
+
+export interface ClassOverviewItem {
+  class_id: number;
+  class_name: string;
+  total_students: number;
+  present_count: number;
+  absent_count: number;
+  attendance_percentage: number;
+}
+
+export interface AttendanceOverviewData {
+  total_students: number;
+  present_today: number;
+  absent_today: number;
+  attendance_percentage: number;
+  classes: ClassOverviewItem[];
+}
+
+export interface CreateAttendancePayload {
+  date: string;
+  school_class_id: number;
+  class_section_id?: number | null;
+  time_period_id?: number | null;
+  class_section_subject_id?: number | null;
+  records: {
+    student_id: number;
+    status: string;
+    remarks?: string;
+  }[];
+}
+
+export interface UpdateAttendancePayload {
+  records: {
+    student_id: number;
+    status: string;
+    remarks?: string;
+  }[];
+}
+
+export const getAttendanceHistory = async (classId: number | string, date: string): Promise<AttendanceHistoryItem[]> => {
+  const response = await authenticatedFetch(`/api/v1/attendance/history?classId=${classId}&date=${date}`);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch attendance history');
+  }
+  return data.data || (Array.isArray(data) ? data : []);
+};
+
+export const getAttendanceOverview = async (date: string): Promise<AttendanceOverviewData> => {
+  const response = await authenticatedFetch(`/api/v1/attendance/overview?date=${date}`);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch attendance overview');
+  }
+  return data.data || data;
+};
+
+export const createAttendance = async (payload: CreateAttendancePayload): Promise<any> => {
+  const response = await authenticatedFetch('/api/v1/attendance/new', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to mark attendance');
+  }
+  return data.data || data;
+};
+
+export const updateAttendance = async (id: number | string, payload: UpdateAttendancePayload): Promise<any> => {
+  const response = await authenticatedFetch(`/api/v1/attendance/id/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to update attendance');
+  }
+  return data.data || data;
+};

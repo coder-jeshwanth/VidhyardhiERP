@@ -825,66 +825,138 @@ export default function ManageTeachers() {
         </div>
       )}
 
-      {/* VIEW TEACHER SIDE DRAWER */}
+      {/* VIEW TEACHER DETAILS MODAL (Triggers on Teacher Row Click) */}
       {viewingTeacher && (
         <div className="layout-modal-overlay" onClick={() => setViewingTeacher(null)}>
-          <div className="user-drawer-card" onClick={(e) => e.stopPropagation()}>
-            <div className="drawer-header">
-              <div className="drawer-user-info">
-                <div className="drawer-avatar teacher">
-                  <User size={24} />
-                </div>
+          <div className="layout-modal-card teacher-modal-card" onClick={e => e.stopPropagation()} style={{ maxWidth: '750px', borderRadius: '14px', overflow: 'hidden', background: '#ffffff', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.1)' }}>
+            <div className="layout-modal-header" style={{ background: '#5F3568', color: '#ffffff', padding: '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div className="modal-header-title" style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#ffffff' }}>
+                <Users size={20} className="header-icon" style={{ color: '#ffffff' }} />
                 <div>
-                  <h3 className="drawer-user-name">{viewingTeacher.firstName} {viewingTeacher.lastName}</h3>
-                  <span className="drawer-user-role">Teacher ({viewingTeacher.idNo})</span>
+                  <h3 style={{ margin: 0, color: '#ffffff', fontSize: '17px', fontWeight: 600 }}>Teacher Profile Details</h3>
+                  <span style={{ fontSize: '12px', color: 'rgba(255, 255, 255, 0.8)' }}>
+                    ID: {viewingTeacher.idNo}
+                  </span>
                 </div>
               </div>
-              <button className="layout-modal-close" onClick={() => setViewingTeacher(null)}>
+              <button 
+                type="button" 
+                className="layout-modal-close" 
+                onClick={() => setViewingTeacher(null)} 
+                style={{ background: 'rgba(255, 255, 255, 0.15)', color: '#ffffff', border: 'none', borderRadius: '50%', width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+              >
                 <X size={18} />
               </button>
             </div>
 
-            <div className="drawer-body">
-              <div className="drawer-section">
-                <h4 className="drawer-section-title">Personal & Contact Details</h4>
-                <div className="drawer-info-grid">
-                  <div className="info-item">
-                    <span className="info-label">Full Name</span>
-                    <span className="info-value">{viewingTeacher.firstName} {viewingTeacher.lastName}</span>
+            <div className="layout-modal-body" style={{ padding: '24px', background: '#ffffff', color: '#1e293b' }}>
+              <div className="teacher-modal-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
+                {/* Left Column: Personal & Contact Information */}
+                <div className="teacher-modal-left-col">
+                  <h4 className="section-subtitle" style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', color: '#5F3568', borderBottom: '2px solid #5F3568', paddingBottom: '8px' }}>
+                    <User size={16} /> Personal & Contact Details
+                  </h4>
+
+                  <div className="view-detail-card" style={{ display: 'flex', flexDirection: 'column', gap: '12px', background: '#f8fafc', padding: '16px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #e2e8f0', paddingBottom: '8px' }}>
+                      <span style={{ color: '#64748b', fontSize: '13px', fontWeight: 500 }}>Full Name:</span>
+                      <span style={{ fontWeight: 700, color: '#0f172a', fontSize: '14px' }}>{viewingTeacher.firstName} {viewingTeacher.lastName}</span>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #e2e8f0', paddingBottom: '8px' }}>
+                      <span style={{ color: '#64748b', fontSize: '13px', fontWeight: 500 }}>Teacher ID / ID No:</span>
+                      <span style={{ fontWeight: 700, color: '#5F3568', background: 'rgba(95,53,104,0.1)', padding: '2px 8px', borderRadius: '4px', fontSize: '13px' }}>{viewingTeacher.idNo}</span>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #e2e8f0', paddingBottom: '8px' }}>
+                      <span style={{ color: '#64748b', fontSize: '13px', fontWeight: 500 }}>Gender:</span>
+                      <span style={{ textTransform: 'capitalize', fontWeight: 600, color: '#334155', fontSize: '13px' }}>{viewingTeacher.gender}</span>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #e2e8f0', paddingBottom: '8px' }}>
+                      <span style={{ color: '#64748b', fontSize: '13px', fontWeight: 500 }}>Date of Birth:</span>
+                      <span style={{ fontWeight: 600, color: '#334155', fontSize: '13px' }}>{viewingTeacher.dateOfBirth ? new Date(viewingTeacher.dateOfBirth).toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' }) : '-'}</span>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #e2e8f0', paddingBottom: '8px' }}>
+                      <span style={{ color: '#64748b', fontSize: '13px', fontWeight: 500 }}>Academic Year:</span>
+                      <span style={{ fontWeight: 600, color: '#334155', fontSize: '13px' }}>{viewingTeacher.academicYear}</span>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #e2e8f0', paddingBottom: '8px' }}>
+                      <span style={{ color: '#64748b', fontSize: '13px', fontWeight: 500 }}>Email Address:</span>
+                      <span style={{ fontWeight: 600, color: '#334155', fontSize: '13px' }}>{viewingTeacher.email}</span>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #e2e8f0', paddingBottom: '8px' }}>
+                      <span style={{ color: '#64748b', fontSize: '13px', fontWeight: 500 }}>Phone Number:</span>
+                      <span style={{ fontWeight: 600, color: '#334155', fontSize: '13px' }}>{viewingTeacher.phone || '-'}</span>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ color: '#64748b', fontSize: '13px', fontWeight: 500 }}>Account Status:</span>
+                      <span className={`status-badge ${viewingTeacher.status === 'active' ? 'active' : 'inactive'}`}>
+                        {viewingTeacher.status === 'active' ? 'Active' : 'Inactive'}
+                      </span>
+                    </div>
                   </div>
-                  <div className="info-item">
-                    <span className="info-label">Gender</span>
-                    <span className="info-value">{viewingTeacher.gender}</span>
-                  </div>
-                  <div className="info-item">
-                    <span className="info-label">Date of Birth</span>
-                    <span className="info-value">{viewingTeacher.dateOfBirth ? new Date(viewingTeacher.dateOfBirth).toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' }) : '-'}</span>
-                  </div>
-                  <div className="info-item">
-                    <span className="info-label">Academic Year</span>
-                    <span className="info-value">{viewingTeacher.academicYear}</span>
-                  </div>
-                  <div className="info-item">
-                    <span className="info-label">Email Address</span>
-                    <span className="info-value">{viewingTeacher.email}</span>
-                  </div>
-                  <div className="info-item">
-                    <span className="info-label">Phone Number</span>
-                    <span className="info-value">{viewingTeacher.phone || '-'}</span>
+                </div>
+
+                {/* Right Column: Assigned Classes & Teaching Allocation */}
+                <div className="teacher-modal-right-col">
+                  <h4 className="section-subtitle" style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', color: '#5F3568', borderBottom: '2px solid #5F3568', paddingBottom: '8px' }}>
+                    <BookOpen size={16} /> Assigned Classes & Subjects
+                  </h4>
+
+                  <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '10px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '300px', overflowY: 'auto' }}>
+                    {viewingTeacher.assignments && viewingTeacher.assignments.length > 0 ? (
+                      viewingTeacher.assignments.map((assignment, idx) => (
+                        <div key={idx} style={{ background: '#ffffff', padding: '12px 14px', borderRadius: '8px', border: '1px solid #cbd5e1', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <div>
+                            <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#1e293b', display: 'block' }}>
+                              {assignment.className || 'Class'}
+                            </span>
+                            <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 500 }}>
+                              Subject: <strong style={{ color: '#5F3568' }}>{assignment.subjectName || 'Subject'}</strong>
+                            </span>
+                          </div>
+                          <span style={{ fontSize: '11.5px', background: '#f1f5f9', color: '#475569', padding: '3px 8px', borderRadius: '4px', fontWeight: 600 }}>
+                            Allocated
+                          </span>
+                        </div>
+                      ))
+                    ) : (
+                      <div style={{ textAlign: 'center', padding: '24px 12px', color: '#64748b', fontSize: '13px' }}>
+                        No class assignments linked yet.
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="drawer-footer">
-              <button className="drawer-btn secondary" onClick={() => setViewingTeacher(null)}>Close</button>
-              <button className="drawer-btn primary" onClick={() => { const t = viewingTeacher; setViewingTeacher(null); handleEditClick(t); }}>
-                <Edit2 size={14} /> Edit Teacher
+            <div className="layout-modal-footer" style={{ padding: '14px 24px', background: '#f8fafc', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
+              <button 
+                type="button"
+                className="modal-cancel-btn" 
+                onClick={() => setViewingTeacher(null)}
+                style={{ padding: '8px 18px', borderRadius: '8px', fontSize: '13.5px', fontWeight: 600, border: '1px solid #cbd5e1', background: '#ffffff', color: '#475569', cursor: 'pointer' }}
+              >
+                Close
+              </button>
+              <button 
+                type="button"
+                className="modal-submit-btn" 
+                onClick={() => { const t = viewingTeacher; setViewingTeacher(null); handleEditClick(t); }}
+                style={{ padding: '8px 18px', borderRadius: '8px', fontSize: '13.5px', fontWeight: 600, border: 'none', background: '#5F3568', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
+              >
+                <Edit2 size={15} /> Edit Teacher
               </button>
             </div>
           </div>
         </div>
       )}
+
 
       {/* ADD / EDIT TEACHER MODAL */}
       {showModal && (

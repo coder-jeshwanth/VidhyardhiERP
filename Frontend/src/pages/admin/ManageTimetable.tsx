@@ -74,13 +74,14 @@ export default function ManageTimetable() {
   const [allRawClasses, setAllRawClasses] = useState<any[]>([])
   const [classesList, setClassesList] = useState<{ id: number; name: string }[]>([])
   const [subjectsList, setSubjectsList] = useState<{ id: number; name: string }[]>([])
-  const [teachersMap, setTeachersMap] = useState<Record<string, string>>({})
+
 
   const [selectedClassId, setSelectedClassId] = useState<number>(0)
   const [hasLoadedData, setHasLoadedData] = useState<boolean>(false)
   const [isEditMode, setIsEditMode] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [_error, setError] = useState<string | null>(null)
+
 
   const [gridData, setGridData] = useState<GridData | null>(null)
   const [expandedSlotKeys, setExpandedSlotKeys] = useState<Record<string, boolean>>({})
@@ -178,7 +179,8 @@ export default function ManageTimetable() {
 
   // Fetch subjects mapping for a class
   // Fetch subjects mapping specifically for the selected class
-  const fetchSubjectsForClass = async (classId: number, currentGrid?: GridData | null) => {
+  const fetchSubjectsForClass = async (classId: number, _currentGrid?: GridData | null) => {
+
     try {
       let subList: { id: number; name: string }[] = []
 

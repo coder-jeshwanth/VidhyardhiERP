@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import {
   BookOpen, CheckCircle2,
   Search, ChevronLeft, ChevronRight,
-  Save, ArrowLeft, Filter, RefreshCw, Edit3, Check, X, Printer, User, FileText
+  Save, ArrowLeft, Filter, RefreshCw, Edit3, Check, X, User, FileText
 } from 'lucide-react'
 
 import {
@@ -19,16 +19,15 @@ import {
 
 import {
   calcGrade,
-  calcAverage,
-  calcCompletion,
   type MarksBatch,
   type StudentMarkEntry
 } from '../../utils/marksStore'
-import { getAllClasses, getAllSubjects, getClassSummaryByAcademicYear, getSubjectsByClassId } from '../../utils/classesAndSubjects'
+import { getClassSummaryByAcademicYear, getSubjectsByClassId } from '../../utils/classesAndSubjects'
 import { getAllAssessments, type AssessmentResponse } from '../../utils/assessment'
 import { getAllAcademicYears, getCurrentAcademicYear } from '../../utils/academicYear'
-import { getAllStudents } from '../../utils/student'
+
 import '../../styles/admin/ManageMarks.css'
+
 
 const RECORDS_PER_PAGE = 8
 
@@ -69,10 +68,14 @@ export default function ManageMarks() {
   // Top 2-Tab Navigation State: 'classSubject' or 'studentReport'
   const [activeTab, setActiveTab] = useState<'classSubject' | 'studentReport'>('classSubject')
 
-  const [batches, setBatches] = useState<MarksBatch[]>([])
-  const [rawMarksList, setRawMarksList] = useState<MarkItem[]>([])
+  const [_batches, setBatches] = useState<MarksBatch[]>([])
+
+  const [_rawMarksList, setRawMarksList] = useState<MarkItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+
+
 
   // Options for filter selects
   const [academicYearsList, setAcademicYearsList] = useState<{ id: string | number; title: string; from_timestamp?: string; to_timestamp?: string }[]>([])
@@ -108,7 +111,8 @@ export default function ManageMarks() {
   const [selectedBatch, setSelectedBatch] = useState<MarksBatch | null>(null)
   const [studentsList, setStudentsList] = useState<StudentMarkEntry[]>([])
   const [currentAssessmentGrades, setCurrentAssessmentGrades] = useState<AssessmentGradeDetail[]>([])
-  const [view, setView] = useState<'overview' | 'detail'>('overview')
+  const [_view, setView] = useState<'overview' | 'detail'>('overview')
+
 
   const [savingEdits, setSavingEdits] = useState(false)
   const [editSaved, setEditSaved] = useState(false)
@@ -348,13 +352,7 @@ export default function ManageMarks() {
     loadMarks()
   }, [])
 
-  // Filtered batches for overview
-  const filteredBatches = batches.filter(b => {
-    const matchClass = !filterClass || b.className === filterClass
-    const matchSubject = !filterSubject || b.subject === filterSubject
-    const matchAssessment = !filterAssessment || b.assessment === filterAssessment
-    return matchClass && matchSubject && matchAssessment
-  })
+
 
   // Handle Load Data click for Tab 1
   const handleLoadData = async () => {
@@ -519,25 +517,12 @@ export default function ManageMarks() {
     detailSafePage * RECORDS_PER_PAGE
   )
 
-  const assessmentLabel: Record<string, string> = {
-    'Midterm': 'Term I Exam',
-    'Final Exam': 'Annual Assessment',
-    'Unit Test 1': 'Periodical Test'
-  }
-
   const progressColor = (pct: number) => {
     if (pct < 40) return '#ef4444'
     if (pct < 70) return '#f59e0b'
     return '#10b981'
   }
 
-  const fmtDate = (dStr: string) => {
-    try {
-      return new Date(dStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-    } catch {
-      return dStr
-    }
-  }
 
   return (
     <div className="manage-marks-container">

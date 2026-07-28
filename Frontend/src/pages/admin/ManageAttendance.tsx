@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Users, UserCheck, UserX, Search, RefreshCw, Edit3, Check, X } from 'lucide-react'
+import { Users, UserCheck, UserX, Search, RefreshCw, Edit3, Check, X, Calendar, Clock } from 'lucide-react'
 import {
   getAttendanceOverview,
   getAttendanceHistory,
@@ -10,22 +10,62 @@ import {
   type AttendanceHistoryItem,
   type StudentAttendanceRecord
 } from '../../utils/attendance'
-import { getAllClasses } from '../../utils/classesAndSubjects'
+import { getAllClasses, getAllSubjects } from '../../utils/classesAndSubjects'
+import { getAllAcademicYears } from '../../utils/academicYear'
+import { getTimetableGrid } from '../../utils/timetable'
 import '../../styles/admin/Attendance.css'
+
+const formatAyTitle = (ay: any) => {
+  if (ay.title) return ay.title
+  if (ay.from_timestamp && ay.to_timestamp) {
+    const fromYr = new Date(ay.from_timestamp).getFullYear()
+    const toYr = new Date(ay.to_timestamp).getFullYear()
+    if (!isNaN(fromYr) && !isNaN(toYr)) return `${fromYr}-${toYr}`
+  }
+  return `Academic Year ${ay.id}`
+}
+
+const defaultPeriods = [
+  { id: 1, name: 'Period 1 (09:15 - 09:55)' },
+  { id: 2, name: 'Period 2 (09:55 - 10:35)' },
+  { id: 4, name: 'Period 3 (10:35 - 11:15)' },
+  { id: 5, name: 'Period 4 (11:25 - 12:05)' },
+  { id: 6, name: 'Period 5 (12:05 - 12:45)' },
+  { id: 8, name: 'Period 6 (13:15 - 13:55)' },
+  { id: 9, name: 'Period 7 (13:55 - 14:35)' },
+  { id: 10, name: 'Period 8 (14:35 - 15:15)' }
+]
 
 export default function ManageAttendance() {
   const [activeTab, setActiveTab] = useState<'overview' | 'record'>('overview')
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0])
-  const [selectedClassId, setSelectedClassId] = useState<number>(27)
-  const [classesList, setClassesList] = useState<{ id: number; name: string }[]>([
-    { id: 27, name: '1st Standard' }
-  ])
 
+  // Academic Years state
+  const [academicYearsList, setAcademicYearsList] = useState<{ id: number; title: string }[]>([])
+  const [selectedAcademicYearId, setSelectedAcademicYearId] = useState<number | string>('')
+
+  // Classes state
+  const [allRawClasses, setAllRawClasses] = useState<any[]>([])
+  const [classesList, setClassesList] = useState<{ id: number; name: string }[]>([])
+  const [selectedClassId, setSelectedClassId] = useState<number>(0)
+
+  // Subjects state
+  const [subjectsList, setSubjectsList] = useState<{ id: number; name: string }[]>([])
+  const [selectedSubjectId, setSelectedSubjectId] = useState<number | string>('')
+
+  // Periods state
+  const [periodsList, setPeriodsList] = useState<{ id: number; name: string }[]>(defaultPeriods)
+  const [selectedPeriodId, setSelectedPeriodId] = useState<number>(1)
+
+  // Search state
   const [searchQuery, setSearchQuery] = useState('')
   const [appliedSearch, setAppliedSearch] = useState('')
 
-  const [loading, setLoading] = useState<boolean>(true)
+  // Data Loading States
+  const [loading, setLoading] = useState<boolean>(false)
   const [historyLoading, setHistoryLoading] = useState<boolean>(false)
+  const [hasLoadedOverview, setHasLoadedOverview] = useState<boolean>(false)
+  const [hasLoadedRecord, setHasLoadedRecord] = useState<boolean>(false)
   const [error, setError] = useState<string | null>(null)
 
   const [overviewData, setOverviewData] = useState<AttendanceOverviewData | null>(null)
@@ -37,10 +77,121 @@ export default function ManageAttendance() {
   const [editRowRemarks, setEditRowRemarks] = useState<string>('')
   const [savingRowId, setSavingRowId] = useState<number | null>(null)
 
-  // Load classes & overview on mount / date change
+  // Initial Options Loading from Database APIs
+  useEffect(() => {
+    async function initOptions() {
+      // 1. Load Academic Years
+      try {
+        const ayRes = await getAllAcademicYears()
+        const ayData = ayRes.data || ayRes.message || (Array.isArray(ayRes) ? ayRes : [])
+        if (Array.isArray(ayData) && ayData.length > 0) {
+          const mapped = ayData.map((ay: any) => ({
+            id: Number(ay.id),
+            title: formatAyTitle(ay)
+          }))
+          setAcademicYearsList(mapped)
+          setSelectedAcademicYearId(mapped[0].id)
+        }
+      } catch (e) {
+        console.warn('Could not fetch academic years:', e)
+      }
+
+      // 2. Load All Classes
+      try {
+        const clsRes = await getAllClasses()
+        const clsData = clsRes.data || clsRes.message || clsRes
+        if (Array.isArray(clsData)) {
+          setAllRawClasses(clsData)
+        }
+      } catch (e) {
+        console.warn('Could not fetch classes:', e)
+      }
+
+      // 3. Load All Subjects
+      try {
+        const subRes = await getAllSubjects()
+        const subData = subRes.data || subRes.message || subRes
+        if (Array.isArray(subData) && subData.length > 0) {
+          const mapped = subData.map((s: any) => ({
+            id: Number(s.id),
+            name: s.name || s.subject_name || `Subject ${s.id}`
+          }))
+          setSubjectsList(mapped)
+          setSelectedSubjectId(mapped[0].id)
+        }
+      } catch (e) {
+        console.warn('Could not fetch subjects:', e)
+      }
+    }
+
+    initOptions()
+  }, [])
+
+  // Dynamic Class Filtering by selected Academic Year
+  useEffect(() => {
+    if (!selectedAcademicYearId || allRawClasses.length === 0) {
+      setClassesList([])
+      setSelectedClassId(0)
+      return
+    }
+
+    const selAyObj = academicYearsList.find(a => String(a.id) === String(selectedAcademicYearId))
+    const selAyTitle = selAyObj?.title || ''
+
+    const filtered = allRawClasses.filter((c: any) => {
+      if (c.academic_year_id && String(c.academic_year_id) === String(selectedAcademicYearId)) return true
+      if (c.academic_year && String(c.academic_year) === String(selectedAcademicYearId)) return true
+      if (c.academic_year_title && c.academic_year_title === selAyTitle) return true
+      if (c.academic_year && c.academic_year === selAyTitle) return true
+      return false
+    })
+
+    const targetList = filtered.length > 0 ? filtered : allRawClasses
+    const mapped = targetList.map((c: any) => ({
+      id: Number(c.id),
+      name: c.class_name || c.name || `Class ${c.id}`
+    }))
+    setClassesList(mapped)
+    if (mapped.length > 0) {
+      setSelectedClassId(mapped[0].id)
+    } else {
+      setSelectedClassId(0)
+    }
+  }, [selectedAcademicYearId, allRawClasses])
+
+  // Load Timetable Periods dynamically from Backend API when Class changes
+  useEffect(() => {
+    async function loadPeriodsForClass() {
+      if (!selectedClassId || selectedClassId === 0) return
+      try {
+        const grid = await getTimetableGrid(selectedClassId)
+        if (grid && grid.periods && grid.periods.length > 0) {
+          const nonBreak = grid.periods.filter(p => !p.is_break)
+          if (nonBreak.length > 0) {
+            const mapped = nonBreak.map(p => ({
+              id: p.period_id,
+              name: `${p.period_name} (${p.start_time ? p.start_time.substring(0, 5) : ''} - ${p.end_time ? p.end_time.substring(0, 5) : ''})`
+            }))
+            setPeriodsList(mapped)
+            setSelectedPeriodId(mapped[0].id)
+            return
+          }
+        }
+      } catch (e) {
+        console.warn('Could not load timetable periods:', e)
+      }
+      setPeriodsList(defaultPeriods)
+      setSelectedPeriodId(1)
+    }
+
+    loadPeriodsForClass()
+  }, [selectedClassId])
+
+  // Load School Overview Data
   const loadOverview = async (dateStr: string) => {
     setLoading(true)
     setError(null)
+    setHasLoadedOverview(true)
     try {
       const data = await getAttendanceOverview(dateStr)
       setOverviewData(data)
@@ -52,9 +203,14 @@ export default function ManageAttendance() {
     }
   }
 
-  // Load detailed history for class & date
+  // Load Detailed History for Class & Date
   const loadHistory = async (classId: number, dateStr: string) => {
+    if (!classId || classId === 0) {
+      alert('Please select a valid class first.')
+      return
+    }
     setHistoryLoading(true)
+    setHasLoadedRecord(true)
     try {
       const history = await getAttendanceHistory(classId, dateStr)
       setHistoryData(history)
@@ -65,44 +221,7 @@ export default function ManageAttendance() {
     }
   }
 
-  useEffect(() => {
-    async function initClasses() {
-      try {
-        const clsRes = await getAllClasses()
-        const clsData = clsRes.data || clsRes.message || clsRes
-        if (Array.isArray(clsData) && clsData.length > 0) {
-          const mapped = clsData.map((c: any) => ({
-            id: Number(c.id),
-            name: c.class_name || c.name || `Class ${c.id}`
-          }))
-          setClassesList(mapped)
-          const firstId = mapped[0].id
-          setSelectedClassId(firstId)
-        }
-      } catch (e) {
-        console.warn('Could not fetch classes list:', e)
-      }
-    }
-
-    initClasses()
-  }, [])
-
-
-
-  useEffect(() => {
-    if (selectedDate) {
-      loadOverview(selectedDate)
-    }
-  }, [selectedDate])
-
-  useEffect(() => {
-    if (selectedClassId && selectedDate) {
-      loadHistory(selectedClassId, selectedDate)
-      setEditingStudentId(null)
-    }
-  }, [selectedClassId, selectedDate])
-
-  // Extract classes breakdown list from overviewData or fallback to classesList
+  // Extract class overview breakdown
   const classBreakdown: ClassOverviewItem[] = overviewData?.classes && overviewData.classes.length > 0
     ? overviewData.classes
     : classesList.map(c => ({
@@ -114,29 +233,32 @@ export default function ManageAttendance() {
         attendance_percentage: 0
       }))
 
+  const selectedClassName = classesList.find(c => c.id === selectedClassId)?.name || 'Class'
+
   // Calculate dynamic KPI Stats
   const totalSchoolStudents = overviewData?.total_students ?? classBreakdown.reduce((acc, c) => acc + c.total_students, 0)
   const totalSchoolPresent = overviewData?.present_today ?? classBreakdown.reduce((acc, c) => acc + c.present_count, 0)
   const totalSchoolAbsent = overviewData?.absent_today ?? (totalSchoolStudents - totalSchoolPresent)
-  const schoolPercentage = overviewData?.attendance_percentage ?? (totalSchoolStudents > 0 ? Math.round((totalSchoolPresent / totalSchoolStudents) * 1000) / 10 : 0)
+  const schoolPercentage = totalSchoolStudents > 0 ? Math.round((totalSchoolPresent / totalSchoolStudents) * 100) : 0
 
-  const selectedClassInfo = classBreakdown.find(c => Number(c.class_id) === Number(selectedClassId))
-  const selectedClassName = selectedClassInfo?.class_name || classesList.find(c => Number(c.id) === Number(selectedClassId))?.name || `Class ${selectedClassId}`
+  const currentStudentsList: StudentAttendanceRecord[] = historyData.length > 0 && historyData[0].records
+    ? historyData[0].records
+    : []
 
-  const currentClassTotal = selectedClassInfo?.total_students || 0
-  const currentClassPresent = selectedClassInfo?.present_count || 0
-  const currentClassAbsent = selectedClassInfo?.absent_count || 0
+  const currentClassTotal = currentStudentsList.length
+  const currentClassPresent = currentStudentsList.filter(s => s.status === 'Present').length
+  const currentClassAbsent = currentClassTotal - currentClassPresent
 
-  // Determine current display stats based on active tab / selection
   const kpiTotal = activeTab === 'overview' ? totalSchoolStudents : currentClassTotal
   const kpiPresent = activeTab === 'overview' ? totalSchoolPresent : currentClassPresent
   const kpiAbsent = activeTab === 'overview' ? totalSchoolAbsent : currentClassAbsent
   const kpiPercentage = activeTab === 'overview'
     ? schoolPercentage
-    : (currentClassTotal > 0 ? Math.round((currentClassPresent / currentClassTotal) * 1000) / 10 : 0)
+    : (currentClassTotal > 0 ? Math.round((currentClassPresent / currentClassTotal) * 100) : 0)
 
   const kpiSubtext = activeTab === 'overview' ? 'All Standards Combined' : `${selectedClassName} Record`
 
+  // Handle clicking a class row in School Overview
   const handleRowClick = (classId: number) => {
     setSelectedClassId(classId)
     setActiveTab('record')
@@ -148,11 +270,6 @@ export default function ManageAttendance() {
     setAppliedSearch(searchQuery.trim())
   }
 
-  // Extract student records from historyData
-  const currentStudentsList: StudentAttendanceRecord[] = historyData.length > 0 && historyData[0].records
-    ? historyData[0].records
-    : []
-
   const filteredStudents = currentStudentsList.filter(s => {
     if (!appliedSearch) return true
     const searchLower = appliedSearch.toLowerCase()
@@ -161,28 +278,25 @@ export default function ManageAttendance() {
     return nameMatch || rollMatch
   })
 
-  // Start editing a student row inline
+  // Inline Row Edit Handlers
   const handleStartEditRow = (student: StudentAttendanceRecord) => {
     setEditingStudentId(student.student_id)
     setEditRowStatus(student.status === 'Absent' ? 'Absent' : 'Present')
     setEditRowRemarks(student.remarks || '')
   }
 
-  // Toggle status: Absent -> Present clears remarks; Present -> Absent keeps blank
   const handleToggleRowStatus = (newStatus: 'Present' | 'Absent') => {
     setEditRowStatus(newStatus)
     if (newStatus === 'Present') {
       setEditRowRemarks('')
-    } else if (editRowStatus === 'Present' && newStatus === 'Absent') {
-      setEditRowRemarks('')
     }
   }
 
-  // Save inline row edit (PUT /attendance/id/:id or POST /attendance/new)
   const handleSaveRowEdit = async (studentId: number) => {
     setSavingRowId(studentId)
     try {
       const existingHistory = historyData.length > 0 ? historyData[0] : null
+      const selectedCssId = selectedSubjectId ? Number(selectedSubjectId) : 140
 
       if (existingHistory) {
         const targetRecord = currentStudentsList.find(s => s.student_id === studentId)
@@ -195,11 +309,9 @@ export default function ManageAttendance() {
           payloadRecord.student_attendance_id = targetRecord.student_attendance_id
         }
 
-        // 1. Try single record update with student_attendance_id
         try {
           await updateAttendance(existingHistory.id, { records: [payloadRecord] })
         } catch (err1: any) {
-          // 2. Try full records list with student_attendance_id
           try {
             const fullRecords = currentStudentsList.map(s => ({
               student_attendance_id: s.student_attendance_id,
@@ -209,7 +321,6 @@ export default function ManageAttendance() {
             }))
             await updateAttendance(existingHistory.id, { records: fullRecords })
           } catch (err2: any) {
-            // 3. Fallback to POST /api/v1/attendance/new
             const fullRecords = currentStudentsList.map(s => ({
               student_id: s.student_id,
               status: s.student_id === studentId ? editRowStatus : (s.status || 'Present'),
@@ -218,19 +329,18 @@ export default function ManageAttendance() {
             await createAttendance({
               date: selectedDate,
               school_class_id: selectedClassId,
-              time_period_id: 1,
-              class_section_subject_id: 140,
+              time_period_id: selectedPeriodId,
+              class_section_subject_id: selectedCssId,
               records: fullRecords
             })
           }
         }
       } else {
-        // Construct new records list for POST /api/v1/attendance/new
         await createAttendance({
           date: selectedDate,
           school_class_id: selectedClassId,
-          time_period_id: 1,
-          class_section_subject_id: 140,
+          time_period_id: selectedPeriodId,
+          class_section_subject_id: selectedCssId,
           records: [{
             student_id: studentId,
             status: editRowStatus,
@@ -238,8 +348,6 @@ export default function ManageAttendance() {
           }]
         })
       }
-
-
 
       setEditingStudentId(null)
       await loadHistory(selectedClassId, selectedDate)
@@ -253,7 +361,7 @@ export default function ManageAttendance() {
 
   return (
     <div className="manage-attendance-container">
-      {/* ===== TOP KPI CARDS (ALWAYS AT THE VERY TOP) ===== */}
+      {/* ===== TOP KPI CARDS ===== */}
       <div className="overview-stats-grid">
         <div className="stat-card primary">
           <div className="stat-icon-wrapper"><Users size={24} /></div>
@@ -281,7 +389,7 @@ export default function ManageAttendance() {
         </div>
       </div>
 
-      {/* ===== TABS FOR SCHOOL OVERVIEW & DETAILED RECORD (BELOW KPI CARDS) ===== */}
+      {/* ===== TABS FOR SCHOOL OVERVIEW & DETAILED RECORD ===== */}
       <div className="attendance-tabs">
         <button 
           className={`attendance-tab ${activeTab === 'overview' ? 'active' : ''}`}
@@ -300,7 +408,21 @@ export default function ManageAttendance() {
       {activeTab === 'overview' ? (
         /* SCHOOL OVERVIEW TAB */
         <>
-          <div className="filters-bar" style={{ display: 'flex', gap: '16px', alignItems: 'center', marginBottom: '16px' }}>
+          {/* Top Filter Section Bar: Academic Year, Date & Load Data ONLY */}
+          <div className="filters-bar" style={{ display: 'flex', gap: '14px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '16px' }}>
+            {academicYearsList.length > 0 && (
+              <div className="filter-group">
+                <span className="filter-label">Academic Year</span>
+                <select 
+                  className="filter-select"
+                  value={selectedAcademicYearId}
+                  onChange={e => setSelectedAcademicYearId(e.target.value ? Number(e.target.value) : '')}
+                >
+                  {academicYearsList.map(ay => <option key={ay.id} value={ay.id}>{ay.title}</option>)}
+                </select>
+              </div>
+            )}
+
             <div className="filter-group">
               <span className="filter-label">Date</span>
               <input 
@@ -310,9 +432,25 @@ export default function ManageAttendance() {
                 onChange={e => setSelectedDate(e.target.value)}
               />
             </div>
+
+            <button 
+              className="load-btn" 
+              onClick={() => loadOverview(selectedDate)}
+              style={{ background: '#5F3568', borderColor: '#5F3568', color: '#ffffff', fontWeight: 700 }}
+            >
+              Load Data
+            </button>
           </div>
 
-          {loading ? (
+          {!hasLoadedOverview ? (
+            <div style={{ textAlign: 'center', padding: '56px 24px', background: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+              <Calendar size={36} style={{ color: '#5F3568', marginBottom: '12px', opacity: 0.8 }} />
+              <h3 style={{ margin: '0 0 8px 0', fontSize: '16px', color: '#1e293b' }}>Attendance Overview Records</h3>
+              <p style={{ margin: 0, fontSize: '13.5px', color: '#64748b' }}>
+                Select Academic Year and Date, then click <strong>"Load Data"</strong> to view school breakdown.
+              </p>
+            </div>
+          ) : loading ? (
             <div style={{ textAlign: 'center', padding: '48px', background: '#fff', borderRadius: '12px' }}>
               <RefreshCw size={28} className="animate-spin" style={{ color: 'var(--primary-color)', marginBottom: '12px' }} />
               <p>Loading attendance overview from API...</p>
@@ -372,16 +510,21 @@ export default function ManageAttendance() {
       ) : (
         /* DETAILED RECORD TAB */
         <>
-          <div className="filters-bar" style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
-            <div className="filter-group">
-              <span className="filter-label">Date</span>
-              <input 
-                type="date" 
-                className="filter-input" 
-                value={selectedDate}
-                onChange={e => setSelectedDate(e.target.value)}
-              />
-            </div>
+          {/* Top Filter Section Bar */}
+          <div className="filters-bar" style={{ display: 'flex', gap: '14px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '16px' }}>
+            {academicYearsList.length > 0 && (
+              <div className="filter-group">
+                <span className="filter-label">Academic Year</span>
+                <select 
+                  className="filter-select"
+                  value={selectedAcademicYearId}
+                  onChange={e => setSelectedAcademicYearId(e.target.value ? Number(e.target.value) : '')}
+                >
+                  {academicYearsList.map(ay => <option key={ay.id} value={ay.id}>{ay.title}</option>)}
+                </select>
+              </div>
+            )}
+
             <div className="filter-group">
               <span className="filter-label">Class</span>
               <select 
@@ -392,44 +535,98 @@ export default function ManageAttendance() {
                 {classesList.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
-            <button className="load-btn" onClick={() => loadHistory(selectedClassId, selectedDate)}>
-              Load Records
+
+            {subjectsList.length > 0 && (
+              <div className="filter-group">
+                <span className="filter-label">Subject</span>
+                <select 
+                  className="filter-select"
+                  value={selectedSubjectId}
+                  onChange={e => setSelectedSubjectId(e.target.value ? Number(e.target.value) : '')}
+                >
+                  {subjectsList.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
+              </div>
+            )}
+
+            <div className="filter-group">
+              <span className="filter-label">Date</span>
+              <input 
+                type="date" 
+                className="filter-input" 
+                value={selectedDate}
+                onChange={e => setSelectedDate(e.target.value)}
+              />
+            </div>
+
+            <button 
+              className="load-btn" 
+              onClick={() => loadHistory(selectedClassId, selectedDate)}
+              style={{ background: '#5F3568', borderColor: '#5F3568', color: '#ffffff', fontWeight: 700 }}
+            >
+              Load Data
             </button>
           </div>
 
-
-
-          {historyLoading ? (
+          {!hasLoadedRecord ? (
+            <div style={{ textAlign: 'center', padding: '56px 24px', background: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+              <Clock size={36} style={{ color: '#5F3568', marginBottom: '12px', opacity: 0.8 }} />
+              <h3 style={{ margin: '0 0 8px 0', fontSize: '16px', color: '#1e293b' }}>Detailed Student Attendance Record</h3>
+              <p style={{ margin: 0, fontSize: '13.5px', color: '#64748b' }}>
+                Select Academic Year, Class, Subject, Date and click <strong>"Load Data"</strong> to view or edit student attendance.
+              </p>
+            </div>
+          ) : historyLoading ? (
             <div style={{ textAlign: 'center', padding: '48px', background: '#fff', borderRadius: '12px' }}>
               <RefreshCw size={28} className="animate-spin" style={{ color: 'var(--primary-color)', marginBottom: '12px' }} />
               <p>Loading student attendance records from API...</p>
             </div>
-          ) : currentStudentsList.length > 0 ? (
+          ) : (
             <div className="attendance-table-wrapper">
-              <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+              {/* Single Row Layout: Title on Left, Controls (Search + Period) on Right */}
+              <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
                 <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: 'var(--text-dark)' }}>
                   {selectedClassName} Student Attendance ({selectedDate})
                 </h3>
-                <form onSubmit={handleSearchSubmit} className="search-form-group" style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                  {/* Expanded Search Input towards Left (width 360px) */}
-                  <div className="search-wrapper" style={{ position: 'relative', width: '360px' }}>
-                    <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af' }} />
-                    <input 
-                      type="text" 
-                      placeholder="Search student by name or roll no..." 
-                      value={searchQuery}
-                      onChange={e => {
-                        setSearchQuery(e.target.value)
-                        setAppliedSearch(e.target.value)
-                      }}
-                      style={{ width: '100%', padding: '8px 12px 8px 36px', borderRadius: '8px', border: '1px solid #cbd5e1', outline: 'none', fontSize: '13.5px' }}
-                    />
+
+                {/* Right Container: Search Input, Search Button, Time Period Dropdown in one single row */}
+                <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                  <form onSubmit={handleSearchSubmit} className="search-form-group" style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    <div className="search-wrapper" style={{ position: 'relative', width: '280px' }}>
+                      <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af' }} />
+                      <input 
+                        type="text" 
+                        placeholder="Search student by name or roll no..." 
+                        value={searchQuery}
+                        onChange={e => {
+                          setSearchQuery(e.target.value)
+                          setAppliedSearch(e.target.value)
+                        }}
+                        style={{ width: '100%', padding: '8px 12px 8px 36px', borderRadius: '8px', border: '1px solid #cbd5e1', outline: 'none', fontSize: '13.5px' }}
+                      />
+                    </div>
+                    <button type="submit" className="search-submit-btn" style={{ padding: '8.5px 16px', borderRadius: '8px', background: '#5F3568', color: '#fff', border: 'none', fontWeight: 600, fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <Search size={14} /> Search
+                    </button>
+                  </form>
+
+                  {/* Time Period Dropdown on the Right Side, Next to Search Button */}
+                  <div className="filter-group" style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                    <span className="filter-label" style={{ fontSize: '11px', color: '#64748b', fontWeight: 600, textTransform: 'none', letterSpacing: 'normal' }}>Time Period</span>
+                    <select 
+                      className="filter-select" 
+                      value={selectedPeriodId}
+                      onChange={e => setSelectedPeriodId(Number(e.target.value))}
+                      style={{ background: '#f8fafc', borderColor: '#cbd5e1', fontWeight: 600, padding: '7.5px 12px', fontSize: '13px', borderRadius: '8px' }}
+                    >
+                      {periodsList.map(p => (
+                        <option key={p.id} value={p.id}>{p.name}</option>
+                      ))}
+                    </select>
                   </div>
-                  <button type="submit" className="search-submit-btn" style={{ padding: '8px 16px', borderRadius: '8px', background: 'var(--primary-color)', color: '#fff', border: 'none', fontWeight: 600, fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Search size={14} /> Search
-                  </button>
-                </form>
+                </div>
               </div>
+
               <table className="attendance-table">
                 <thead>
                   <tr>
@@ -487,93 +684,55 @@ export default function ManageAttendance() {
                                 </button>
                               </div>
                             ) : (
-                              <span className={`attendance-status ${student.status.toLowerCase()}`}>
-                                {student.status}
+                              <span className={`status-pill ${student.status === 'Present' ? 'present' : 'absent'}`}>
+                                {student.status || 'Present'}
                               </span>
                             )}
                           </td>
                           <td>
                             {isEditing ? (
-                              <input
+                              <input 
                                 type="text"
-                                placeholder="e.g. Sick leave"
+                                className="remarks-input"
+                                placeholder={editRowStatus === 'Absent' ? 'Reason for absence...' : 'Optional notes...'}
                                 value={editRowRemarks}
                                 onChange={e => setEditRowRemarks(e.target.value)}
-                                style={{
-                                  width: '100%',
-                                  padding: '5px 10px',
-                                  borderRadius: '6px',
-                                  border: '1px solid #cbd5e1',
-                                  fontSize: '12.5px',
-                                  outline: 'none'
-                                }}
+                                style={{ width: '100%', padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }}
                               />
                             ) : (
-                              <span style={{ color: '#64748b', fontSize: '13px' }}>
-                                {student.remarks || '—'}
-                              </span>
+                              <span className="remarks-text">{student.remarks || '—'}</span>
                             )}
                           </td>
                           <td style={{ textAlign: 'center' }}>
                             {isEditing ? (
                               <div style={{ display: 'flex', gap: '6px', justifyContent: 'center' }}>
-                                <button
-                                  type="button"
+                                <button 
+                                  className="action-btn save" 
                                   onClick={() => handleSaveRowEdit(student.student_id)}
                                   disabled={isSaving}
-                                  title="Save Changes"
-                                  style={{
-                                    background: '#16a34a',
-                                    color: '#ffffff',
-                                    border: 'none',
-                                    borderRadius: '6px',
-                                    padding: '5px 8px',
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center'
-                                  }}
+                                  title="Save Status"
+                                  style={{ padding: '6px 10px', background: '#16a34a', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                                 >
-                                  <Check size={15} />
+                                  {isSaving ? <RefreshCw size={14} className="animate-spin" /> : <Check size={14} />}
                                 </button>
-                                <button
-                                  type="button"
+                                <button 
+                                  className="action-btn cancel" 
                                   onClick={() => setEditingStudentId(null)}
-                                  title="Cancel"
-                                  style={{
-                                    background: '#f1f5f9',
-                                    color: '#64748b',
-                                    border: '1px solid #cbd5e1',
-                                    borderRadius: '6px',
-                                    padding: '5px 8px',
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center'
-                                  }}
+                                  disabled={isSaving}
+                                  title="Cancel Edit"
+                                  style={{ padding: '6px 10px', background: '#e2e8f0', color: '#475569', border: 'none', borderRadius: '6px', cursor: 'pointer' }}
                                 >
-                                  <X size={15} />
+                                  <X size={14} />
                                 </button>
                               </div>
                             ) : (
-                              <button
-                                type="button"
+                              <button 
+                                className="action-btn edit" 
                                 onClick={() => handleStartEditRow(student)}
-                                className="action-btn edit"
-                                title="Edit status and remarks"
-                                style={{
-                                  background: 'none',
-                                  border: '1px solid #e2e8f0',
-                                  borderRadius: '6px',
-                                  padding: '5px 10px',
-                                  color: '#5F3568',
-                                  cursor: 'pointer',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '4px',
-                                  fontSize: '12.5px',
-                                  fontWeight: 600
-                                }}
+                                title="Edit Status & Remarks"
+                                style={{ padding: '6px 12px', background: '#f1f5f9', color: '#5F3568', border: '1px solid #cbd5e1', borderRadius: '6px', cursor: 'pointer', fontSize: '12px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                               >
-                                <Edit3 size={14} /> Edit
+                                <Edit3 size={13} /> Edit
                               </button>
                             )}
                           </td>
@@ -582,19 +741,13 @@ export default function ManageAttendance() {
                     })
                   ) : (
                     <tr>
-                      <td colSpan={5} style={{ textAlign: 'center', padding: '32px', color: '#64748b' }}>
-                        No matching students found for "{appliedSearch}".
+                      <td colSpan={5} style={{ textAlign: 'center', padding: '36px', color: '#64748b' }}>
+                        No student attendance records found. Click <strong>"Load Data"</strong> to fetch student records.
                       </td>
                     </tr>
                   )}
                 </tbody>
               </table>
-            </div>
-          ) : (
-            <div style={{ textAlign: 'center', padding: '64px', backgroundColor: '#fff', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
-              <Users size={48} color="#cbd5e1" style={{ marginBottom: '16px' }} />
-              <h3 style={{ color: '#475569', marginBottom: '8px' }}>No Attendance Records Found</h3>
-              <p style={{ color: '#94a3b8' }}>Select a date and class, then click "Load Records" to view student attendance.</p>
             </div>
           )}
         </>

@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react'
-import { BookOpen, Clock, CheckCircle2, Filter, Calendar, Plus, X, FileText, Download, ArrowLeft, RefreshCw, Trash2 } from 'lucide-react'
+import { BookOpen, Clock, CheckCircle2, Filter, Calendar, Plus, X, FileText, Download, ArrowLeft, RefreshCw, Trash2, Search } from 'lucide-react'
 
 import { getAllAcademicYears } from '../../utils/academicYear'
-import { getAllClasses, getAllSubjects } from '../../utils/classesAndSubjects'
+import { getAllClasses, getAllSubjects, getSubjectsByClassId } from '../../utils/classesAndSubjects'
 import { getAllTeachers } from '../../utils/teacher'
 import { getStudentsByClass, getAllStudents } from '../../utils/student'
 import {
@@ -25,21 +25,35 @@ const formatAyTitle = (ay: any) => {
 }
 
 export default function ManageAssignments() {
+  const [_rawAssignments, setRawAssignments] = useState<AssignmentItem[]>([])
+
   const [assignmentsList, setAssignmentsList] = useState<AssignmentItem[]>([])
   const [loading, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
 
   // Dynamic Options from Database APIs
   const [academicYears, setAcademicYears] = useState<{ id: number; title: string }[]>([])
+  const [allRawClasses, setAllRawClasses] = useState<any[]>([])
   const [classes, setClasses] = useState<{ id: number; name: string }[]>([])
   const [subjects, setSubjects] = useState<{ id: number; name: string }[]>([])
+  const [allSubjects, setAllSubjects] = useState<{ id: number; name: string }[]>([])
   const [teachers, setTeachers] = useState<{ id: number; name: string }[]>([])
   const [students, setStudents] = useState<any[]>([])
 
-  // Filter States
-  const [selectedAcademicYear, setSelectedAcademicYear] = useState('All')
-  const [selectedClass, setSelectedClass] = useState('All')
-  const [selectedSubject, setSelectedSubject] = useState('All')
+  // Top Filter Selection State (Filter Assignment Records)
+  const [selectedAcademicYearId, setSelectedAcademicYearId] = useState<string | number>('All')
+  const [selectedClassId, setSelectedClassId] = useState<string | number>('All')
+  const [selectedSubjectId, setSelectedSubjectId] = useState<string | number>('All')
+  const [hasLoadedData, setHasLoadedData] = useState<boolean>(false)
+
+  // Applied Filters state (Activated on "Load Data" click)
+  const [appliedAcademicYearTitle, setAppliedAcademicYearTitle] = useState<string>('All')
+  const [appliedClassName, setAppliedClassName] = useState<string>('All')
+  const [appliedSubjectName, setAppliedSubjectName] = useState<string>('All')
+
+  // Table Search & Status Filter state (Next to Search button)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [appliedSearch, setAppliedSearch] = useState('')
   const [selectedStatus, setSelectedStatus] = useState('All')
 
   // Navigation & View States
@@ -57,7 +71,7 @@ export default function ManageAssignments() {
   const [newDueDate, setNewDueDate] = useState('')
   const [creating, setCreating] = useState(false)
 
-  // Load all dynamic data from APIs
+  // Initial Load of Option Lists & Assignments from APIs
   const loadData = async () => {
     setLoading(true)
     setError(null)
@@ -83,6 +97,7 @@ export default function ManageAssignments() {
         const clsRes = await getAllClasses()
         const clsData = clsRes.data || clsRes.message || clsRes
         if (Array.isArray(clsData)) {
+          setAllRawClasses(clsData)
           loadedClasses = clsData.map((c: any) => ({
             id: Number(c.id),
             name: c.class_name || c.name || `Class ${c.id}`
@@ -93,7 +108,7 @@ export default function ManageAssignments() {
         console.warn('Could not fetch classes:', e)
       }
 
-      // 3. Load Subjects
+      // 3. Load All Subjects
       try {
         const subRes = await getAllSubjects()
         const subData = subRes.data || subRes.message || subRes
@@ -102,6 +117,7 @@ export default function ManageAssignments() {
             id: Number(s.id),
             name: s.name || s.subject_name || `Subject ${s.id}`
           }))
+          setAllSubjects(mapped)
           setSubjects(mapped)
         }
       } catch (e) {
@@ -141,9 +157,10 @@ export default function ManageAssignments() {
         console.warn('Could not fetch students:', e)
       }
 
-      // 6. Load Assignments List & sync totalStudents with real student count for that class!
-      const rawAssignments = await getAssignments()
-      const synced = await Promise.all(rawAssignments.map(async (a) => {
+      // 6. Load Assignments List
+      const fetchedAssignments = await getAssignments()
+      setRawAssignments(fetchedAssignments)
+      const synced = await Promise.all(fetchedAssignments.map(async (a) => {
         const matchedClassObj = loadedClasses.find(c => c.name === a.class)
         let exactCount = 0
         if (matchedClassObj?.id) {
@@ -175,13 +192,106 @@ export default function ManageAssignments() {
     loadData()
   }, [])
 
-  // Filtered assignments
+  // Cascading Filter 1: Academic Year Change -> Filter Classes
+  const handleAcademicYearFilterChange = (ayIdStr: string) => {
+    setSelectedAcademicYearId(ayIdStr)
+    setSelectedClassId('All')
+    setSelectedSubjectId('All')
+
+    if (ayIdStr === 'All' || !ayIdStr) {
+      const mapped = allRawClasses.map((c: any) => ({
+        id: Number(c.id),
+        name: c.class_name || c.name || `Class ${c.id}`
+      }))
+      setClasses(mapped)
+      setSubjects(allSubjects)
+      return
+    }
+
+    const selAyObj = academicYears.find(a => String(a.id) === String(ayIdStr))
+    const selAyTitle = selAyObj?.title || ''
+
+    const filtered = allRawClasses.filter((c: any) => {
+      if (c.academic_year_id && String(c.academic_year_id) === String(ayIdStr)) return true
+      if (c.academic_year && String(c.academic_year) === String(ayIdStr)) return true
+      if (c.academic_year_title && c.academic_year_title === selAyTitle) return true
+      if (c.academic_year && c.academic_year === selAyTitle) return true
+      return false
+    })
+
+    const targetList = filtered.length > 0 ? filtered : allRawClasses
+    const mapped = targetList.map((c: any) => ({
+      id: Number(c.id),
+      name: c.class_name || c.name || `Class ${c.id}`
+    }))
+    setClasses(mapped)
+    setSubjects(allSubjects)
+  }
+
+  // Cascading Filter 2: Class Change -> Fetch/Filter Subjects for Class
+  const handleClassFilterChange = async (clsIdStr: string) => {
+    setSelectedClassId(clsIdStr)
+    setSelectedSubjectId('All')
+
+    if (clsIdStr === 'All' || !clsIdStr) {
+      setSubjects(allSubjects)
+      return
+    }
+
+    try {
+      const subRes = await getSubjectsByClassId(clsIdStr)
+      const subData = subRes.data || subRes.message || (Array.isArray(subRes) ? subRes : [])
+      if (Array.isArray(subData) && subData.length > 0) {
+        const mapped = subData.map((s: any) => ({
+          id: Number(s.class_section_subject_id || s.subject_id || s.id),
+          name: s.subject_name || s.name || s.subjectName || `Subject ${s.id}`
+        }))
+        setSubjects(mapped)
+        return
+      }
+    } catch (e) {
+      console.warn(`Could not fetch subjects for class ${clsIdStr}:`, e)
+    }
+
+    setSubjects(allSubjects)
+  }
+
+  // Handle "Load Data" Click
+  const handleLoadDataClick = () => {
+    const ayObj = academicYears.find(a => String(a.id) === String(selectedAcademicYearId))
+    const clsObj = classes.find(c => String(c.id) === String(selectedClassId))
+    const subObj = subjects.find(s => String(s.id) === String(selectedSubjectId))
+
+    setAppliedAcademicYearTitle(selectedAcademicYearId === 'All' ? 'All' : (ayObj?.title || String(selectedAcademicYearId)))
+    setAppliedClassName(selectedClassId === 'All' ? 'All' : (clsObj?.name || String(selectedClassId)))
+    setAppliedSubjectName(selectedSubjectId === 'All' ? 'All' : (subObj?.name || String(selectedSubjectId)))
+    setHasLoadedData(true)
+  }
+
+  // Handle Table Search Submission
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    setAppliedSearch(searchQuery.trim())
+  }
+
+  // Filtered Assignments List
   const filteredAssignments = assignmentsList.filter(a => {
-    const ayMatch = selectedAcademicYear === 'All' || a.academicYear === selectedAcademicYear
-    const classMatch = selectedClass === 'All' || a.class === selectedClass
-    const subjectMatch = selectedSubject === 'All' || a.subject === selectedSubject
+    // 1. Top Filter Bar Criteria (Applied on "Load Data")
+    const ayMatch = appliedAcademicYearTitle === 'All' || a.academicYear === appliedAcademicYearTitle
+    const classMatch = appliedClassName === 'All' || a.class === appliedClassName
+    const subjectMatch = appliedSubjectName === 'All' || a.subject === appliedSubjectName
+
+    // 2. Table Control Criteria (Search & Status)
     const statusMatch = selectedStatus === 'All' || a.status === selectedStatus
-    return ayMatch && classMatch && subjectMatch && statusMatch
+    let searchMatch = true
+    if (appliedSearch) {
+      const searchLower = appliedSearch.toLowerCase()
+      const titleMatch = a.title ? a.title.toLowerCase().includes(searchLower) : false
+      const teacherMatch = a.teacher ? a.teacher.toLowerCase().includes(searchLower) : false
+      searchMatch = titleMatch || teacherMatch
+    }
+
+    return ayMatch && classMatch && subjectMatch && statusMatch && searchMatch
   })
 
   // KPI Calculations
@@ -208,7 +318,6 @@ export default function ManageAssignments() {
       const selectedClassObj = classes.find(c => c.name === newClass)
       const selectedClassId = selectedClassObj?.id
 
-      // Query real backend API for exact student count in this class!
       let classStudentsCount = 0
       if (selectedClassId) {
         const classStds = await getStudentsByClass(selectedClassId)
@@ -246,7 +355,6 @@ export default function ManageAssignments() {
     }
   }
 
-
   // Reset Create Modal Form
   const handleOpenCreateModal = () => {
     setNewTitle('')
@@ -270,7 +378,7 @@ export default function ManageAssignments() {
     }
   }
 
-  // Get student submissions list for selected assignment based on real enrolled students!
+  // Get student submissions list for selected assignment
   const getSubmissionsForAssignment = (assignment: AssignmentItem): StudentSubmissionItem[] => {
     const classObj = classes.find(c => c.name === assignment.class)
     const classId = classObj?.id
@@ -286,7 +394,6 @@ export default function ManageAssignments() {
           : (s.name || `Student ${s.id}`)
         const rollNo = s.roll_no || s.rollNo || String(idx + 1).padStart(3, '0')
         
-        // 50% submissions simulation for demonstration
         const isSubmitted = (idx % 2 === 0)
         return {
           id: Number(s.id || idx + 1),
@@ -300,7 +407,6 @@ export default function ManageAssignments() {
       })
     }
 
-    // Default fallback if no students registered yet
     return []
   }
 
@@ -348,58 +454,121 @@ export default function ManageAssignments() {
             </div>
           </div>
 
-          {/* Dynamic Filter Section Card */}
+          {/* Filter Assignment Records Section (Cascading Filter Bar) */}
           <div className="assignments-filters-card">
             <div className="assignments-filters-header">
               <Filter size={16} className="assignments-filter-icon" />
               <span>Filter Assignment Records</span>
             </div>
-            <div className="assignments-filters-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+            <div className="assignments-filters-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)', alignItems: 'flex-end', gap: '16px' }}>
               <div className="assignments-filter-group">
                 <label className="assignments-filter-label">Academic Year</label>
-                <select className="assignments-filter-select" value={selectedAcademicYear} onChange={e => setSelectedAcademicYear(e.target.value)}>
+                <select 
+                  className="assignments-filter-select" 
+                  value={selectedAcademicYearId} 
+                  onChange={e => handleAcademicYearFilterChange(e.target.value)}
+                >
                   <option value="All">All Years</option>
                   {academicYears.map(ay => (
-                    <option key={ay.id} value={ay.title}>{ay.title}</option>
+                    <option key={ay.id} value={ay.id}>{ay.title}</option>
                   ))}
                 </select>
               </div>
 
               <div className="assignments-filter-group">
                 <label className="assignments-filter-label">Class</label>
-                <select className="assignments-filter-select" value={selectedClass} onChange={e => setSelectedClass(e.target.value)}>
+                <select 
+                  className="assignments-filter-select" 
+                  value={selectedClassId} 
+                  onChange={e => handleClassFilterChange(e.target.value)}
+                >
                   <option value="All">All Classes</option>
                   {classes.map(c => (
-                    <option key={c.id} value={c.name}>{c.name}</option>
+                    <option key={c.id} value={c.id}>{c.name}</option>
                   ))}
                 </select>
               </div>
 
               <div className="assignments-filter-group">
                 <label className="assignments-filter-label">Subject</label>
-                <select className="assignments-filter-select" value={selectedSubject} onChange={e => setSelectedSubject(e.target.value)}>
+                <select 
+                  className="assignments-filter-select" 
+                  value={selectedSubjectId} 
+                  onChange={e => setSelectedSubjectId(e.target.value)}
+                >
                   <option value="All">All Subjects</option>
                   {subjects.map(s => (
-                    <option key={s.id} value={s.name}>{s.name}</option>
+                    <option key={s.id} value={s.id}>{s.name}</option>
                   ))}
                 </select>
               </div>
 
-              <div className="assignments-filter-group">
-                <label className="assignments-filter-label">Status</label>
-                <select className="assignments-filter-select" value={selectedStatus} onChange={e => setSelectedStatus(e.target.value)}>
-                  <option value="All">All Status</option>
-                  <option value="Active">Active</option>
-                  <option value="Completed">Completed</option>
-                  <option value="Overdue">Overdue</option>
-                </select>
-              </div>
+              <button 
+                type="button"
+                className="assignments-create-btn"
+                onClick={handleLoadDataClick}
+                style={{ height: '42px', width: '100%', justifyContent: 'center', fontSize: '13.5px' }}
+              >
+                Load Data
+              </button>
             </div>
           </div>
 
           {/* Main Data Table */}
           <div className="assignments-table-card">
-            {loading ? (
+            {/* Table Header Controls Row: Title on Left, Search + Status Dropdown on Right */}
+            <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
+              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: '#1e293b' }}>
+                Assignment Records
+              </h3>
+
+              <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                <form onSubmit={handleSearchSubmit} className="search-form-group" style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                  <div className="search-wrapper" style={{ position: 'relative', width: '280px' }}>
+                    <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af' }} />
+                    <input 
+                      type="text" 
+                      placeholder="Search assignment title..." 
+                      value={searchQuery}
+                      onChange={e => {
+                        setSearchQuery(e.target.value)
+                        setAppliedSearch(e.target.value)
+                      }}
+                      style={{ width: '100%', padding: '8px 12px 8px 36px', borderRadius: '8px', border: '1px solid #cbd5e1', outline: 'none', fontSize: '13.5px' }}
+                    />
+                  </div>
+                  <button type="submit" className="search-submit-btn" style={{ padding: '8.5px 16px', borderRadius: '8px', background: '#5F3568', color: '#fff', border: 'none', fontWeight: 600, fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <Search size={14} /> Search
+                  </button>
+                </form>
+
+                {/* Status Dropdown on the Right Side, Next to Search Button */}
+                <div className="assignments-filter-group" style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                  <span className="assignments-filter-label" style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>Status</span>
+                  <select 
+                    className="assignments-filter-select" 
+                    value={selectedStatus} 
+                    onChange={e => setSelectedStatus(e.target.value)}
+                    style={{ background: '#f8fafc', borderColor: '#cbd5e1', fontWeight: 600, padding: '7.5px 12px', fontSize: '13px', borderRadius: '8px' }}
+                  >
+                    <option value="All">All Status</option>
+                    <option value="Active">Active</option>
+                    <option value="Completed">Completed</option>
+                    <option value="Overdue">Overdue</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {!hasLoadedData ? (
+              <div style={{ textAlign: 'center', padding: '56px 24px', background: '#fff', borderRadius: '12px' }}>
+                <BookOpen size={36} style={{ color: '#5F3568', marginBottom: '12px', opacity: 0.8 }} />
+                <h3 style={{ margin: '0 0 8px 0', fontSize: '16px', color: '#1e293b' }}>Filter Assignment Records</h3>
+                <p style={{ margin: 0, fontSize: '13.5px', color: '#64748b' }}>
+                  Select Academic Year, Class, and Subject, then click <strong>"Load Data"</strong> to view assignments.
+                </p>
+              </div>
+            ) : loading ? (
               <div style={{ textAlign: 'center', padding: '48px', background: '#fff', borderRadius: '12px' }}>
                 <RefreshCw size={28} className="animate-spin" style={{ color: 'var(--primary-color)', marginBottom: '12px' }} />
                 <p>Loading assignments from database...</p>
@@ -535,7 +704,6 @@ export default function ManageAssignments() {
                   </div>
                 </div>
 
-
                 <div style={{ background: '#f8fafc', padding: '12px 20px', borderRadius: '10px', border: '1px solid #e2e8f0', textAlign: 'right' }}>
                   <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>Total Submissions</div>
                   <div style={{ fontSize: '20px', fontWeight: 800, color: '#5F3568' }}>
@@ -624,7 +792,7 @@ export default function ManageAssignments() {
         )
       )}
 
-      {/* ===== CREATE ASSIGNMENT MODAL (DYNAMIC DATABASE OPTIONS) ===== */}
+      {/* ===== CREATE ASSIGNMENT MODAL ===== */}
       {showCreateModal && (
         <div className="layout-modal-overlay" onClick={() => setShowCreateModal(false)}>
           <div className="layout-modal-card" style={{ maxWidth: '580px', borderRadius: '14px', overflow: 'hidden' }} onClick={e => e.stopPropagation()}>
@@ -672,7 +840,7 @@ export default function ManageAssignments() {
                     <label className="assignments-filter-label">Subject *</label>
                     <select className="assignments-filter-select" value={newSubject} onChange={e => setNewSubject(e.target.value)} required>
                       <option value="">Select Subject</option>
-                      {subjects.map(s => (
+                      {allSubjects.map(s => (
                         <option key={s.id} value={s.name}>{s.name}</option>
                       ))}
                     </select>
@@ -760,40 +928,20 @@ export default function ManageAssignments() {
               </button>
             </div>
 
-            <div className="layout-modal-body" style={{ padding: '24px', background: '#f1f5f9' }}>
-              <div style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '10px', padding: '24px', minHeight: '260px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxShadow: '0 4px 12px rgba(0, 0, 0, 0.05)' }}>
+            <div className="layout-modal-body" style={{ padding: '24px', background: '#f8fafc' }}>
+              <div style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '10px', padding: '40px 24px', textAlign: 'center', minHeight: '260px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '14px' }}>
+                <FileText size={56} style={{ color: '#5F3568' }} />
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #e2e8f0', paddingBottom: '12px', marginBottom: '16px' }}>
-                    <div>
-                      <strong style={{ fontSize: '15px', color: '#1e293b' }}>{selectedAssignment.title}</strong>
-                      <div style={{ fontSize: '12.5px', color: '#64748b', marginTop: '2px' }}>Class: {selectedAssignment.class} • Subject: {selectedAssignment.subject}</div>
-                    </div>
-                    <span style={{ fontSize: '11.5px', background: '#e0f2fe', color: '#0284c7', padding: '4px 8px', borderRadius: '6px', fontWeight: 700, height: 'fit-content' }}>
-                      PDF Attachment
-                    </span>
-                  </div>
-
-                  <p style={{ fontSize: '13px', color: '#475569', lineHeight: 1.6 }}>
-                    This document was submitted by student <strong>{viewingPdfStudent.studentName}</strong> on <em>{viewingPdfStudent.submittedDate}</em>.
-                  </p>
+                  <h4 style={{ margin: '0 0 6px 0', fontSize: '16px', color: '#1e293b' }}>{viewingPdfStudent.fileName}</h4>
+                  <p style={{ margin: 0, fontSize: '13px', color: '#64748b' }}>Submitted on {viewingPdfStudent.submittedDate}</p>
                 </div>
-
-                <div style={{ background: '#f8fafc', border: '1px border-dashed #cbd5e1', borderRadius: '8px', padding: '14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '20px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <FileText size={24} style={{ color: '#5F3568' }} />
-                    <div>
-                      <div style={{ fontWeight: 600, fontSize: '13.5px', color: '#1e293b' }}>{viewingPdfStudent.fileName}</div>
-                      <div style={{ fontSize: '11.5px', color: '#64748b' }}>Format: PDF</div>
-                    </div>
-                  </div>
-                  <a
-                    href="#"
-                    onClick={(e) => { e.preventDefault(); alert(`Downloading ${viewingPdfStudent.fileName}...`); }}
-                    style={{ background: '#5F3568', color: '#ffffff', padding: '7px 14px', borderRadius: '6px', fontSize: '12.5px', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '6px' }}
-                  >
-                    <Download size={14} /> Download PDF
-                  </a>
-                </div>
+                <a
+                  href="#"
+                  onClick={(e) => { e.preventDefault(); alert(`Downloading ${viewingPdfStudent.fileName}...`); }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '8px 20px', borderRadius: '8px', background: '#5F3568', color: '#ffffff', textDecoration: 'none', fontWeight: 600, fontSize: '13.5px', marginTop: '8px' }}
+                >
+                  <Download size={15} /> Download Submission
+                </a>
               </div>
             </div>
 
@@ -801,9 +949,9 @@ export default function ManageAssignments() {
               <button 
                 type="button"
                 onClick={() => setViewingPdfStudent(null)}
-                style={{ padding: '8px 18px', borderRadius: '8px', fontSize: '13.5px', fontWeight: 600, border: '1px solid #cbd5e1', background: '#ffffff', color: '#475569', cursor: 'pointer' }}
+                style={{ padding: '8px 20px', borderRadius: '8px', fontSize: '13.5px', fontWeight: 600, border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', cursor: 'pointer' }}
               >
-                Back to Submissions
+                Close
               </button>
             </div>
           </div>

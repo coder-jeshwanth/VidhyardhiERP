@@ -1,7 +1,6 @@
 package com.vidhyardhi.backend.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.vidhyardhi.backend.enums.AttendanceStatus;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -32,7 +31,7 @@ public class AttendanceRequest {
         private Long studentId;
 
         @JsonProperty("status")
-        private AttendanceStatus status;
+        private Boolean status;
 
         @JsonProperty("remarks")
         private String remarks;
@@ -42,8 +41,8 @@ public class AttendanceRequest {
         public Long getStudentId() { return studentId; }
         public void setStudentId(Long studentId) { this.studentId = studentId; }
 
-        public AttendanceStatus getStatus() { return status; }
-        public void setStatus(AttendanceStatus status) { this.status = status; }
+        public Boolean getStatus() { return status; }
+        public void setStatus(Boolean status) { this.status = status; }
 
         public String getRemarks() { return remarks; }
         public void setRemarks(String remarks) { this.remarks = remarks; }

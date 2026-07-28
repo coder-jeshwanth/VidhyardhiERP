@@ -1,6 +1,5 @@
 package com.vidhyardhi.backend.entity;
 
-import com.vidhyardhi.backend.enums.AttendanceStatus;
 import jakarta.persistence.*;
 
 @Entity
@@ -19,16 +18,15 @@ public class StudentAttendance {
     @JoinColumn(name = "student_id", nullable = false, foreignKey = @ForeignKey(name = "fk_detail_student"))
     private Student student;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "attendance_status", nullable = false)
-    private AttendanceStatus status;
+    private Boolean status;
 
     @Column(name = "remarks")
     private String remarks;
 
     public StudentAttendance() {}
 
-    public StudentAttendance(Attendance attendance, Student student, AttendanceStatus status, String remarks) {
+    public StudentAttendance(Attendance attendance, Student student, Boolean status, String remarks) {
         this.attendance = attendance;
         this.student = student;
         this.status = status;
@@ -44,8 +42,8 @@ public class StudentAttendance {
     public Student getStudent() { return student; }
     public void setStudent(Student student) { this.student = student; }
 
-    public AttendanceStatus getStatus() { return status; }
-    public void setStatus(AttendanceStatus status) { this.status = status; }
+    public Boolean getStatus() { return status; }
+    public void setStatus(Boolean status) { this.status = status; }
 
     public String getRemarks() { return remarks; }
     public void setRemarks(String remarks) { this.remarks = remarks; }

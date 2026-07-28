@@ -36,12 +36,6 @@ public class TimetableService {
     @Autowired
     private ClassSectionSubjectRepository classSectionSubjectRepository;
 
-    @Autowired
-    private SubjectRepository subjectRepository;
-
-    @Autowired
-    private TeacherSubjectMappingRepository teacherSubjectMappingRepository;
-
     @Transactional
     public ApiResponse createTimePeriod(TimePeriodRequest request) {
         AcademicYear academicYear = academicYearRepository.findById(request.getAcademicYearId())
@@ -160,33 +154,8 @@ public class TimetableService {
 
         ClassSectionSubject css = null;
         if (request.getClassSectionSubjectId() != null) {
-            Long reqId = request.getClassSectionSubjectId();
-            css = classSectionSubjectRepository.findById(reqId).orElse(null);
-
-            if (css == null) {
-                List<ClassSectionSubject> classSubjects = classSectionSubjectRepository.findBySchoolClassId(schoolClass.getId());
-                for (ClassSectionSubject candidate : classSubjects) {
-                    if (candidate.getSubject() != null && candidate.getSubject().getId().equals(reqId)) {
-                        css = candidate;
-                        break;
-                    }
-                }
-            }
-
-            if (css == null) {
-                Optional<Subject> subOpt = subjectRepository.findById(reqId);
-                if (subOpt.isPresent()) {
-                    css = new ClassSectionSubject();
-                    css.setSchoolClass(schoolClass);
-                    css.setSubject(subOpt.get());
-                    css.setIsActive(true);
-                    css = classSectionSubjectRepository.save(css);
-                } else if (!classSectionSubjectRepository.findBySchoolClassId(schoolClass.getId()).isEmpty()) {
-                    css = classSectionSubjectRepository.findBySchoolClassId(schoolClass.getId()).get(0);
-                } else {
-                    throw new AssessmentException(404, "ClassSectionSubject not found for ID: " + reqId);
-                }
-            }
+            css = classSectionSubjectRepository.findById(request.getClassSectionSubjectId())
+                    .orElseThrow(() -> new AssessmentException(404, "ClassSectionSubject not found"));
         }
 
         // Find existing slot or create new
@@ -225,7 +194,7 @@ public class TimetableService {
             sectionName = cs.getSectionName();
         }
 
-        List<TimePeriod> periods = timePeriodRepository.findBySchoolClassIdOrderByStartTimeAsc(classId);
+        List<TimePeriod> periods = timePeriodRepository.findBySchoolClassIdOrderBySequenceOrderAsc(classId);
         List<TimetableSlot> slots = timetableSlotRepository.findByClassAndOptionalSection(classId, sectionId);
 
         // Map slots by period_id and day
@@ -259,63 +228,13 @@ public class TimetableService {
                             subjectId = css.getSubject().getId();
                             subjectName = css.getSubject().getSubjectName();
                         }
-
-                        Teacher t = null;
-
-                        // 1. Query teacher_subject_mapping directly for css.getId()
-                        List<TeacherSubjectMapping> tsmList = teacherSubjectMappingRepository.findByClassSectionSubjectId(css.getId());
-                        if (tsmList != null && !tsmList.isEmpty()) {
-                            for (TeacherSubjectMapping tsm : tsmList) {
-                                if (tsm.getTeacher() != null) {
-                                    t = tsm.getTeacher();
-                                    break;
-                                }
-                            }
-                        }
-
-                        // 2. Query all ClassSectionSubjects matching (schoolClass.getId(), subjectId)
-                        if (t == null && subjectId != null && schoolClass != null) {
-                            List<ClassSectionSubject> allCss = classSectionSubjectRepository.findBySchoolClassId(schoolClass.getId());
-                            List<ClassSectionSubject> matchingCss = new ArrayList<>();
-                            for (ClassSectionSubject c : allCss) {
-                                if (c.getSubject() != null && c.getSubject().getId().equals(subjectId)) {
-                                    matchingCss.add(c);
-                                }
-                            }
-                            if (!matchingCss.isEmpty()) {
-                                List<TeacherSubjectMapping> allTsm = teacherSubjectMappingRepository.findByClassSectionSubjectIn(matchingCss);
-                                if (allTsm != null && !allTsm.isEmpty()) {
-                                    for (TeacherSubjectMapping tsm : allTsm) {
-                                        if (tsm.getTeacher() != null) {
-                                            t = tsm.getTeacher();
-                                            break;
-                                        }
-                                    }
-                                }
-                                if (t == null) {
-                                    for (ClassSectionSubject c : matchingCss) {
-                                        if (c.getTeacher() != null) {
-                                            t = c.getTeacher();
-                                            break;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        // 3. Fallback: check css.getTeacher() directly
-                        if (t == null && css.getTeacher() != null) {
-                            t = css.getTeacher();
-                        }
-
-                        // 4. Extract Teacher ID and Full Name
-                        if (t != null) {
+                        if (css.getTeacher() != null) {
+                            Teacher t = css.getTeacher();
                             teacherId = t.getId();
                             if (t.getUser() != null) {
                                 User u = t.getUser();
-                                String fName = u.getFirstName() != null ? u.getFirstName().trim() : "";
-                                String lName = u.getLastName() != null ? u.getLastName().trim() : "";
-                                teacherName = (fName + " " + lName).trim();
+                                teacherName = (u.getFirstName() != null ? u.getFirstName() : "") + " " + (u.getLastName() != null ? u.getLastName() : "");
+                                teacherName = teacherName.trim();
                             }
                         }
                     }

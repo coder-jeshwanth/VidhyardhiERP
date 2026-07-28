@@ -10,8 +10,7 @@ import java.util.Optional;
 
 @Repository
 public interface MapAssessmentMarksRepository extends JpaRepository<MapAssessmentMarks, Long> {
-
-    Optional<MapAssessmentMarks> findByAssessmentIdAndSchoolClassIdAndStudentIdAndClassSectionSubjectId(Long assessmentId, Long classId, Long studentId, Long cssId);
+    Optional<MapAssessmentMarks> findByAssessmentIdAndSchoolClassIdAndStudentIdAndSubjectId(Long assessmentId, Long classId, Long studentId, Long subjectId);
 
     List<MapAssessmentMarks> findByStudentId(Long studentId);
 
@@ -19,13 +18,13 @@ public interface MapAssessmentMarksRepository extends JpaRepository<MapAssessmen
 
     List<MapAssessmentMarks> findBySchoolClassId(Long classId);
 
-    List<MapAssessmentMarks> findByClassSectionSubjectId(Long cssId);
+    List<MapAssessmentMarks> findBySubjectId(Long subjectId);
 
     @Query("SELECT m FROM MapAssessmentMarks m WHERE " +
            "(:studentId IS NULL OR m.student.id = :studentId) AND " +
            "(:assessmentId IS NULL OR m.assessment.id = :assessmentId) AND " +
            "(:classId IS NULL OR m.schoolClass.id = :classId) AND " +
-           "(:subjectId IS NULL OR (m.classSectionSubject IS NOT NULL AND (m.classSectionSubject.id = :subjectId OR (m.classSectionSubject.subject IS NOT NULL AND m.classSectionSubject.subject.id = :subjectId))))")
+           "(:subjectId IS NULL OR m.subject.id = :subjectId)")
     List<MapAssessmentMarks> findByFilters(
         @Param("studentId") Long studentId,
         @Param("assessmentId") Long assessmentId,
@@ -33,3 +32,4 @@ public interface MapAssessmentMarksRepository extends JpaRepository<MapAssessmen
         @Param("subjectId") Long subjectId
     );
 }
+

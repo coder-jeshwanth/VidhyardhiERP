@@ -32,13 +32,7 @@ public class AttendanceRequest {
         private Long studentId;
 
         @JsonProperty("status")
-        private Object status;
-
-        @JsonProperty("present")
-        private Boolean present;
-
-        @JsonProperty("absent")
-        private Boolean absent;
+        private AttendanceStatus status;
 
         @JsonProperty("remarks")
         private String remarks;
@@ -48,30 +42,8 @@ public class AttendanceRequest {
         public Long getStudentId() { return studentId; }
         public void setStudentId(Long studentId) { this.studentId = studentId; }
 
-        public Object getStatus() { return status; }
-        public void setStatus(Object status) { this.status = status; }
-
-        public Boolean getPresent() { return present; }
-        public void setPresent(Boolean present) { this.present = present; }
-
-        public Boolean getAbsent() { return absent; }
-        public void setAbsent(Boolean absent) { this.absent = absent; }
-
-        public Boolean getStatusAsBoolean() {
-            if (present != null) return present;
-            if (absent != null) return !absent;
-            if (status == null) return true;
-            if (status instanceof Boolean) return (Boolean) status;
-            if (status instanceof Number) return ((Number) status).intValue() != 0;
-            String str = status.toString().trim();
-            if ("1".equals(str) || "true".equalsIgnoreCase(str) || "present".equalsIgnoreCase(str)) {
-                return true;
-            }
-            if ("0".equals(str) || "false".equalsIgnoreCase(str) || "absent".equalsIgnoreCase(str)) {
-                return false;
-            }
-            return true;
-        }
+        public AttendanceStatus getStatus() { return status; }
+        public void setStatus(AttendanceStatus status) { this.status = status; }
 
         public String getRemarks() { return remarks; }
         public void setRemarks(String remarks) { this.remarks = remarks; }

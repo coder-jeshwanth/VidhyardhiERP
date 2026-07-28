@@ -7,7 +7,6 @@ import java.util.List;
 
 @Repository
 public interface TimePeriodRepository extends JpaRepository<TimePeriod, Long> {
-    List<TimePeriod> findBySchoolClassIdOrderByStartTimeAsc(Long classId);
     List<TimePeriod> findBySchoolClassIdOrderBySequenceOrderAsc(Long classId);
     List<TimePeriod> findBySchoolClassIdAndAcademicYearIdOrderBySequenceOrderAsc(Long classId, Long academicYearId);
 }

@@ -20,6 +20,7 @@ export default function ManageAttendance() {
   const [classesList, setClassesList] = useState<{ id: number; name: string }[]>([
     { id: 27, name: '1st Standard' }
   ])
+
   const [searchQuery, setSearchQuery] = useState('')
   const [appliedSearch, setAppliedSearch] = useState('')
 
@@ -29,7 +30,6 @@ export default function ManageAttendance() {
 
   const [overviewData, setOverviewData] = useState<AttendanceOverviewData | null>(null)
   const [historyData, setHistoryData] = useState<AttendanceHistoryItem[]>([])
-
 
   // Row-level Inline Edit State
   const [editingStudentId, setEditingStudentId] = useState<number | null>(null)
@@ -82,12 +82,12 @@ export default function ManageAttendance() {
       } catch (e) {
         console.warn('Could not fetch classes list:', e)
       }
-
-
     }
 
     initClasses()
   }, [])
+
+
 
   useEffect(() => {
     if (selectedDate) {
@@ -299,62 +299,76 @@ export default function ManageAttendance() {
 
       {activeTab === 'overview' ? (
         /* SCHOOL OVERVIEW TAB */
-        loading ? (
-          <div style={{ textAlign: 'center', padding: '48px', background: '#fff', borderRadius: '12px' }}>
-            <RefreshCw size={28} className="animate-spin" style={{ color: 'var(--primary-color)', marginBottom: '12px' }} />
-            <p>Loading attendance overview from API...</p>
+        <>
+          <div className="filters-bar" style={{ display: 'flex', gap: '16px', alignItems: 'center', marginBottom: '16px' }}>
+            <div className="filter-group">
+              <span className="filter-label">Date</span>
+              <input 
+                type="date" 
+                className="filter-input" 
+                value={selectedDate}
+                onChange={e => setSelectedDate(e.target.value)}
+              />
+            </div>
           </div>
-        ) : error ? (
-          <div style={{ padding: '24px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '12px', textAlign: 'center' }}>
-            <p style={{ color: '#dc2626', margin: 0 }}>{error}</p>
-            <button className="load-btn" onClick={() => loadOverview(selectedDate)} style={{ marginTop: '12px' }}>Retry</button>
-          </div>
-        ) : (
-          <div className="attendance-table-wrapper">
-            <table className="attendance-table">
-              <thead>
-                <tr>
-                  <th>Class / Standard</th>
-                  <th>Total Students</th>
-                  <th>Present</th>
-                  <th>Absent</th>
-                  <th>Attendance %</th>
-                </tr>
-              </thead>
-              <tbody>
-                {classBreakdown.map(cls => {
-                  const absent = cls.absent_count ?? (cls.total_students - cls.present_count)
-                  const percentage = cls.attendance_percentage ?? (cls.total_students > 0 ? Math.round((cls.present_count / cls.total_students) * 100) : 0)
-                  let barClass = ''
-                  if (percentage < 85) barClass = 'danger'
-                  else if (percentage < 95) barClass = 'warning'
 
-                  return (
-                    <tr 
-                      key={cls.class_id} 
-                      className="clickable-class-row"
-                      onClick={() => handleRowClick(cls.class_id)}
-                      title="Click to view detailed student attendance"
-                    >
-                      <td className="class-name-cell">{cls.class_name}</td>
-                      <td>{cls.total_students}</td>
-                      <td style={{ color: '#16a34a', fontWeight: 600 }}>{cls.present_count}</td>
-                      <td style={{ color: '#dc2626', fontWeight: 600 }}>{absent}</td>
-                      <td style={{ width: '28%' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                          <span style={{ fontWeight: 600 }}>{percentage}%</span>
-                        </div>
-                        <div className="progress-bar-container">
-                          <div className={`progress-bar-fill ${barClass}`} style={{ width: `${percentage}%` }}></div>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        )
+          {loading ? (
+            <div style={{ textAlign: 'center', padding: '48px', background: '#fff', borderRadius: '12px' }}>
+              <RefreshCw size={28} className="animate-spin" style={{ color: 'var(--primary-color)', marginBottom: '12px' }} />
+              <p>Loading attendance overview from API...</p>
+            </div>
+          ) : error ? (
+            <div style={{ padding: '24px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '12px', textAlign: 'center' }}>
+              <p style={{ color: '#dc2626', margin: 0 }}>{error}</p>
+              <button className="load-btn" onClick={() => loadOverview(selectedDate)} style={{ marginTop: '12px' }}>Retry</button>
+            </div>
+          ) : (
+            <div className="attendance-table-wrapper">
+              <table className="attendance-table">
+                <thead>
+                  <tr>
+                    <th>Class / Standard</th>
+                    <th>Total Students</th>
+                    <th>Present</th>
+                    <th>Absent</th>
+                    <th>Attendance %</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {classBreakdown.map(cls => {
+                    const absent = cls.absent_count ?? (cls.total_students - cls.present_count)
+                    const percentage = cls.attendance_percentage ?? (cls.total_students > 0 ? Math.round((cls.present_count / cls.total_students) * 100) : 0)
+                    let barClass = ''
+                    if (percentage < 85) barClass = 'danger'
+                    else if (percentage < 95) barClass = 'warning'
+
+                    return (
+                      <tr 
+                        key={cls.class_id} 
+                        className="clickable-class-row"
+                        onClick={() => handleRowClick(cls.class_id)}
+                        title="Click to view detailed student attendance"
+                      >
+                        <td className="class-name-cell">{cls.class_name}</td>
+                        <td>{cls.total_students}</td>
+                        <td style={{ color: '#16a34a', fontWeight: 600 }}>{cls.present_count}</td>
+                        <td style={{ color: '#dc2626', fontWeight: 600 }}>{absent}</td>
+                        <td style={{ width: '28%' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                            <span style={{ fontWeight: 600 }}>{percentage}%</span>
+                          </div>
+                          <div className="progress-bar-container">
+                            <div className={`progress-bar-fill ${barClass}`} style={{ width: `${percentage}%` }}></div>
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
       ) : (
         /* DETAILED RECORD TAB */
         <>
@@ -382,6 +396,8 @@ export default function ManageAttendance() {
               Load Records
             </button>
           </div>
+
+
 
           {historyLoading ? (
             <div style={{ textAlign: 'center', padding: '48px', background: '#fff', borderRadius: '12px' }}>

@@ -13,9 +13,20 @@ import {
 } from '../../utils/timetable'
 import { getAllClasses, getAllSubjects } from '../../utils/classesAndSubjects'
 import { getAllTeachers } from '../../utils/teacher'
+import { getAllAcademicYears } from '../../utils/academicYear'
 import '../../styles/admin/Timetable.css'
 
 const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+
+const formatAyTitle = (ay: any) => {
+  if (ay.title) return ay.title
+  if (ay.from_timestamp && ay.to_timestamp) {
+    const fromYr = new Date(ay.from_timestamp).getFullYear()
+    const toYr = new Date(ay.to_timestamp).getFullYear()
+    if (!isNaN(fromYr) && !isNaN(toYr)) return `${fromYr}-${toYr}`
+  }
+  return `Academic Year ${ay.id}`
+}
 
 const defaultPeriodsTemplate: PeriodItem[] = [
   { period_id: 1, period_name: 'Period I', start_time: '09:15:00', end_time: '09:55:00', is_break: false, sequence_order: 1 },
@@ -59,15 +70,17 @@ const fmtTimeDisplay = (timeStr: string) => {
 }
 
 export default function ManageTimetable() {
-  const [classesList, setClassesList] = useState<{ id: number; name: string }[]>([
-    { id: 27, name: '1st Standard' }
-  ])
+  const [academicYearsList, setAcademicYearsList] = useState<{ id: number; title: string }[]>([])
+  const [selectedAcademicYearId, setSelectedAcademicYearId] = useState<number | string>('')
+  const [allRawClasses, setAllRawClasses] = useState<any[]>([])
+  const [classesList, setClassesList] = useState<{ id: number; name: string }[]>([])
   const [subjectsList, setSubjectsList] = useState<{ id: number; name: string }[]>([])
   const [teachersMap, setTeachersMap] = useState<Record<string, string>>({})
 
-  const [selectedClassId, setSelectedClassId] = useState<number>(27)
+  const [selectedClassId, setSelectedClassId] = useState<number>(0)
+  const [hasLoadedData, setHasLoadedData] = useState<boolean>(false)
   const [isEditMode, setIsEditMode] = useState(false)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const [gridData, setGridData] = useState<GridData | null>(null)
@@ -87,12 +100,116 @@ export default function ManageTimetable() {
   const [periodFormIsBreak, setPeriodFormIsBreak] = useState(false)
   const [savingPeriod, setSavingPeriod] = useState(false)
 
-  // Fetch class_section_subject_id mappings for the selected class
+  // Initial load options
+  useEffect(() => {
+    async function initOptions() {
+      try {
+        const ayRes = await getAllAcademicYears()
+        const ayData = ayRes.data || ayRes.message || (Array.isArray(ayRes) ? ayRes : [])
+        if (Array.isArray(ayData) && ayData.length > 0) {
+          const mapped = ayData.map((ay: any) => ({
+            id: Number(ay.id),
+            title: formatAyTitle(ay)
+          }))
+          setAcademicYearsList(mapped)
+          setSelectedAcademicYearId(mapped[0].id)
+        }
+      } catch (e) {
+        console.warn('Could not fetch academic years list:', e)
+      }
+
+      try {
+        const clsRes = await getAllClasses()
+        const clsData = clsRes.data || clsRes.message || clsRes
+        if (Array.isArray(clsData)) {
+          setAllRawClasses(clsData)
+        }
+      } catch (e) {
+        console.warn('Could not fetch classes list:', e)
+      }
+
+      try {
+        const tchRes = await getAllTeachers()
+        const tchData = tchRes.teachers || tchRes.data || tchRes.message || (Array.isArray(tchRes) ? tchRes : [])
+        if (Array.isArray(tchData)) {
+          const map: Record<string, string> = {}
+          tchData.forEach((t: any) => {
+            const fName = (t.first_name || t.firstName || '').trim()
+            const lName = (t.last_name || t.lastName || '').trim()
+            const teacherName = (fName || lName) ? `${fName} ${lName}`.trim() : (t.name || t.full_name || '')
+
+            if (teacherName) {
+              if (Array.isArray(t.school_class)) {
+                t.school_class.forEach((sc: any) => {
+                  if (sc.subject_name) map[sc.subject_name.toLowerCase().trim()] = teacherName
+                  if (sc.class_section_subject_id) map[String(sc.class_section_subject_id)] = teacherName
+                })
+              }
+              if (Array.isArray(t.assignments)) {
+                t.assignments.forEach((a: any) => {
+                  const sName = a.subjectName || a.subject_name
+                  if (sName) map[sName.toLowerCase().trim()] = teacherName
+                  if (a.subjectId || a.class_section_subject_id) map[String(a.subjectId || a.class_section_subject_id)] = teacherName
+                })
+              }
+              if (t.subject_name) map[t.subject_name.toLowerCase().trim()] = teacherName
+              if (t.subject) map[String(t.subject).toLowerCase().trim()] = teacherName
+            }
+          })
+          if (Object.keys(map).length > 0) {
+            setTeachersMap(map)
+          }
+        }
+      } catch (e) {
+        console.warn('Could not fetch teachers list:', e)
+      }
+    }
+
+    initOptions()
+  }, [])
+
+  // Filter classes dynamically whenever selectedAcademicYearId or allRawClasses change!
+  useEffect(() => {
+    if (!selectedAcademicYearId || allRawClasses.length === 0) {
+      setClassesList([])
+      setSelectedClassId(0)
+      setGridData(null)
+      return
+    }
+
+    const selAyObj = academicYearsList.find(a => String(a.id) === String(selectedAcademicYearId))
+    const selAyTitle = selAyObj?.title || ''
+
+    const filtered = allRawClasses.filter((c: any) => {
+      if (c.academic_year_id && String(c.academic_year_id) === String(selectedAcademicYearId)) return true
+      if (c.academic_year && String(c.academic_year) === String(selectedAcademicYearId)) return true
+      if (c.academic_year_title && c.academic_year_title === selAyTitle) return true
+      if (c.academic_year && c.academic_year === selAyTitle) return true
+      return false
+    })
+
+    if (filtered.length > 0) {
+      const mapped = filtered.map((c: any) => ({
+        id: Number(c.id),
+        name: c.class_name || c.name || `Class ${c.id}`
+      }))
+      setClassesList(mapped)
+      setSelectedClassId(mapped[0].id)
+    } else {
+      setClassesList([])
+      setSelectedClassId(0)
+    }
+
+    // Reset gridData until user clicks "Load Data"
+    setGridData(null)
+    setHasLoadedData(false)
+    setError(null)
+  }, [selectedAcademicYearId, allRawClasses])
+
+  // Fetch subjects mapping for a class
   const fetchSubjectsForClass = async (classId: number, currentGrid?: GridData | null) => {
     try {
       const subMap = new Map<number, string>()
-
-      // 1. Extract class_section_subject_id from gridData periods
       const activeGrid = currentGrid || gridData
       if (activeGrid?.periods) {
         activeGrid.periods.forEach(p => {
@@ -107,11 +224,8 @@ export default function ManageTimetable() {
         })
       }
 
-      // 2. Fetch class_section_subject_id from getAllClasses() database response
-      const clsRes = await getAllClasses()
-      const clsData = clsRes.data || clsRes.message || clsRes
-      if (Array.isArray(clsData)) {
-        const foundCls = clsData.find((c: any) => Number(c.id) === Number(classId))
+      if (allRawClasses.length > 0) {
+        const foundCls = allRawClasses.find((c: any) => Number(c.id) === Number(classId))
         if (foundCls) {
           const subArr = foundCls.class_section_subjects || foundCls.subjects || foundCls.class_subjects
           if (Array.isArray(subArr)) {
@@ -126,7 +240,6 @@ export default function ManageTimetable() {
         }
       }
 
-      // 3. Fallback to public subjects mapped with base 140 if no custom mappings found
       if (subMap.size === 0) {
         const subRes = await getAllSubjects()
         const subData = subRes.data || subRes.message || subRes
@@ -145,106 +258,36 @@ export default function ManageTimetable() {
         setSelectedSubjectId(mapped[0].id)
       }
     } catch (e) {
-      console.warn('Could not fetch class_section_subject_id list:', e)
+      console.warn('Could not fetch class subjects list:', e)
     }
   }
 
-  // Initial load options & timetable grid
-  useEffect(() => {
-    async function initOptions() {
-      try {
-        const clsRes = await getAllClasses()
-        const clsData = clsRes.data || clsRes.message || clsRes
-        if (Array.isArray(clsData) && clsData.length > 0) {
-          const mapped = clsData.map((c: any) => ({
-            id: Number(c.id),
-            name: c.class_name || c.name || `Class ${c.id}`
-          }))
-          setClassesList(mapped)
-          const firstId = mapped[0].id
-          setSelectedClassId(firstId)
-        }
-      } catch (e) {
-        console.warn('Could not fetch classes list:', e)
-      }
-
-      try {
-        const tchRes = await getAllTeachers()
-        const tchData = tchRes.teachers || tchRes.data || tchRes.message || (Array.isArray(tchRes) ? tchRes : [])
-        if (Array.isArray(tchData)) {
-          const map: Record<string, string> = {}
-          tchData.forEach((t: any) => {
-            const fName = (t.first_name || t.firstName || '').trim()
-            const lName = (t.last_name || t.lastName || '').trim()
-            const teacherName = (fName || lName) ? `${fName} ${lName}`.trim() : (t.name || t.full_name || '')
-
-            if (teacherName) {
-              // 1. Check school_class array from backend
-              if (Array.isArray(t.school_class)) {
-                t.school_class.forEach((sc: any) => {
-                  if (sc.subject_name) {
-                    map[sc.subject_name.toLowerCase().trim()] = teacherName
-                  }
-                  if (sc.class_section_subject_id) {
-                    map[String(sc.class_section_subject_id)] = teacherName
-                  }
-                })
-              }
-              // 2. Check assignments array
-              if (Array.isArray(t.assignments)) {
-                t.assignments.forEach((a: any) => {
-                  const sName = a.subjectName || a.subject_name
-                  if (sName) map[sName.toLowerCase().trim()] = teacherName
-                  if (a.subjectId || a.class_section_subject_id) {
-                    map[String(a.subjectId || a.class_section_subject_id)] = teacherName
-                  }
-                })
-              }
-              // 3. Direct subject properties
-              if (t.subject_name) map[t.subject_name.toLowerCase().trim()] = teacherName
-              if (t.subject) map[String(t.subject).toLowerCase().trim()] = teacherName
-            }
-          })
-          if (Object.keys(map).length > 0) {
-            setTeachersMap(map)
-          }
-        }
-      } catch (e) {
-        console.warn('Could not fetch teachers list:', e)
-      }
-
+  // Explicit Load Data handler
+  const handleLoadData = async () => {
+    if (!selectedClassId || selectedClassId === 0) {
+      setHasLoadedData(true)
+      setGridData(null)
+      setError('No classes available for the selected academic year.')
+      return
     }
 
-    initOptions()
-  }, [])
-
-  useEffect(() => {
-    if (selectedClassId) {
-      fetchSubjectsForClass(selectedClassId)
-    }
-  }, [selectedClassId])
-
-  // Fetch timetable grid whenever selectedClassId changes
-  const fetchGrid = async (classId: number) => {
     setLoading(true)
     setError(null)
+    setHasLoadedData(true)
+
     try {
-      const data = await getTimetableGrid(classId)
+      const data = await getTimetableGrid(selectedClassId)
       setGridData(data)
-      fetchSubjectsForClass(classId, data)
+      await fetchSubjectsForClass(selectedClassId, data)
     } catch (err: any) {
       console.error('Error fetching timetable grid:', err)
-      setError(err.message || 'Failed to fetch timetable grid')
+      setError(err.message || 'Failed to fetch timetable grid for this class')
+      setGridData(null)
     } finally {
       setLoading(false)
     }
   }
 
-  useEffect(() => {
-    if (selectedClassId) {
-      fetchGrid(selectedClassId)
-    }
-  }, [selectedClassId])
 
   // Handle slot cell click
   const handleCellClick = (day: string, period: PeriodItem) => {
@@ -266,7 +309,7 @@ export default function ManageTimetable() {
       }
       await assignSlot(payload)
       setShowSlotModal(false)
-      await fetchGrid(selectedClassId)
+      await handleLoadData()
     } catch (err: any) {
       alert(err.message || 'Failed to assign slot')
     } finally {
@@ -279,7 +322,7 @@ export default function ManageTimetable() {
     if (!window.confirm('Are you sure you want to remove this timetable slot?')) return
     try {
       await deleteSlot(slotId)
-      await fetchGrid(selectedClassId)
+      await handleLoadData()
     } catch (err: any) {
       alert(err.message || 'Failed to delete slot')
     }
@@ -342,7 +385,7 @@ export default function ManageTimetable() {
         })
       }
       setShowPeriodModal(false)
-      await fetchGrid(selectedClassId)
+      await handleLoadData()
     } catch (err: any) {
       alert(err.message || 'Failed to save period')
     } finally {
@@ -354,11 +397,12 @@ export default function ManageTimetable() {
     if (!window.confirm('Are you sure you want to delete this period?')) return
     try {
       await deletePeriod(pId)
-      await fetchGrid(selectedClassId)
+      await handleLoadData()
     } catch (err: any) {
       alert(err.message || 'Failed to delete period')
     }
   }
+
 
   // Active periods list from gridData or default fallback
   const displayPeriods: PeriodItem[] = gridData?.periods && gridData.periods.length > 0
@@ -376,16 +420,48 @@ export default function ManageTimetable() {
             </p>
           )}
         </div>
-        <div className="manage-timetable-controls">
+        <div className="manage-timetable-controls" style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
+          {/* 1. Academic Year Select */}
+          {academicYearsList.length > 0 && (
+            <div className="class-selector-wrapper">
+              <select
+                className="custom-select"
+                value={selectedAcademicYearId}
+                onChange={(e) => setSelectedAcademicYearId(e.target.value ? Number(e.target.value) : '')}
+                style={{ background: '#f8fafc', borderColor: '#cbd5e1', fontWeight: 600 }}
+              >
+                {academicYearsList.map(ay => (
+                  <option key={ay.id} value={ay.id}>{ay.title}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* 2. Filtered Class Select */}
           <div className="class-selector-wrapper">
             <select
               className="custom-select"
               value={selectedClassId}
               onChange={(e) => setSelectedClassId(Number(e.target.value))}
+              disabled={classesList.length === 0}
             >
-              {classesList.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+              {classesList.length > 0 ? (
+                classesList.map(c => <option key={c.id} value={c.id}>{c.name}</option>)
+              ) : (
+                <option value={0}>-- No Classes in Selected Academic Year --</option>
+              )}
             </select>
           </div>
+
+          {/* 3. Load Data Button */}
+          <button
+            className="edit-mode-btn"
+            onClick={handleLoadData}
+            style={{ background: 'var(--primary-color)', borderColor: 'var(--primary-color)', color: '#ffffff', fontWeight: 700 }}
+          >
+            Load Data
+          </button>
+
           {isEditMode && (
             <button
               className="edit-mode-btn"
@@ -395,6 +471,7 @@ export default function ManageTimetable() {
               <Plus size={16} /> Add Period
             </button>
           )}
+
           <button
             className={`edit-mode-btn ${isEditMode ? 'active' : ''}`}
             onClick={() => setIsEditMode(!isEditMode)}
@@ -404,17 +481,28 @@ export default function ManageTimetable() {
         </div>
       </div>
 
-      {loading ? (
+      {!hasLoadedData ? (
+        <div style={{ textAlign: 'center', padding: '56px 24px', background: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', margin: '20px 0' }}>
+          <Clock size={36} style={{ color: 'var(--primary-color)', marginBottom: '12px', opacity: 0.8 }} />
+          <h3 style={{ margin: '0 0 8px 0', fontSize: '16px', color: '#1e293b' }}>School Timetable Schedule</h3>
+          <p style={{ margin: 0, fontSize: '13.5px', color: '#64748b' }}>
+            Select an Academic Year and Class above, then click <strong>"Load Data"</strong> to view or edit the timetable schedule.
+          </p>
+        </div>
+      ) : loading ? (
         <div style={{ textAlign: 'center', padding: '48px', background: '#fff', borderRadius: '12px' }}>
           <RefreshCw size={28} className="animate-spin" style={{ color: 'var(--primary-color)', marginBottom: '12px' }} />
           <p>Loading timetable grid from API...</p>
         </div>
-      ) : error ? (
-        <div style={{ padding: '24px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '12px', textAlign: 'center' }}>
-          <p style={{ color: '#dc2626', margin: 0 }}>{error}</p>
-          <button className="edit-mode-btn" onClick={() => fetchGrid(selectedClassId)} style={{ marginTop: '12px' }}>Retry</button>
+      ) : error || selectedClassId === 0 ? (
+        <div style={{ padding: '36px 24px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '12px', textAlign: 'center', margin: '20px 0' }}>
+          <p style={{ color: '#dc2626', margin: '0 0 12px 0', fontWeight: 600, fontSize: '14.5px' }}>
+            {error || 'No classes found for the selected academic year.'}
+          </p>
+          <button className="edit-mode-btn" onClick={handleLoadData} style={{ marginTop: '4px' }}>Retry Load Data</button>
         </div>
       ) : (
+
         <div className="timetable-grid-wrapper">
           <table className="timetable-grid">
             <thead>

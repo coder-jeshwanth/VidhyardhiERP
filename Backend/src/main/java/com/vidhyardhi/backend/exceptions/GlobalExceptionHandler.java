@@ -25,6 +25,26 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(response, HttpStatus.valueOf(ex.getStatusCode()));
     }
 
+    @ExceptionHandler(AttendanceException.class)
+    public ResponseEntity<ApiResponse> handleAttendanceException(AttendanceException ex) {
+        ApiResponse response = new ApiResponse(ex.getStatusCode(), ex.getMessage());
+        return new ResponseEntity<>(response, HttpStatus.valueOf(ex.getStatusCode()));
+    }
+
+    @ExceptionHandler(org.springframework.web.bind.MissingServletRequestParameterException.class)
+    public ResponseEntity<ApiResponse> handleMissingParams(org.springframework.web.bind.MissingServletRequestParameterException ex) {
+        String errorMessage = "Required parameter '" + ex.getParameterName() + "' is missing";
+        ApiResponse response = new ApiResponse(400, errorMessage);
+        return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiResponse> handleTypeMismatch(org.springframework.web.method.annotation.MethodArgumentTypeMismatchException ex) {
+        String errorMessage = "Parameter '" + ex.getName() + "' should be of type " + ex.getRequiredType().getSimpleName();
+        ApiResponse response = new ApiResponse(400, errorMessage);
+        return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse> handleGeneralException(Exception ex) {
         ApiResponse response = new ApiResponse(500, ex.getMessage());

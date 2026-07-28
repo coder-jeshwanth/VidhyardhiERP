@@ -3,6 +3,7 @@ package com.vidhyardhi.backend.controller;
 
 import com.vidhyardhi.backend.dto.ApiResponse;
 import com.vidhyardhi.backend.dto.AttendanceRequest;
+import com.vidhyardhi.backend.dto.UpdateStudentAttendanceRequest;
 import com.vidhyardhi.backend.service.AttendanceService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -42,6 +43,22 @@ public class AttendanceController {
     public ResponseEntity<ApiResponse> getOverview(
             @RequestParam(value = "date", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         ApiResponse response = attendanceService.getOverview(date);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
+    @GetMapping("/timetable-overview")
+    public ResponseEntity<ApiResponse> getTimetableAttendanceOverview(
+            @RequestParam("academicYearId") Long academicYearId,
+            @RequestParam("classId") Long classId,
+            @RequestParam("classSectionSubjectId") Long classSectionSubjectId,
+            @RequestParam("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        ApiResponse response = attendanceService.getTimetableAttendanceOverview(academicYearId, classId, classSectionSubjectId, date);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
+    @PutMapping("/student-status")
+    public ResponseEntity<ApiResponse> updateStudentAttendanceStatus(@RequestBody UpdateStudentAttendanceRequest request) {
+        ApiResponse response = attendanceService.updateStudentAttendanceStatus(request);
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
 }

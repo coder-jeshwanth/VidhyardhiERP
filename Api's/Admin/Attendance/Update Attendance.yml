@@ -12,12 +12,12 @@ http:
       {
         "records":[{
             "student_id": 3,
-            "status": "Absent",
+            "status": false,
             "remarks": "Late entry"
           },
       {
           "student_id": 5,
-          "status": "Absent",
+          "status": false,
           "remarks": "Sick leave"
         }]
         

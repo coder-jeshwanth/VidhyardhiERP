@@ -35,6 +35,20 @@ export const updateStudent = async (id: number | string, payload: any): Promise<
   return data;
 };
 
+export const getStudentsByClass = async (classId: number | string): Promise<any> => {
+  try {
+    const response = await authenticatedFetch(`/api/v1/admin/student/class/${classId}`);
+    const data = await response.json();
+    if (!response.ok) {
+      return [];
+    }
+    return data.students || data.data || data.message || (Array.isArray(data) ? data : []);
+  } catch (e) {
+    console.warn(`Could not fetch students for class ${classId}:`, e);
+    return [];
+  }
+};
+
 export const deleteStudent = async (id: number | string): Promise<any> => {
   const response = await authenticatedFetch(`/api/v1/admin/student/id/${id}`, {
     method: 'DELETE',
@@ -45,3 +59,5 @@ export const deleteStudent = async (id: number | string): Promise<any> => {
   }
   return data;
 };
+
+

@@ -5,23 +5,20 @@ info:
 
 http:
   method: GET
-  url: http://localhost:8081/api/v1/attendance/timetable-overview?classId=
+  url: http://localhost:8081/api/v1/attendance/timetable-overview?academicYearId=1&classId=1&classSectionSubjectId=5&date=2026-07-26
   params:
     - name: academicYearId
       value: "1"
       type: query
-      disabled: true
     - name: classId
-      value: ""
+      value: "1"
       type: query
     - name: classSectionSubjectId
-      value: ""
+      value: "5"
       type: query
-      disabled: true
     - name: date
-      value: ""
+      value: 2026-07-26
       type: query
-      disabled: true
   auth:
     type: bearer
     token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJ2aW5heXVub2ZmaWNpYWwyMDAzQGdtYWlsLmNvbSIsInJvbGUiOiJBZG1pbiIsImlhdCI6MTc4NDkxMDg5NywiZXhwIjoyMTAwMjcwODk3fQ.CsWJbz8pE7bTNbbp9TleKIeNv01Bi7P-3IUaDqlhR9AOwj_zS-9bbPqPJRnYCHY5UF_bJaJqiLmHzG0Gx5vH_Q

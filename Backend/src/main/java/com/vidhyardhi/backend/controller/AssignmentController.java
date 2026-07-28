@@ -31,7 +31,6 @@ public class AssignmentController {
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
 
-
     @PutMapping("/id/{id}")
     public ResponseEntity<ApiResponse> updateAssignment(
             @PathVariable("id") Long id,

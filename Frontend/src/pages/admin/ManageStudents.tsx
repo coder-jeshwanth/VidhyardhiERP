@@ -19,7 +19,7 @@ import {
 } from 'lucide-react'
 import { getAllStudents, createStudent, updateStudent, deleteStudent } from '../../utils/student'
 import { getAllClasses, getClassSummaryByAcademicYear } from '../../utils/classesAndSubjects'
-import { getAllAcademicYears } from '../../utils/academicYear'
+import { getAllAcademicYears, getCurrentAcademicYear } from '../../utils/academicYear'
 import '../../styles/admin/ManageUsers.css'
 import '../../styles/admin/Teachers.css'
 
@@ -475,6 +475,20 @@ export default function ManageStudents() {
             return { id: Number(ay.id), label }
           })
           setAcademicYearsList(mapped)
+          const currentYear = getCurrentAcademicYear(data)
+          if (currentYear) {
+            const mappedCurrent = mapped.find(m => m.id === Number(currentYear.id || currentYear.academic_year_id))
+            if (mappedCurrent) {
+              setSelectedAcademicYear(String(mappedCurrent.id))
+              setPromoteFromAcademicYear(Number(mappedCurrent.id))
+              const nextAy = mapped.find(m => m.id !== Number(mappedCurrent.id))
+              if (nextAy) {
+                setPromoteToAcademicYear(Number(nextAy.id))
+              } else {
+                setPromoteToAcademicYear(Number(mappedCurrent.id))
+              }
+            }
+          }
         }
       } catch (err) {
         console.error('Failed to fetch academic years for students page:', err)

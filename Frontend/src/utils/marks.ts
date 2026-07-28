@@ -12,6 +12,7 @@ export interface MarkItem {
   subject_id: number;
   subject_name: string;
   obtained_marks: number;
+  max_marks?: number;
   grade?: string;
 }
 
@@ -94,4 +95,86 @@ export const deleteMark = async (id: number | string): Promise<any> => {
     throw new Error(data.message || 'Failed to delete mark');
   }
   return data;
+};
+
+export interface AssessmentGradeDetail {
+  id: number
+  grade_name: string
+  from_num: number
+  to_num: number
+  grade_description?: string
+}
+
+export interface FilterStudentsResult {
+  students: MarkItem[]
+  grades: AssessmentGradeDetail[]
+}
+
+export const fetchStudentsWithMarksFilter = async (
+  academicYearId?: number | string,
+  classId?: number | string,
+  subjectId?: number | string,
+  assessmentId?: number | string
+): Promise<FilterStudentsResult> => {
+  const queryParams = new URLSearchParams();
+  if (academicYearId) queryParams.append('academicYearId', String(academicYearId));
+  if (classId) queryParams.append('classId', String(classId));
+  if (subjectId) queryParams.append('subjectId', String(subjectId));
+  if (assessmentId) queryParams.append('assessmentId', String(assessmentId));
+
+  const response = await authenticatedFetch(`/api/v1/admin/marks/fetch-students?${queryParams.toString()}`);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch student marks');
+  }
+
+  const payload = data.data || data;
+  if (Array.isArray(payload)) {
+    return { students: payload, grades: [] };
+  }
+  return {
+    students: payload.students || [],
+    grades: payload.grades || []
+  };
+};
+
+export interface StudentReportSubjectItem {
+  subject_id: number
+  subject_name: string
+  obtained_marks: number | null
+  max_marks: number
+  grade: string
+}
+
+export interface StudentReportAssessmentItem {
+  assessment_id: number
+  assessment_name: string
+  total_obtained_marks: number
+  total_max_marks: number
+  subjects: StudentReportSubjectItem[]
+}
+
+export interface StudentReportCardData {
+  student_id: number
+  student_name: string
+  roll_no: string
+  class_name: string
+  academic_year: string
+  assessments: StudentReportAssessmentItem[]
+}
+
+export const fetchStudentReportCards = async (
+  academicYearId?: number | string,
+  classId?: number | string
+): Promise<StudentReportCardData[]> => {
+  const queryParams = new URLSearchParams();
+  if (academicYearId) queryParams.append('academicYearId', String(academicYearId));
+  if (classId) queryParams.append('classId', String(classId));
+
+  const response = await authenticatedFetch(`/api/v1/admin/marks/student-reports?${queryParams.toString()}`);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch student report cards');
+  }
+  return data.data || data || [];
 };

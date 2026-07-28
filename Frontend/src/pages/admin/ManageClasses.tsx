@@ -17,7 +17,7 @@ import {
   ChevronLeft,
   ChevronRight
 } from 'lucide-react'
-import { getAllAcademicYears } from '../../utils/academicYear'
+import { getAllAcademicYears, getCurrentAcademicYear } from '../../utils/academicYear'
 import { getAllSubjects, getAllClasses, createClass, updateClass, deleteClass, createSubject } from '../../utils/classesAndSubjects'
 import { getAllTeachers } from '../../utils/teacher'
 import { getAllStudents } from '../../utils/student'
@@ -407,6 +407,14 @@ export default function ManageClasses() {
           return { id: Number(ay.id), title }
         })
         setAcademicYearsList(mappedAy)
+        const currentYear = getCurrentAcademicYear(ayData)
+        if (currentYear) {
+          const mappedCurrent = mappedAy.find(m => m.id === Number(currentYear.id || currentYear.academic_year_id))
+          if (mappedCurrent) {
+            setAcademicYearFilter(String(mappedCurrent.id))
+            setAcademicYearId(mappedCurrent.id)
+          }
+        }
       }
 
       // 2. Fetch Teachers from Database

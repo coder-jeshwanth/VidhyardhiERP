@@ -90,11 +90,11 @@ public class TeacherMarksService {
 
         // Find existing marks or create
         Optional<MapAssessmentMarks> existing = mapAssessmentMarksRepository
-                .findByAssessmentIdAndSchoolClassIdAndStudentIdAndSubjectId(
+                .findByAssessmentIdAndSchoolClassIdAndStudentIdAndClassSectionSubjectId(
                         assessment.getId(),
                         schoolClass.getId(),
                         student.getId(),
-                        subject.getId()
+                        css.getId()
                 );
 
         MapAssessmentMarks marks;
@@ -106,7 +106,7 @@ public class TeacherMarksService {
                     assessment,
                     schoolClass,
                     student,
-                    subject,
+                    css,
                     request.getObtainedMarks()
             );
         }

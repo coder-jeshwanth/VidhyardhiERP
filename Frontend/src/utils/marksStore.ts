@@ -5,6 +5,7 @@
 
 export interface StudentMarkEntry {
   id: number
+  markId?: number
   rollNo: string
   name: string
   marks: string // numeric string, '' means not entered

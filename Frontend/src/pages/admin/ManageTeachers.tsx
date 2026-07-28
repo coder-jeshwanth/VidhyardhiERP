@@ -16,7 +16,7 @@ import {
   ChevronRight
 } from 'lucide-react'
 import { getAllTeachers, createTeacher, updateTeacher, deleteTeacher } from '../../utils/teacher'
-import { getAllAcademicYears } from '../../utils/academicYear'
+import { getAllAcademicYears, getCurrentAcademicYear } from '../../utils/academicYear'
 import { getClassSummaryByAcademicYear, getSubjectsByClassId } from '../../utils/classesAndSubjects'
 import '../../styles/admin/ManageUsers.css'
 import '../../styles/admin/Teachers.css'
@@ -241,10 +241,23 @@ export default function ManageTeachers() {
           return { id: Number(ay.id), title }
         })
         setAcademicYearsList(mappedAy)
-        if (mappedAy.length > 0) {
-          const initialAyId = mappedAy[0].id
+        
+        let initialAyId = mappedAy.length > 0 ? mappedAy[0].id : null
+        let targetAyId = mappedAy.length > 1 ? mappedAy[1].id : initialAyId
+        
+        const currentYear = getCurrentAcademicYear(list)
+        if (currentYear) {
+          const mappedCurrent = mappedAy.find(m => m.id === Number(currentYear.id || currentYear.academic_year_id))
+          if (mappedCurrent) {
+            setSelectedAcademicYearId(String(mappedCurrent.id))
+            setAcademicYearId(mappedCurrent.id)
+            initialAyId = mappedCurrent.id
+          }
+        }
+        
+        if (initialAyId !== null) {
           setPromoteFromAcademicYearId(initialAyId)
-          setPromoteTargetAcademicYearId(mappedAy[1]?.id || initialAyId)
+          setPromoteTargetAcademicYearId(targetAyId || initialAyId)
         }
       }
     } catch (err) {

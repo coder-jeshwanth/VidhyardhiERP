@@ -398,12 +398,14 @@
 .assessment-card {
   background-color: var(--white);
   border-radius: 14px;
-  padding: 22px;
+  padding: 24px;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
   border: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 20px;
+  min-height: 380px;
+  justify-content: space-between;
   transition: all 0.25s ease;
 }
 
@@ -499,15 +501,16 @@
 .assessment-classes-wrapper {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
 }
 
 .classes-title {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--text-light);
   text-transform: uppercase;
   letter-spacing: 0.5px;
+  margin-bottom: 4px;
 }
 
 .assessment-classes-pills {
@@ -529,16 +532,17 @@
 .grade-rules-preview {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
   border-top: 1px dashed var(--border-color);
-  padding-top: 12px;
+  padding-top: 16px;
 }
 
 .preview-title {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--text-light);
   text-transform: uppercase;
+  margin-bottom: 4px;
 }
 
 .grade-badges {
@@ -558,8 +562,8 @@
 
 .card-actions {
   display: flex;
-  gap: 10px;
-  margin-top: 4px;
+  gap: 12px;
+  margin-top: auto;
 }
 
 .card-action-btn {
@@ -703,24 +707,11 @@
   letter-spacing: 0.6px;
 }
 
-.hero-assessment-select {
-  padding: 12px 18px;
-  border-radius: 12px;
-  border: 1.5px solid rgba(95, 53, 104, 0.25);
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--primary-dark);
-  background-color: #faf5ff;
-  outline: none;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: 0 2px 8px rgba(95, 53, 104, 0.04);
-}
-
-.hero-assessment-select:focus {
-  border-color: var(--primary-color);
-  box-shadow: 0 0 0 3px rgba(95, 53, 104, 0.15);
-  background-color: var(--white);
+.hero-assessment-title {
+  margin: 4px 0 0 0;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--text-dark);
 }
 
 .assessment-hero-badges {

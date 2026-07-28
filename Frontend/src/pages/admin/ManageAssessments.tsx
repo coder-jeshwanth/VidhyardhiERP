@@ -19,7 +19,7 @@ import {
   ChevronRight,
   Lock
 } from 'lucide-react'
-import { getAllAcademicYears } from '../../utils/academicYear'
+import { getAllAcademicYears, getCurrentAcademicYear } from '../../utils/academicYear'
 import { getAllClasses, getClassSummaryByAcademicYear } from '../../utils/classesAndSubjects'
 import { createAssessment, updateAssessment, getAllAssessments, type AssessmentResponse, type UpdateAssessmentPayload, type UpdateAssessmentClass, type UpdateAssessmentSubject } from '../../utils/assessment'
 
@@ -218,7 +218,7 @@ const toAssessmentDef = (
         scheduledSubjectNames.add(subName)
 
         const existingSlot = existingClassTimetable?.scheduledSlots?.find(
-          s => s.id === slotId || s.subject === subName
+          s => (s.subject || '').trim().toLowerCase() === subName.toLowerCase() || s.id === slotId
         )
 
         const timeSlot: string = existingSlot
@@ -304,8 +304,9 @@ const buildAssessmentClassesPayload = (ass: AssessmentDef): UpdateAssessmentClas
     const subjectsPayload: UpdateAssessmentSubject[] = []
 
     cls.subjects.forEach(sub => {
+      const targetSubName = (sub.subject_name || '').trim().toLowerCase()
       const slot = timetable?.scheduledSlots.find(s => 
-        s.subject === sub.subject_name || s.id === String(sub.class_section_subject_id)
+        (s.subject || '').trim().toLowerCase() === targetSubName
       )
 
       if (slot && slot.subject && slot.date) {
@@ -386,6 +387,15 @@ export default function ManageAssessments() {
             return { id: Number(ay.id), title }
           })
           setAcademicYearsList(mapped)
+          const currentYear = getCurrentAcademicYear(list)
+          if (currentYear) {
+            const mappedCurrent = mapped.find(m => m.id === Number(currentYear.id || currentYear.academic_year_id))
+            if (mappedCurrent) {
+              setFilterAcademicYear(mappedCurrent.title)
+              setNewAcademicYear(mappedCurrent.title)
+              setNewAcademicYearId(mappedCurrent.id)
+            }
+          }
         }
       } catch (err) { console.warn('Error fetching academic years:', err) }
 
@@ -1004,7 +1014,7 @@ export default function ManageAssessments() {
               <span className="kpi-label">Total Assessments</span>
               <h3 className="kpi-value">{totalAssessments}</h3>
               <span className="kpi-subtext">
-                {filterAcademicYear === 'ALL' ? 'Active Academic Records' : filterAcademicYear}
+                {filterAcademicYear === 'ALL' ? '' : filterAcademicYear}
               </span>
             </div>
           </div>
@@ -1022,9 +1032,6 @@ export default function ManageAssessments() {
           <div className="kpi-content">
             <span className="kpi-label">Upcoming Exams</span>
             <h3 className="kpi-value">{activeAndUpcomingTotal}</h3>
-            <span className="kpi-subtext">
-              {upcomingAssessments} Upcoming · {ongoingAssessments} Ongoing
-            </span>
           </div>
         </div>
 
@@ -1036,7 +1043,6 @@ export default function ManageAssessments() {
           <div className="kpi-content">
             <span className="kpi-label">Completed Exams</span>
             <h3 className="kpi-value">{completedAssessments}</h3>
-            <span className="kpi-subtext">Evaluation Completed</span>
           </div>
         </div>
 
@@ -1204,23 +1210,9 @@ export default function ManageAssessments() {
                   <Award size={18} className="dropdown-hero-icon" />
                   <label className="hero-filter-label">Selected Assessment:</label>
                 </div>
-                <select 
-                  className="hero-assessment-select"
-                  value={filterAssessmentId}
-                  onChange={e => {
-                    setFilterAssessmentId(e.target.value)
-                    const ass = assessments.find(a => a.id === e.target.value)
-                    if (ass && ass.classes.length > 0) {
-                      setSelectedClassTab(ass.classes[0])
-                    }
-                  }}
-                >
-                  {assessments.map(a => (
-                    <option key={a.id} value={a.id}>
-                      {a.name} ({a.academicYear})
-                    </option>
-                  ))}
-                </select>
+                <h2 className="hero-assessment-title">
+                  {activeAssessment.name} ({activeAssessment.academicYear})
+                </h2>
               </div>
             </div>
 

@@ -11,8 +11,7 @@ import {
   type PeriodItem,
   type AssignSlotPayload
 } from '../../utils/timetable'
-import { getAllClasses, getAllSubjects } from '../../utils/classesAndSubjects'
-import { getAllTeachers } from '../../utils/teacher'
+import { getAllClasses, getAllSubjects, getSubjectsByClassId } from '../../utils/classesAndSubjects'
 import { getAllAcademicYears } from '../../utils/academicYear'
 import '../../styles/admin/Timetable.css'
 
@@ -84,6 +83,14 @@ export default function ManageTimetable() {
   const [error, setError] = useState<string | null>(null)
 
   const [gridData, setGridData] = useState<GridData | null>(null)
+  const [expandedSlotKeys, setExpandedSlotKeys] = useState<Record<string, boolean>>({})
+
+  const toggleExpandSlot = (slotKey: string) => {
+    setExpandedSlotKeys(prev => ({
+      ...prev,
+      [slotKey]: !prev[slotKey]
+    }))
+  }
 
   // Slot Assignment Modal State
   const [showSlotModal, setShowSlotModal] = useState(false)
@@ -127,42 +134,6 @@ export default function ManageTimetable() {
       } catch (e) {
         console.warn('Could not fetch classes list:', e)
       }
-
-      try {
-        const tchRes = await getAllTeachers()
-        const tchData = tchRes.teachers || tchRes.data || tchRes.message || (Array.isArray(tchRes) ? tchRes : [])
-        if (Array.isArray(tchData)) {
-          const map: Record<string, string> = {}
-          tchData.forEach((t: any) => {
-            const fName = (t.first_name || t.firstName || '').trim()
-            const lName = (t.last_name || t.lastName || '').trim()
-            const teacherName = (fName || lName) ? `${fName} ${lName}`.trim() : (t.name || t.full_name || '')
-
-            if (teacherName) {
-              if (Array.isArray(t.school_class)) {
-                t.school_class.forEach((sc: any) => {
-                  if (sc.subject_name) map[sc.subject_name.toLowerCase().trim()] = teacherName
-                  if (sc.class_section_subject_id) map[String(sc.class_section_subject_id)] = teacherName
-                })
-              }
-              if (Array.isArray(t.assignments)) {
-                t.assignments.forEach((a: any) => {
-                  const sName = a.subjectName || a.subject_name
-                  if (sName) map[sName.toLowerCase().trim()] = teacherName
-                  if (a.subjectId || a.class_section_subject_id) map[String(a.subjectId || a.class_section_subject_id)] = teacherName
-                })
-              }
-              if (t.subject_name) map[t.subject_name.toLowerCase().trim()] = teacherName
-              if (t.subject) map[String(t.subject).toLowerCase().trim()] = teacherName
-            }
-          })
-          if (Object.keys(map).length > 0) {
-            setTeachersMap(map)
-          }
-        }
-      } catch (e) {
-        console.warn('Could not fetch teachers list:', e)
-      }
     }
 
     initOptions()
@@ -194,11 +165,10 @@ export default function ManageTimetable() {
         name: c.class_name || c.name || `Class ${c.id}`
       }))
       setClassesList(mapped)
-      setSelectedClassId(mapped[0].id)
     } else {
       setClassesList([])
-      setSelectedClassId(0)
     }
+    setSelectedClassId(0)
 
     // Reset gridData until user clicks "Load Data"
     setGridData(null)
@@ -207,58 +177,64 @@ export default function ManageTimetable() {
   }, [selectedAcademicYearId, allRawClasses])
 
   // Fetch subjects mapping for a class
+  // Fetch subjects mapping specifically for the selected class
   const fetchSubjectsForClass = async (classId: number, currentGrid?: GridData | null) => {
     try {
-      const subMap = new Map<number, string>()
-      const activeGrid = currentGrid || gridData
-      if (activeGrid?.periods) {
-        activeGrid.periods.forEach(p => {
-          if (p.days) {
-            Object.values(p.days).forEach((slot: any) => {
-              const cssId = slot.class_section_subject_id || slot.id
-              if (cssId && slot.subject_name) {
-                subMap.set(Number(cssId), slot.subject_name)
-              }
-            })
-          }
-        })
+      let subList: { id: number; name: string }[] = []
+
+      // 1. Try fetching subjects assigned specifically to this class via getSubjectsByClassId API
+      try {
+        const res = await getSubjectsByClassId(classId)
+        const data = res.data || res.message || (Array.isArray(res) ? res : [])
+        if (Array.isArray(data) && data.length > 0) {
+          subList = data.map((s: any) => ({
+            id: Number(s.class_section_subject_id || s.subject_id || s.id),
+            name: s.subject_name || s.name || s.subjectName || `Subject ${s.id}`
+          }))
+        }
+      } catch (err) {
+        console.warn('Could not fetch subjects by class ID via API:', err)
       }
 
-      if (allRawClasses.length > 0) {
+      // 2. Fallback: check allRawClasses for class_section_subjects / subjects / class_subjects
+      if (subList.length === 0 && allRawClasses.length > 0) {
         const foundCls = allRawClasses.find((c: any) => Number(c.id) === Number(classId))
         if (foundCls) {
           const subArr = foundCls.class_section_subjects || foundCls.subjects || foundCls.class_subjects
-          if (Array.isArray(subArr)) {
-            subArr.forEach((s: any, idx: number) => {
-              const cssId = s.class_section_subject_id || s.id || (140 + idx)
-              const name = s.subject_name || s.name || (typeof s === 'string' ? s : `Subject ${cssId}`)
-              if (cssId && name) {
-                subMap.set(Number(cssId), name)
-              }
-            })
+          if (Array.isArray(subArr) && subArr.length > 0) {
+            subList = subArr.map((s: any, idx: number) => ({
+              id: Number(s.class_section_subject_id || s.subject_id || s.id || (idx + 1)),
+              name: s.subject_name || s.name || (typeof s === 'string' ? s : `Subject ${s.id}`)
+            }))
           }
         }
       }
 
-      if (subMap.size === 0) {
+      // 3. Fallback to getAllSubjects if class has no specific subjects configured yet
+      if (subList.length === 0) {
         const subRes = await getAllSubjects()
-        const subData = subRes.data || subRes.message || subRes
+        const subData = subRes.data || subRes.message || (Array.isArray(subRes) ? subRes : [])
         if (Array.isArray(subData) && subData.length > 0) {
-          subData.forEach((s: any, idx: number) => {
-            const cssId = s.class_section_subject_id || s.id || (140 + idx)
-            const name = s.name || s.subject_name || 'Subject'
-            subMap.set(Number(cssId), name)
-          })
+          subList = subData.map((s: any) => ({
+            id: Number(s.id),
+            name: s.name || s.subject_name || s.subjectName || `Subject ${s.id}`
+          }))
         }
       }
 
-      if (subMap.size > 0) {
-        const mapped = Array.from(subMap.entries()).map(([id, name]) => ({ id, name }))
-        setSubjectsList(mapped)
-        setSelectedSubjectId(mapped[0].id)
+      // De-duplicate items by ID
+      const uniqueMap = new Map<number, string>()
+      subList.forEach(s => {
+        if (s.id && s.name) uniqueMap.set(s.id, s.name)
+      })
+      const finalMapped = Array.from(uniqueMap.entries()).map(([id, name]) => ({ id, name }))
+
+      setSubjectsList(finalMapped)
+      if (finalMapped.length > 0) {
+        setSelectedSubjectId(finalMapped[0].id)
       }
     } catch (e) {
-      console.warn('Could not fetch class subjects list:', e)
+      console.warn('Error in fetchSubjectsForClass:', e)
     }
   }
 
@@ -293,12 +269,22 @@ export default function ManageTimetable() {
   const handleCellClick = (day: string, period: PeriodItem) => {
     if (!isEditMode) return
     setEditingCell({ day, period })
+
+    const existingSlot = period.days ? (period.days[day] || period.days[day.toUpperCase()] || period.days[day.toLowerCase()]) : null
+    const existingCssId = existingSlot?.class_section_subject_id || existingSlot?.subject_id
+
+    if (existingCssId && subjectsList.some(s => Number(s.id) === Number(existingCssId))) {
+      setSelectedSubjectId(Number(existingCssId))
+    } else if (subjectsList.length > 0) {
+      setSelectedSubjectId(Number(subjectsList[0].id))
+    }
+
     setShowSlotModal(true)
   }
 
   // Assign slot handler (POST /api/v1/admin/timetable/slot/assign)
   const handleSaveSlotAssignment = async () => {
-    if (!editingCell || !selectedClassId) return
+    if (!editingCell || !selectedClassId || !selectedSubjectId) return
     setAssigningSlot(true)
     try {
       const payload: AssignSlotPayload = {
@@ -331,9 +317,44 @@ export default function ManageTimetable() {
   // Add / Edit Period Handlers
   const handleOpenAddPeriod = () => {
     setEditingPeriod(null)
-    setPeriodFormName('')
-    setPeriodFormStart('09:15')
-    setPeriodFormEnd('09:55')
+
+    const existingPeriods = displayPeriods.length > 0 ? displayPeriods : (gridData?.periods || [])
+    
+    let nextStart = '09:15'
+    let nextEnd = '09:55'
+    let nextName = 'Period 1'
+
+    if (existingPeriods.length > 0) {
+      const lastP = existingPeriods[existingPeriods.length - 1]
+      nextName = `Period ${existingPeriods.length + 1}`
+
+      if (lastP.end_time) {
+        const timeParts = lastP.end_time.split(':')
+        if (timeParts.length >= 2) {
+          const hrs = parseInt(timeParts[0], 10)
+          const mins = parseInt(timeParts[1], 10)
+          
+          if (!isNaN(hrs) && !isNaN(mins)) {
+            const startPadH = String(hrs).padStart(2, '0')
+            const startPadM = String(mins).padStart(2, '0')
+            nextStart = `${startPadH}:${startPadM}`
+
+            // Add 40 minutes for end time
+            let totalMins = hrs * 60 + mins + 40
+            let endH = Math.floor(totalMins / 60) % 24
+            let endM = totalMins % 60
+
+            const endPadH = String(endH).padStart(2, '0')
+            const endPadM = String(endM).padStart(2, '0')
+            nextEnd = `${endPadH}:${endPadM}`
+          }
+        }
+      }
+    }
+
+    setPeriodFormName(nextName)
+    setPeriodFormStart(nextStart)
+    setPeriodFormEnd(nextEnd)
     setPeriodFormIsBreak(false)
     setShowPeriodModal(true)
   }
@@ -404,104 +425,121 @@ export default function ManageTimetable() {
   }
 
 
-  // Active periods list from gridData or default fallback
-  const displayPeriods: PeriodItem[] = gridData?.periods && gridData.periods.length > 0
-    ? gridData.periods
-    : defaultPeriodsTemplate
+  // Active periods list from gridData sorted chronologically by start_time
+  const displayPeriods: PeriodItem[] = (gridData?.periods && Array.isArray(gridData.periods))
+    ? [...gridData.periods].sort((a, b) => {
+        if (a.start_time && b.start_time) {
+          return a.start_time.localeCompare(b.start_time)
+        }
+        return (a.sequence_order || a.period_id || 0) - (b.sequence_order || b.period_id || 0)
+      })
+    : []
 
   return (
-    <div className="manage-timetable-container">
-      <div className="manage-timetable-header">
-        <div>
-          <h2 className="manage-timetable-title">School Timetable</h2>
-          {gridData?.class_name && (
-            <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#64748b' }}>
-              Class: <strong>{gridData.class_name}</strong>
-            </p>
-          )}
-        </div>
-        <div className="manage-timetable-controls" style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
-          {/* 1. Academic Year Select */}
-          {academicYearsList.length > 0 && (
-            <div className="class-selector-wrapper">
-              <select
-                className="custom-select"
-                value={selectedAcademicYearId}
-                onChange={(e) => setSelectedAcademicYearId(e.target.value ? Number(e.target.value) : '')}
-                style={{ background: '#f8fafc', borderColor: '#cbd5e1', fontWeight: 600 }}
-              >
-                {academicYearsList.map(ay => (
-                  <option key={ay.id} value={ay.id}>{ay.title}</option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {/* 2. Filtered Class Select */}
-          <div className="class-selector-wrapper">
+    <div className="manage-timetable-container" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      {/* Labeled Filter Card Header */}
+      <div className="marks-filters-card">
+        <div className="marks-filters-grid" style={{ gridTemplateColumns: '1fr 1fr 180px', gap: '16px', alignItems: 'flex-end' }}>
+          <div className="marks-filter-group">
+            <label className="marks-filter-label" style={{ fontWeight: 700, fontSize: '12.5px', color: '#1e293b', marginBottom: '6px', display: 'block' }}>
+              Select Academic Year
+            </label>
             <select
-              className="custom-select"
-              value={selectedClassId}
-              onChange={(e) => setSelectedClassId(Number(e.target.value))}
-              disabled={classesList.length === 0}
+              className="marks-filter-select"
+              value={selectedAcademicYearId}
+              onChange={(e) => setSelectedAcademicYearId(e.target.value ? Number(e.target.value) : '')}
             >
-              {classesList.length > 0 ? (
-                classesList.map(c => <option key={c.id} value={c.id}>{c.name}</option>)
-              ) : (
-                <option value={0}>-- No Classes in Selected Academic Year --</option>
-              )}
+              {academicYearsList.map(ay => (
+                <option key={ay.id} value={ay.id}>{ay.title}</option>
+              ))}
             </select>
           </div>
 
-          {/* 3. Load Data Button */}
-          <button
-            className="edit-mode-btn"
-            onClick={handleLoadData}
-            style={{ background: 'var(--primary-color)', borderColor: 'var(--primary-color)', color: '#ffffff', fontWeight: 700 }}
-          >
-            Load Data
-          </button>
-
-          {isEditMode && (
-            <button
-              className="edit-mode-btn"
-              onClick={handleOpenAddPeriod}
-              style={{ background: '#059669', borderColor: '#059669' }}
+          <div className="marks-filter-group">
+            <label className="marks-filter-label" style={{ fontWeight: 700, fontSize: '12.5px', color: '#1e293b', marginBottom: '6px', display: 'block' }}>
+              Select Class
+            </label>
+            <select
+              className="marks-filter-select"
+              value={selectedClassId}
+              onChange={(e) => setSelectedClassId(Number(e.target.value))}
             >
-              <Plus size={16} /> Add Period
-            </button>
-          )}
+              <option value={0}>Select Class</option>
+              {classesList.map(c => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+          </div>
 
-          <button
-            className={`edit-mode-btn ${isEditMode ? 'active' : ''}`}
-            onClick={() => setIsEditMode(!isEditMode)}
-          >
-            {isEditMode ? <><Check size={16} /> Finish Editing</> : <><Edit3 size={16} /> Edit Schedule</>}
-          </button>
+          <div className="marks-filter-group">
+            <button
+              className="marks-load-btn"
+              style={{ width: '100%', padding: '9.5px 14px', justifyContent: 'center', fontWeight: 700 }}
+              onClick={handleLoadData}
+            >
+              Load Data
+            </button>
+          </div>
         </div>
       </div>
 
+      {/* Main Content Area */}
       {!hasLoadedData ? (
-        <div style={{ textAlign: 'center', padding: '56px 24px', background: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', margin: '20px 0' }}>
-          <Clock size={36} style={{ color: 'var(--primary-color)', marginBottom: '12px', opacity: 0.8 }} />
-          <h3 style={{ margin: '0 0 8px 0', fontSize: '16px', color: '#1e293b' }}>School Timetable Schedule</h3>
-          <p style={{ margin: 0, fontSize: '13.5px', color: '#64748b' }}>
-            Select an Academic Year and Class above, then click <strong>"Load Data"</strong> to view or edit the timetable schedule.
+        <div className="marks-empty-state" style={{ background: '#ffffff', padding: '48px 24px', borderRadius: '14px', border: '1px solid rgba(95, 53, 104, 0.1)' }}>
+          <div className="marks-empty-icon"><Clock size={44} style={{ color: '#5F3568' }} /></div>
+          <h3 style={{ margin: '12px 0 6px', fontSize: '17px', color: '#1e293b' }}>Select Academic Year & Class</h3>
+          <p style={{ margin: 0, color: '#64748b', fontSize: '13.5px' }}>
+            Select Academic Year and Class above, then click <strong>"Load Data"</strong> to view or edit the timetable schedule.
           </p>
         </div>
       ) : loading ? (
         <div style={{ textAlign: 'center', padding: '48px', background: '#fff', borderRadius: '12px' }}>
-          <RefreshCw size={28} className="animate-spin" style={{ color: 'var(--primary-color)', marginBottom: '12px' }} />
-          <p>Loading timetable grid from API...</p>
+          <RefreshCw size={28} className="animate-spin" style={{ color: '#5F3568', marginBottom: '12px' }} />
+          <p style={{ color: '#64748b', margin: 0 }}>Loading timetable from database...</p>
         </div>
-      ) : error || selectedClassId === 0 ? (
-        <div style={{ padding: '36px 24px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '12px', textAlign: 'center', margin: '20px 0' }}>
-          <p style={{ color: '#dc2626', margin: '0 0 12px 0', fontWeight: 600, fontSize: '14.5px' }}>
-            {error || 'No classes found for the selected academic year.'}
+      ) : displayPeriods.length === 0 ? (
+        <div className="marks-empty-state" style={{ background: '#ffffff', padding: '48px 24px', borderRadius: '14px', border: '1px solid rgba(95, 53, 104, 0.1)', textAlign: 'center' }}>
+          <div className="marks-empty-icon"><Clock size={44} style={{ color: '#5F3568' }} /></div>
+          <h3 style={{ margin: '12px 0 6px', fontSize: '18px', fontWeight: 700, color: '#1e293b' }}>
+            No timetable added for this class
+          </h3>
+          <p style={{ margin: '0 0 20px 0', color: '#64748b', fontSize: '14px', maxWidth: '440px' }}>
+            No timetable added for this class. Please add the timetable so that this will be displayed.
           </p>
-          <button className="edit-mode-btn" onClick={handleLoadData} style={{ marginTop: '4px' }}>Retry Load Data</button>
+          <button
+            className="marks-load-btn"
+            onClick={handleOpenAddPeriod}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '10px 22px' }}
+          >
+            <Plus size={16} /> Add First Period
+          </button>
         </div>
       ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {/* Timetable Header & Action Buttons */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px', background: '#ffffff', padding: '14px 20px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: '#1e293b' }}>
+                Class Timetable — {gridData?.class_name || (classesList.find(c => c.id === selectedClassId)?.name)}
+              </h3>
+            </div>
+            <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+              <button
+                className="edit-mode-btn"
+                onClick={handleOpenAddPeriod}
+                style={{ background: '#059669', borderColor: '#059669', color: '#ffffff', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              >
+                <Plus size={15} /> Add Period
+              </button>
+
+              <button
+                className={`edit-mode-btn ${isEditMode ? 'active' : ''}`}
+                onClick={() => setIsEditMode(!isEditMode)}
+              >
+                {isEditMode ? <><Check size={15} /> Finish Editing</> : <><Edit3 size={15} /> Edit Schedule</>}
+              </button>
+            </div>
+          </div>
 
         <div className="timetable-grid-wrapper">
           <table className="timetable-grid">
@@ -573,31 +611,57 @@ export default function ManageTimetable() {
                           <td key={`${day}-${period.period_id}`} style={{ padding: '8px' }}>
                             {slot ? (() => {
                               const colors = getSubjectColors(slot.subject_name || 'Subject')
+                              const teacherDisplayName = slot.teacher_name || ''
 
-                              const subNameLower = (slot.subject_name || '').toLowerCase().trim()
-                              const cssIdStr = slot.class_section_subject_id ? String(slot.class_section_subject_id) : ''
-                              const teacherDisplayName = slot.teacher_name || teachersMap[cssIdStr] || teachersMap[subNameLower] || ''
-
-
-
-
+                              const slotKey = `${day}-${period.period_id}`
+                              const isExpanded = !!expandedSlotKeys[slotKey]
 
                               return (
                                 <div
-                                  className={`session-cell ${isEditMode ? 'edit-mode' : ''}`}
-                                  onClick={() => handleCellClick(day, period)}
-                                  title={isEditMode ? "Click to edit assignment" : ""}
+                                  className={`session-cell ${isEditMode ? 'edit-mode' : 'clickable-slot'}`}
+                                  onClick={() => {
+                                    if (isEditMode) {
+                                      handleCellClick(day, period)
+                                    } else {
+                                      toggleExpandSlot(slotKey)
+                                    }
+                                  }}
+                                  title={isEditMode ? "Click to edit assignment" : isExpanded ? "Click to collapse" : "Click to view teacher details"}
                                   style={{
                                     backgroundColor: colors.bg,
                                     borderLeft: `4px solid ${colors.border}`,
                                     borderColor: isEditMode ? 'var(--primary-light)' : colors.border,
-                                    position: 'relative'
+                                    position: 'relative',
+                                    padding: isExpanded ? '10px 14px' : '8px 12px',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.25s ease',
+                                    boxShadow: isExpanded ? '0 4px 12px rgba(0, 0, 0, 0.12)' : 'none',
+                                    transform: isExpanded ? 'scale(1.04)' : 'none',
+                                    zIndex: isExpanded ? 5 : 1
                                   }}
                                 >
-                                  <span className="session-subject" style={{ color: colors.text }}>
+                                  <span className="session-subject" style={{ color: colors.text, fontSize: '13px', fontWeight: 700 }}>
                                     {slot.subject_name || 'Subject'}
                                   </span>
-                                  <span className="session-teacher">{teacherDisplayName}</span>
+
+                                  {isExpanded && teacherDisplayName && (
+                                    <span
+                                      className="session-teacher"
+                                      style={{
+                                        fontSize: '11.5px',
+                                        fontWeight: 600,
+                                        color: '#334155',
+                                        marginTop: '4px',
+                                        background: 'rgba(255, 255, 255, 0.75)',
+                                        padding: '2.5px 8px',
+                                        borderRadius: '6px',
+                                        border: '1px solid rgba(0,0,0,0.06)'
+                                      }}
+                                    >
+                                      {teacherDisplayName}
+                                    </span>
+                                  )}
+
                                   {isEditMode && slot.slot_id && (
                                     <button
                                       onClick={(e) => {
@@ -641,6 +705,7 @@ export default function ManageTimetable() {
             </tbody>
           </table>
         </div>
+      </div>
       )}
 
       {/* Assign Session Modal (POST /api/v1/admin/timetable/slot/assign) */}

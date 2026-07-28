@@ -166,15 +166,15 @@ public class AttendanceService {
             }
         }
 
-        // Create an attendance record for EVERY student in the class (defaulting to Present)
+        // Create an attendance record for EVERY student in the class (defaulting to Present / 1)
         for (Student student : classStudents) {
             AttendanceRequest.StudentAttendanceRecord requestRecord = requestRecords.get(student.getId());
 
-            AttendanceStatus status = AttendanceStatus.Present;
+            Boolean status = true;
             String remarks = null;
 
             if (requestRecord != null) {
-                status = requestRecord.getStatus() != null ? requestRecord.getStatus() : AttendanceStatus.Present;
+                status = requestRecord.getStatusAsBoolean();
                 remarks = requestRecord.getRemarks();
             }
 
@@ -222,8 +222,8 @@ public class AttendanceService {
                     throw new AssessmentException(400, "Student with ID " + student.getId() + " does not belong to class: " + attendance.getSchoolClass().getId());
                 }
 
-                if (r.getStatus() != null) {
-                    detail.setStatus(r.getStatus());
+                if (r.getStatusAsBoolean() != null) {
+                    detail.setStatus(r.getStatusAsBoolean());
                 }
                 detail.setRemarks(r.getRemarks());
                 studentAttendanceRepository.save(detail);
@@ -283,7 +283,7 @@ public class AttendanceService {
                 } else {
                     // If marked absent in any period, consider absent for the day overall
                     boolean hasBeenAbsent = records.stream()
-                            .anyMatch(r -> r.getStatus() == AttendanceStatus.Absent);
+                            .anyMatch(r -> Boolean.FALSE.equals(r.getStatus()));
                     if (hasBeenAbsent) {
                         classAbsent++;
                     } else {
@@ -357,7 +357,7 @@ public class AttendanceService {
                             d.getStudent() != null ? d.getStudent().getId() : null,
                             rollNo,
                             sName,
-                            d.getStatus(),
+                            Boolean.TRUE.equals(d.getStatus()) ? AttendanceStatus.Present : AttendanceStatus.Absent,
                             d.getRemarks()
                     );
                 })

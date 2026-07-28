@@ -40,11 +40,11 @@ interface ExamSlot {
   date: string
   toDate?: string
   day: string
-  session: 'Morning' | 'Afternoon' | 'Holiday'
   timeSlot: string
   maxMarks: number
   roomNo?: string
 }
+
 
 interface ClassTimetableMap {
   [className: string]: {
@@ -203,95 +203,73 @@ const toAssessmentDef = (
     const className = classNames[classAssessment.class_id] || `Class ${classAssessment.class_id}`
     const existingClassTimetable = existingDef?.classTimetables?.[className]
 
-    const scheduledSlots = classAssessment.subjects
-      .filter(subject => Boolean(subject.from_date))
-      .map(subject => {
-        const slotId = String(subject.class_section_subject_id)
-        const fromDateStr = subject.from_date || ''
+    // Track processed subject names to guarantee each subject is scheduled ONLY ONCE per class
+    const scheduledSlots: ExamSlot[] = []
+    const scheduledSubjectNames = new Set<string>()
 
-        // Match existing slot from local state to preserve user-selected session & custom timeSlot
+    classAssessment.subjects.forEach(subject => {
+      const subName = (subject.subject_name || '').trim()
+      if (!subName || scheduledSubjectNames.has(subName)) return
+
+      const slotId = String(subject.class_section_subject_id)
+      const fromDateStr = (subject.from_date || '').split('T')[0].split(' ')[0]
+
+      if (fromDateStr) {
+        scheduledSubjectNames.add(subName)
+
         const existingSlot = existingClassTimetable?.scheduledSlots?.find(
-          s => s.id === slotId || s.subject === subject.subject_name
+          s => s.id === slotId || s.subject === subName
         )
-
-        const isAfternoonTime = fromDateStr.includes('14:') || fromDateStr.includes('15:') || fromDateStr.includes('16:') || fromDateStr.includes('17:') || fromDateStr.toLowerCase().includes('pm')
-
-        const session: 'Morning' | 'Afternoon' | 'Holiday' = existingSlot
-          ? existingSlot.session
-          : (isAfternoonTime ? 'Afternoon' : 'Morning')
 
         const timeSlot: string = existingSlot
           ? existingSlot.timeSlot
-          : (session === 'Afternoon' ? '02:00 PM - 05:00 PM' : '09:00 AM - 12:00 PM')
+          : '09:00 AM - 12:00 PM'
 
         const toDateVal = (subject.to_date || fromDateStr || existingSlot?.toDate || '').split('T')[0].split(' ')[0]
 
-        return {
+        scheduledSlots.push({
           id: slotId,
-          subject: subject.subject_name,
-          date: fromDateStr.split('T')[0].split(' ')[0],
+          subject: subName,
+          date: fromDateStr,
           toDate: toDateVal,
           day: getDayFromIsoDate(fromDateStr),
-          session,
           timeSlot,
           maxMarks: assessment.max_marks,
           roomNo: existingSlot?.roomNo,
+        })
+      }
+    })
+
+    // Preserve any manually added extra slots from local state while preventing duplicates
+    if (existingClassTimetable?.scheduledSlots) {
+      existingClassTimetable.scheduledSlots.forEach(s => {
+        const subName = (s.subject || '').trim()
+        if (subName && !scheduledSubjectNames.has(subName)) {
+          scheduledSubjectNames.add(subName)
+          scheduledSlots.push({
+            ...s,
+            toDate: s.toDate || s.date,
+            roomNo: s.roomNo ?? undefined
+          })
         }
       })
-
-    const scheduledSubjectIds = new Set(scheduledSlots.map(slot => slot.id))
-
-    // Preserve any extra manually created 2nd exam session slots
-    if (existingClassTimetable?.scheduledSlots) {
-      const extraSlots = existingClassTimetable.scheduledSlots
-        .filter(s => !scheduledSubjectIds.has(s.id) && s.subject && s.subject !== 'Holiday')
-        .map(s => ({
-          ...s,
-          toDate: s.toDate || s.date,
-          roomNo: s.roomNo ?? undefined
-        }))
-      scheduledSlots.push(...extraSlots)
     }
 
+    // Build unassigned subjects pool containing only subjects for this class section not yet scheduled
+    const poolSubjects = classAssessment.subjects
+      .map(s => (s.subject_name || '').trim())
+      .filter(subName => Boolean(subName) && !scheduledSubjectNames.has(subName))
 
-
-
-    if (scheduledSlots.length === 0 && assessment.start_date && assessment.end_date) {
-      const start = new Date(`${assessment.start_date}T00:00:00`)
-      const end = new Date(`${assessment.end_date}T00:00:00`)
-      if (!isNaN(start.getTime()) && !isNaN(end.getTime()) && start <= end) {
-        let current = new Date(start)
-        let count = 0
-        while (current <= end && count < 60) {
-          const dateStr = toLocalDateString(current)
-          const dayName = current.toLocaleDateString('en-US', { weekday: 'long' })
-          scheduledSlots.push({
-            id: `slot-auto-${count}-${Date.now()}`,
-            subject: '',
-            date: dateStr,
-            toDate: dateStr,
-            day: dayName,
-            session: 'Morning' as const,
-            timeSlot: '09:00 AM - 12:00 PM',
-            maxMarks: assessment.max_marks,
-            roomNo: undefined,
-          })
-
-          current.setDate(current.getDate() + 1)
-          count++
-        }
-      }
-    }
+    const uniquePool = Array.from(new Set(poolSubjects))
 
     classTimetables[className] = {
-      subjectsPool: classAssessment.subjects
-        .filter(subject => !scheduledSubjectIds.has(String(subject.class_section_subject_id)))
-        .map(subject => subject.subject_name),
+      subjectsPool: uniquePool,
       scheduledSlots,
     }
 
     return className
   })
+
 
   let status: AssessmentDef['status'] = 'upcoming'
   if (assessment.end_date && assessment.end_date < today) status = 'completed'
@@ -548,7 +526,7 @@ export default function ManageAssessments() {
   
   // Edit Slot Modal state
   const [editingSlot, setEditingSlot] = useState<{ className: string; slot: ExamSlot } | null>(null)
-  const [addAfternoonInModal, setAddAfternoonInModal] = useState<boolean>(false)
+
 
   // Current active assessment object
   const activeAssessment = assessments.find(a => a.id === filterAssessmentId) || assessments[0] || EMPTY_ASSESSMENT
@@ -861,7 +839,6 @@ export default function ManageAssessments() {
         subject: subject,
         date: formattedDate,
         day: dayName,
-        session: 'Morning',
         timeSlot: '09:00 AM - 12:00 PM',
         maxMarks: activeAssessment.maxMarks
       }
@@ -900,10 +877,10 @@ export default function ManageAssessments() {
       subject: '',
       date: formattedDate,
       day: dayName,
-      session: 'Morning',
       timeSlot: '09:00 AM - 12:00 PM',
       maxMarks: activeAssessment.maxMarks
     }
+
 
     setAssessments(prev => prev.map(ass => {
       if (ass.id !== activeAssessment.id) return ass
@@ -921,141 +898,9 @@ export default function ManageAssessments() {
     }))
   }
 
-  // Populate / reset slots from activeAssessment.startDate to activeAssessment.endDate
-  const handlePopulateDatesFromStartToEnd = () => {
-    if (!activeAssessment || !activeAssessment.startDate || !activeAssessment.endDate) {
-      setSaveError('Assessment Start Date and End Date must be set first.')
-      setTimeout(() => setSaveError(null), 4000)
-      return
-    }
-
-    const start = new Date(`${activeAssessment.startDate}T00:00:00`)
-    const end = new Date(`${activeAssessment.endDate}T00:00:00`)
-
-    if (isNaN(start.getTime()) || isNaN(end.getTime()) || start > end) {
-      setSaveError('Invalid Assessment Start or End Date.')
-      setTimeout(() => setSaveError(null), 4000)
-      return
-    }
-
-    const newSlots: ExamSlot[] = []
-    let current = new Date(start)
-    let count = 0
-    while (current <= end && count < 60) {
-      const dateStr = toLocalDateString(current)
-      const dayName = current.toLocaleDateString('en-US', { weekday: 'long' })
-      newSlots.push({
-        id: `slot-gen-${count}-${Date.now()}`,
-        subject: '',
-        date: dateStr,
-        day: dayName,
-        session: 'Morning',
-        timeSlot: '09:00 AM - 12:00 PM',
-        maxMarks: activeAssessment.maxMarks
-      })
-      current.setDate(current.getDate() + 1)
-      count++
-    }
-
-    setAssessments(prev => prev.map(ass => {
-      if (ass.id !== activeAssessment.id) return ass
-      const classData = ass.classTimetables[activeClass] || { subjectsPool: [], scheduledSlots: [] }
-      const existingSubjects = classData.scheduledSlots.map(s => s.subject).filter(Boolean)
-      const mergedPool = Array.from(new Set([...classData.subjectsPool, ...existingSubjects]))
-
-      return {
-        ...ass,
-        classTimetables: {
-          ...ass.classTimetables,
-          [activeClass]: {
-            subjectsPool: mergedPool,
-            scheduledSlots: newSlots
-          }
-        }
-      }
-    }))
-  }
-
-  // Add a 2nd Session (Morning or Afternoon Exam) for an existing Date row!
-  const handleAddSecondSessionRow = (baseSlot: ExamSlot) => {
-    const isBaseAfternoon = baseSlot.session === 'Afternoon'
-    const newSession = isBaseAfternoon ? 'Morning' : 'Afternoon'
-    const defaultTime = isBaseAfternoon ? '09:00 AM - 12:00 PM' : '02:00 PM - 05:00 PM'
-
-    const secondSessionSlot: ExamSlot = {
-      id: `slot-${Date.now()}-${newSession.toLowerCase()}`,
-      subject: '',
-      date: baseSlot.date,
-      day: baseSlot.day,
-      session: newSession,
-      timeSlot: defaultTime,
-      maxMarks: baseSlot.maxMarks
-    }
-
-    setAssessments(prev => prev.map(ass => {
-      if (ass.id !== activeAssessment.id) return ass
-      const classData = ass.classTimetables[activeClass] || { subjectsPool: [], scheduledSlots: [] }
-
-      const index = classData.scheduledSlots.findIndex(s => s.id === baseSlot.id)
-      const updated = [...classData.scheduledSlots]
-      if (index >= 0) {
-        updated.splice(index + 1, 0, secondSessionSlot)
-      } else {
-        updated.push(secondSessionSlot)
-      }
-
-      return {
-        ...ass,
-        classTimetables: {
-          ...ass.classTimetables,
-          [activeClass]: {
-            ...classData,
-            scheduledSlots: updated
-          }
-        }
-      }
-    }))
-  }
-
-  // Handle inline session dropdown change (Morning / Afternoon)
-  const handleSessionChange = (slotId: string, newSession: 'Morning' | 'Afternoon') => {
-    setAssessments(prev => prev.map(ass => {
-      if (ass.id !== activeAssessment.id) return ass
-      const classData = ass.classTimetables[activeClass]
-      if (!classData) return ass
-
-      const updatedSlots = classData.scheduledSlots.map(s => {
-        if (s.id !== slotId) return s
-
-        const defaultTime = newSession === 'Afternoon' 
-          ? '02:00 PM - 05:00 PM' 
-          : '09:00 AM - 12:00 PM'
-
-        const cleanSubject = s.subject === 'Holiday' ? '' : s.subject
-
-        return {
-          ...s,
-          session: newSession,
-          subject: cleanSubject,
-          timeSlot: defaultTime
-        }
-      })
-
-      return {
-        ...ass,
-        classTimetables: {
-          ...ass.classTimetables,
-          [activeClass]: {
-            ...classData,
-            scheduledSlots: updatedSlots
-          }
-        }
-      }
-    }))
-  }
 
 
-  // Save edited slot parameters (plus optional 2nd afternoon row creation!)
+  // Save edited slot parameters
   const handleSaveSlotEdits = (e: React.FormEvent) => {
     e.preventDefault()
     if (!editingSlot) return
@@ -1079,14 +924,9 @@ export default function ManageAssessments() {
       }
     }))
 
-    // If checkbox was checked in modal, add the 2nd session row
-    if (addAfternoonInModal) {
-      handleAddSecondSessionRow(slot)
-    }
-
     setEditingSlot(null)
-    setAddAfternoonInModal(false)
   }
+
 
   // Remove a slot entirely
   const handleDeleteSlot = (className: string, slotId: string) => {
@@ -1417,32 +1257,54 @@ export default function ManageAssessments() {
 
           {/* ===== TIMETABLE TEMPLATE GRID WORKSPACE ===== */}
           <div className={`timetable-template-container ${isCurrentCompleted ? 'read-only-board' : ''}`}>
-            <div className="timetable-template-header">
+            <div className="timetable-template-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', padding: '16px 20px', background: '#ffffff', borderRadius: '12px 12px 0 0', borderBottom: '1px solid #e2e8f0' }}>
               <div className="template-title-group">
-                <div>
-                  <h3>{activeClass} — Examination Timetable Schedule</h3>
-                  {isCurrentCompleted && (
-                    <span className="subtext">Read-only timetable view for completed assessment</span>
-                  )}
-                </div>
+                <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: '#1e293b' }}>
+                  {activeClass} — Examination Timetable Schedule
+                </h3>
+                {isCurrentCompleted && (
+                  <span className="subtext" style={{ fontSize: '12px', color: '#64748b', marginTop: '2px', display: 'block' }}>
+                    Read-only timetable view for completed assessment
+                  </span>
+                )}
               </div>
 
               {!isCurrentCompleted && (
-                <div className="header-action-group" style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                <div className="header-action-group" style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                  {saveSuccess && (
+                    <span style={{ color: '#10b981', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px', fontSize: '13px' }}>
+                      <CheckCircle2 size={15} /> Saved!
+                    </span>
+                  )}
+                  {saveError && (
+                    <span style={{ color: '#ef4444', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px', fontSize: '13px' }}>
+                      <X size={15} /> {saveError}
+                    </span>
+                  )}
+
                   <button 
+                    type="button"
                     className="secondary-action-btn" 
-                    onClick={handlePopulateDatesFromStartToEnd}
-                    title="Generate empty timetable rows for all dates from Assessment Start Date to End Date"
-                    style={{ background: '#f1f5f9', color: '#334155', border: '1px solid #cbd5e1' }}
+                    onClick={handleAddNewSlotColumn}
+                    style={{ background: '#f1f5f9', color: '#334155', border: '1px solid #cbd5e1', padding: '8px 16px', borderRadius: '8px', fontSize: '13.5px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', transition: 'all 0.2s ease' }}
                   >
-                    <Calendar size={16} /> Reset to Start-End Dates
-                  </button>
-                  <button className="secondary-action-btn" onClick={handleAddNewSlotColumn}>
                     <Plus size={16} /> Add Timetable Row
+                  </button>
+
+                  <button
+                    type="button"
+                    style={{ background: '#5F3568', color: '#ffffff', border: 'none', borderRadius: '8px', padding: '9px 22px', fontSize: '14px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '8px', boxShadow: '0 3px 10px rgba(95, 53, 104, 0.25)', transition: 'all 0.2s ease' }}
+                    onClick={handleSaveTimetable}
+                    disabled={savingTimetable}
+                  >
+                    <Save size={16} />
+                    <span>{savingTimetable ? 'Updating...' : 'Update Timetable'}</span>
                   </button>
                 </div>
               )}
             </div>
+
+
 
             {/* TOP HORIZONTAL SUBJECT REPOSITORY BAR */}
             {currentClassTimetable.subjectsPool.length > 0 && (
@@ -1486,24 +1348,43 @@ export default function ManageAssessments() {
               <table className="timetable-grid-table">
                 <thead>
                   <tr>
-                    <th style={{ width: '130px' }}>Date</th>
-                    <th style={{ width: '110px' }}>Day</th>
-                    <th style={{ width: '170px' }}>Exam Duration</th>
+                    <th style={{ width: '150px' }}>Date</th>
+                    <th style={{ width: '120px' }}>Day</th>
+                    <th style={{ width: '200px' }}>Exam Duration</th>
                     <th>Subject Assigned</th>
-                    <th style={{ width: '150px' }}>Session</th>
-                    <th style={{ width: '180px', textAlign: 'center' }}>Actions</th>
+                    <th style={{ width: '120px', textAlign: 'center' }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {currentClassTimetable.scheduledSlots.length > 0 ? (
-                    currentClassTimetable.scheduledSlots.map((slot) => {
+                  {(() => {
+                    const sortedSlots = [...currentClassTimetable.scheduledSlots].sort((a, b) => {
+                      const dateA = a.date || ''
+                      const dateB = b.date || ''
+                      if (dateA !== dateB) {
+                        return dateA.localeCompare(dateB)
+                      }
+                      const timeA = parseTimeSlotTo24(a.timeSlot || '09:00 AM - 12:00 PM').from24
+                      const timeB = parseTimeSlotTo24(b.timeSlot || '09:00 AM - 12:00 PM').from24
+                      return timeA.localeCompare(timeB)
+                    })
+
+                    if (sortedSlots.length === 0) {
+                      return (
+                        <tr>
+                          <td colSpan={5} className="no-rows-msg">
+                            No timetable rows added yet. Click <strong>"+ Add Timetable Row"</strong> to start scheduling.
+                          </td>
+                        </tr>
+                      )
+                    }
+
+                    return sortedSlots.map((slot) => {
                       const formattedDateStr = formatDateDisplay(slot.date)
                       const formattedToDateStr = slot.toDate && slot.toDate !== slot.date ? formatDateDisplay(slot.toDate) : null
                       const dateDisplay = formattedToDateStr ? `${formattedDateStr} - ${formattedToDateStr}` : formattedDateStr
-                      const isAfternoon = slot.session === 'Afternoon' || slot.timeSlot.includes('02:') || slot.timeSlot.includes('01:') || slot.timeSlot.includes('2:')
-                      
+
                       return (
-                        <tr key={slot.id} className={`template-row ${isAfternoon ? 'afternoon-session-row' : ''}`}>
+                        <tr key={slot.id} className="template-row">
                           
                           {/* 1. DATE */}
                           <td className="cell-date">
@@ -1522,7 +1403,7 @@ export default function ManageAssessments() {
                           <td className="cell-duration">
                             <div className="duration-display-box">
                               <Clock size={14} className="cell-icon" />
-                              <span>{slot.timeSlot || (isAfternoon ? '02:00 PM - 05:00 PM' : '09:00 AM - 12:00 PM')}</span>
+                              <span>{slot.timeSlot || '09:00 AM - 12:00 PM'}</span>
                             </div>
                           </td>
 
@@ -1550,34 +1431,11 @@ export default function ManageAssessments() {
                             )}
                           </td>
 
-                          {/* 5. SESSION (MORNING / AFTERNOON ONLY - NO HOLIDAY) */}
-                          <td className="cell-session">
-                            <select 
-                              className={`session-select-pill ${isAfternoon ? 'afternoon' : 'morning'}`}
-                              value={slot.session === 'Afternoon' ? 'Afternoon' : 'Morning'}
-                              onChange={(e) => !isCurrentCompleted && handleSessionChange(slot.id, e.target.value as 'Morning' | 'Afternoon')}
-                              disabled={isCurrentCompleted}
-                              title={isCurrentCompleted ? 'Timetable is locked.' : 'Select Session'}
-                            >
-                              <option value="Morning">Morning Session</option>
-                              <option value="Afternoon">Afternoon Session</option>
-                            </select>
-                          </td>
-
-                          {/* 6. ACTIONS */}
+                          {/* 5. ACTIONS */}
                           <td className="cell-actions" style={{ textAlign: 'center' }}>
                             <div className="row-action-buttons">
                               {!isCurrentCompleted ? (
                                 <>
-                                  {!isAfternoon && !currentClassTimetable.scheduledSlots.some(s => s.date === slot.date && s.session === 'Afternoon' && s.id !== slot.id) && (
-                                    <button 
-                                      className="action-icon-btn add-session" 
-                                      onClick={() => handleAddSecondSessionRow(slot)}
-                                      title={`Add 2nd Exam Session (Afternoon) on ${slot.day}`}
-                                    >
-                                      <Plus size={13} /> + Afternoon Exam
-                                    </button>
-                                  )}
                                   <button 
                                     className="action-icon-btn edit" 
                                     onClick={() => setEditingSlot({ className: activeClass, slot: { ...slot } })}
@@ -1605,14 +1463,9 @@ export default function ManageAssessments() {
                         </tr>
                       )
                     })
-                  ) : (
-                    <tr>
-                      <td colSpan={6} className="no-rows-msg">
-                        No timetable rows added yet. Click <strong>"+ Add Timetable Row"</strong> to start scheduling.
-                      </td>
-                    </tr>
-                  )}
+                  })()}
                 </tbody>
+
               </table>
             </div>
 
@@ -1632,31 +1485,8 @@ export default function ManageAssessments() {
               </div>
             </div>
 
-            {/* UPDATE TIMETABLE BUTTON */}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '16px', marginTop: '24px', padding: '16px 24px', background: '#f8fafc', borderTop: '1px solid #e2e8f0', borderRadius: '0 0 12px 12px' }}>
-              {saveSuccess && (
-                <span style={{ color: '#10b981', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px', fontSize: '14px' }}>
-                  <CheckCircle2 size={16} /> Timetable updated successfully!
-                </span>
-              )}
-              {saveError && (
-                <span style={{ color: '#ef4444', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px', fontSize: '14px' }}>
-                  <X size={16} /> {saveError}
-                </span>
-              )}
-              <button
-                type="button"
-                className="modal-submit-btn"
-                style={{ background: '#5F3568', color: '#fff', padding: '12px 28px', borderRadius: '8px', fontSize: '15px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px', border: 'none', cursor: 'pointer', boxShadow: '0 2px 4px rgba(95,53,104,0.2)', transition: 'all 0.2s ease' }}
-                onClick={handleSaveTimetable}
-                disabled={savingTimetable}
-              >
-                <Save size={18} />
-                <span>{savingTimetable ? 'Updating Timetable...' : 'Update Timetable'}</span>
-              </button>
-            </div>
-
           </div>
+
 
         </div>
       )}
@@ -1666,11 +1496,15 @@ export default function ManageAssessments() {
       {/* ============================================================ */}
       {editingSlot && (
         <div className="layout-modal-overlay" onClick={() => setEditingSlot(null)}>
-          <div className="layout-modal-card assessment-modal-card" style={{ maxWidth: '600px', borderRadius: '16px', overflow: 'hidden' }} onClick={e => e.stopPropagation()}>
-            <div className="layout-modal-header" style={{ background: '#5F3568', color: '#ffffff', padding: '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div 
+            className="layout-modal-card assessment-modal-card" 
+            style={{ maxWidth: '520px', maxHeight: '85vh', borderRadius: '16px', overflow: 'hidden', display: 'flex', flexDirection: 'column' }} 
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="layout-modal-header" style={{ background: '#5F3568', color: '#ffffff', padding: '14px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
               <div className="modal-header-title" style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#ffffff' }}>
-                <Clock size={20} className="header-icon" style={{ color: '#ffffff' }} />
-                <h3 style={{ margin: 0, color: '#ffffff', fontSize: '18px', fontWeight: 600 }}>
+                <Clock size={18} className="header-icon" style={{ color: '#ffffff' }} />
+                <h3 style={{ margin: 0, color: '#ffffff', fontSize: '17px', fontWeight: 600 }}>
                   Edit Exam Slot ({editingSlot.className} — {editingSlot.slot.subject || 'Empty'})
                 </h3>
               </div>
@@ -1678,62 +1512,34 @@ export default function ManageAssessments() {
                 type="button" 
                 className="layout-modal-close" 
                 onClick={() => setEditingSlot(null)}
-                style={{ background: 'rgba(255, 255, 255, 0.2)', border: 'none', color: '#ffffff', borderRadius: '50%', width: '30px', height: '30px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                style={{ background: 'rgba(255, 255, 255, 0.2)', border: 'none', color: '#ffffff', borderRadius: '50%', width: '28px', height: '28px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
               >
-                <X size={18} />
+                <X size={16} />
               </button>
             </div>
 
-            <form onSubmit={handleSaveSlotEdits}>
-              <div className="layout-modal-body" style={{ padding: '24px', maxHeight: '76vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <form onSubmit={handleSaveSlotEdits} style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
+              <div className="layout-modal-body" style={{ padding: '18px 24px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '14px', flex: 1 }}>
                 
-                {/* 1. EXAM DATES (FROM & TO) */}
+                {/* 1. EXAM DATE */}
                 <div className="form-field">
-                  <label className="field-label">Exam Dates (From & To) <span className="req">*</span></label>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <div style={{ flex: 1 }}>
-                      <label style={{ fontSize: '11px', color: '#64748b', fontWeight: 600, marginBottom: '4px', display: 'block' }}>
-                        From Date:
-                      </label>
-                      <input 
-                        type="date" 
-                        className="form-input"
-                        value={editingSlot.slot.date || ''}
-                        onChange={e => {
-                          const dateVal = e.target.value
-                          const parts = dateVal.split('-').map(Number)
-                          const d = parts.length === 3 ? new Date(parts[0], parts[1] - 1, parts[2]) : new Date(dateVal)
-                          const dayName = isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { weekday: 'long' })
-                          setEditingSlot({
-                            ...editingSlot,
-                            slot: { ...editingSlot.slot, date: dateVal, day: dayName }
-                          })
-                        }}
-                        required
-                      />
-                    </div>
-
-                    <span style={{ marginTop: '20px', fontWeight: 700, color: '#64748b', fontSize: '13px' }}>to</span>
-
-                    <div style={{ flex: 1 }}>
-                      <label style={{ fontSize: '11px', color: '#64748b', fontWeight: 600, marginBottom: '4px', display: 'block' }}>
-                        To Date:
-                      </label>
-                      <input 
-                        type="date" 
-                        className="form-input"
-                        value={editingSlot.slot.toDate || editingSlot.slot.date || ''}
-                        onChange={e => {
-                          const toDateVal = e.target.value
-                          setEditingSlot({
-                            ...editingSlot,
-                            slot: { ...editingSlot.slot, toDate: toDateVal }
-                          })
-                        }}
-                        required
-                      />
-                    </div>
-                  </div>
+                  <label className="field-label">Exam Date <span className="req">*</span></label>
+                  <input 
+                    type="date" 
+                    className="form-input"
+                    value={editingSlot.slot.date || ''}
+                    onChange={e => {
+                      const dateVal = e.target.value
+                      const parts = dateVal.split('-').map(Number)
+                      const d = parts.length === 3 ? new Date(parts[0], parts[1] - 1, parts[2]) : new Date(dateVal)
+                      const dayName = isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { weekday: 'long' })
+                      setEditingSlot({
+                        ...editingSlot,
+                        slot: { ...editingSlot.slot, date: dateVal, toDate: dateVal, day: dayName }
+                      })
+                    }}
+                    required
+                  />
                 </div>
 
                 {/* 2. DAY OF THE WEEK (UNCLICKABLE / READONLY) */}
@@ -1836,66 +1642,21 @@ export default function ManageAssessments() {
                   </span>
                 </div>
 
-                {/* 6. SESSION (NO HOLIDAY OPTION) */}
-                <div className="form-field">
-                  <label className="field-label">Session</label>
-                  <select 
-                    className="form-input"
-                    value={editingSlot.slot.session === 'Afternoon' ? 'Afternoon' : 'Morning'}
-                    onChange={e => {
-                      const sess = e.target.value as 'Morning' | 'Afternoon'
-                      const defaultTime = sess === 'Afternoon' ? '02:00 PM - 05:00 PM' : '09:00 AM - 12:00 PM'
-                      setEditingSlot({
-                        ...editingSlot,
-                        slot: { 
-                          ...editingSlot.slot, 
-                          session: sess, 
-                          timeSlot: defaultTime
-                        }
-                      })
-                    }}
-                  >
-                    <option value="Morning">Morning Session (09:00 AM - 12:00 PM)</option>
-                    <option value="Afternoon">Afternoon Session (02:00 PM - 05:00 PM)</option>
-                  </select>
-                </div>
-
-                {/* OPTIONAL TOGGLE: CREATE 2nd SESSION ROW FOR THIS DAY */}
-                {!currentClassTimetable.scheduledSlots.some(s => s.date === editingSlot.slot.date && s.id !== editingSlot.slot.id) && (
-                  <div className="form-field" style={{ marginTop: '4px', background: '#fff7ed', padding: '12px 14px', borderRadius: '10px', border: '1px solid #fed7aa' }}>
-                    <label className="checkbox-pill-label" style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
-                      <input 
-                        type="checkbox" 
-                        checked={addAfternoonInModal}
-                        onChange={e => setAddAfternoonInModal(e.target.checked)}
-                        style={{ width: '16px', height: '16px', accentColor: '#ea580c' }}
-                      />
-                      <div>
-                        <strong style={{ fontSize: '13px', color: '#c2410c', display: 'block' }}>
-                          + Add 2nd Exam Session on {editingSlot.slot.day || 'this Day'}
-                        </strong>
-                        <span style={{ fontSize: '11.5px', color: '#7c2d12' }}>
-                          Creates an additional {editingSlot.slot.session === 'Afternoon' ? 'Morning' : 'Afternoon'} exam row for this date
-                        </span>
-                      </div>
-                    </label>
-                  </div>
-                )}
-
               </div>
 
-              <div className="layout-modal-footer">
+              <div className="layout-modal-footer" style={{ padding: '14px 24px', borderTop: '1px solid #e2e8f0', background: '#f8fafc', flexShrink: 0, display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
                 <button type="button" className="modal-cancel-btn" onClick={() => setEditingSlot(null)}>
                   Cancel
                 </button>
-                <button type="submit" className="modal-submit-btn">
-                  <Save size={16} style={{ marginRight: '6px' }} /> Save Slot
+                <button type="submit" className="modal-submit-btn" style={{ background: '#5F3568', color: '#ffffff', border: 'none', borderRadius: '8px', padding: '8px 20px', fontWeight: 600, cursor: 'pointer' }}>
+                  <Save size={15} style={{ marginRight: '6px' }} /> Save Slot
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
+
 
       {/* ============================================================ */}
       {/* ===== NEW / EDIT ASSESSMENT MODAL DIALOG ===== */}

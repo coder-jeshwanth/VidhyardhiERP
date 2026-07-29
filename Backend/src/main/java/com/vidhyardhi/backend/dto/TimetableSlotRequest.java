@@ -20,6 +20,9 @@ public class TimetableSlotRequest {
     @JsonProperty("class_section_subject_id")
     private Long classSectionSubjectId;
 
+    @JsonProperty("teacher_id")
+    private Long teacherId;
+
     public TimetableSlotRequest() {}
 
     public Long getSchoolClassId() { return schoolClassId; }
@@ -36,4 +39,7 @@ public class TimetableSlotRequest {
 
     public Long getClassSectionSubjectId() { return classSectionSubjectId; }
     public void setClassSectionSubjectId(Long classSectionSubjectId) { this.classSectionSubjectId = classSectionSubjectId; }
+
+    public Long getTeacherId() { return teacherId; }
+    public void setTeacherId(Long teacherId) { this.teacherId = teacherId; }
 }

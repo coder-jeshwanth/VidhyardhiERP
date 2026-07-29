@@ -33,6 +33,10 @@ public class TimetableSlot {
     @JoinColumn(name = "class_section_subject_id", foreignKey = @ForeignKey(name = "fk_slot_class_section_subject"))
     private ClassSectionSubject classSectionSubject;
 
+    @ManyToOne
+    @JoinColumn(name = "teacher_id", foreignKey = @ForeignKey(name = "fk_slot_teacher"))
+    private Teacher teacher;
+
     public TimetableSlot() {}
 
     public TimetableSlot(SchoolClass schoolClass, ClassSection classSection, TimePeriod timePeriod, DayOfWeek dayOfWeek, ClassSectionSubject classSectionSubject) {
@@ -41,6 +45,15 @@ public class TimetableSlot {
         this.timePeriod = timePeriod;
         this.dayOfWeek = dayOfWeek;
         this.classSectionSubject = classSectionSubject;
+    }
+
+    public TimetableSlot(SchoolClass schoolClass, ClassSection classSection, TimePeriod timePeriod, DayOfWeek dayOfWeek, ClassSectionSubject classSectionSubject, Teacher teacher) {
+        this.schoolClass = schoolClass;
+        this.classSection = classSection;
+        this.timePeriod = timePeriod;
+        this.dayOfWeek = dayOfWeek;
+        this.classSectionSubject = classSectionSubject;
+        this.teacher = teacher;
     }
 
     public Long getId() { return id; }
@@ -60,4 +73,7 @@ public class TimetableSlot {
 
     public ClassSectionSubject getClassSectionSubject() { return classSectionSubject; }
     public void setClassSectionSubject(ClassSectionSubject classSectionSubject) { this.classSectionSubject = classSectionSubject; }
+
+    public Teacher getTeacher() { return teacher; }
+    public void setTeacher(Teacher teacher) { this.teacher = teacher; }
 }

@@ -7,20 +7,14 @@ public class AssignmentRequest {
 
     private String title;
 
-    @JsonProperty("assignment_code")
-    private String assignmentCode;
-
     @JsonProperty("academic_year_id")
     private Long academicYearId;
 
-    @JsonProperty("school_class_id")
-    private Long schoolClassId;
+    @JsonProperty("teacher_subject_mapping_id")
+    private Long teacherSubjectMappingId;
 
-    @JsonProperty("subject_id")
-    private Long subjectId;
-
-    @JsonProperty("teacher_id")
-    private Long teacherId;
+    @JsonProperty("class_sections_subjects_id")
+    private Long classSectionsSubjectsId;
 
     @JsonProperty("due_date")
     private LocalDate dueDate;
@@ -30,20 +24,14 @@ public class AssignmentRequest {
     public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title; }
 
-    public String getAssignmentCode() { return assignmentCode; }
-    public void setAssignmentCode(String assignmentCode) { this.assignmentCode = assignmentCode; }
-
     public Long getAcademicYearId() { return academicYearId; }
     public void setAcademicYearId(Long academicYearId) { this.academicYearId = academicYearId; }
 
-    public Long getSchoolClassId() { return schoolClassId; }
-    public void setSchoolClassId(Long schoolClassId) { this.schoolClassId = schoolClassId; }
+    public Long getTeacherSubjectMappingId() { return teacherSubjectMappingId; }
+    public void setTeacherSubjectMappingId(Long teacherSubjectMappingId) { this.teacherSubjectMappingId = teacherSubjectMappingId; }
 
-    public Long getSubjectId() { return subjectId; }
-    public void setSubjectId(Long subjectId) { this.subjectId = subjectId; }
-
-    public Long getTeacherId() { return teacherId; }
-    public void setTeacherId(Long teacherId) { this.teacherId = teacherId; }
+    public Long getClassSectionsSubjectsId() { return classSectionsSubjectsId; }
+    public void setClassSectionsSubjectsId(Long classSectionsSubjectsId) { this.classSectionsSubjectsId = classSectionsSubjectsId; }
 
     public LocalDate getDueDate() { return dueDate; }
     public void setDueDate(LocalDate dueDate) { this.dueDate = dueDate; }

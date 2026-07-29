@@ -7,9 +7,6 @@ public class AssignmentResponseDto {
 
     private Long id;
 
-    @JsonProperty("assignment_code")
-    private String assignmentCode;
-
     private String title;
 
     @JsonProperty("class_name")
@@ -37,9 +34,8 @@ public class AssignmentResponseDto {
 
     public AssignmentResponseDto() {}
 
-    public AssignmentResponseDto(Long id, String assignmentCode, String title, String className, String subjectName, String teacherName, LocalDate dueDate, long submittedCount, long totalStudents, double submissionPercentage, String status) {
+    public AssignmentResponseDto(Long id, String title, String className, String subjectName, String teacherName, LocalDate dueDate, long submittedCount, long totalStudents, double submissionPercentage, String status) {
         this.id = id;
-        this.assignmentCode = assignmentCode;
         this.title = title;
         this.className = className;
         this.subjectName = subjectName;
@@ -53,9 +49,6 @@ public class AssignmentResponseDto {
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
-
-    public String getAssignmentCode() { return assignmentCode; }
-    public void setAssignmentCode(String assignmentCode) { this.assignmentCode = assignmentCode; }
 
     public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title; }

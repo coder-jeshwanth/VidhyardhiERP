@@ -11,9 +11,6 @@ public class Assignment {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "assignment_code", unique = true, nullable = false)
-    private String assignmentCode;
-
     @Column(name = "title", nullable = false)
     private String title;
 
@@ -44,8 +41,7 @@ public class Assignment {
 
     public Assignment() {}
 
-    public Assignment(String assignmentCode, String title, AcademicYear academicYear, SchoolClass schoolClass, Subject subject, Teacher teacher, LocalDate dueDate) {
-        this.assignmentCode = assignmentCode;
+    public Assignment(String title, AcademicYear academicYear, SchoolClass schoolClass, Subject subject, Teacher teacher, LocalDate dueDate) {
         this.title = title;
         this.academicYear = academicYear;
         this.schoolClass = schoolClass;
@@ -58,9 +54,6 @@ public class Assignment {
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
-
-    public String getAssignmentCode() { return assignmentCode; }
-    public void setAssignmentCode(String assignmentCode) { this.assignmentCode = assignmentCode; }
 
     public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title; }

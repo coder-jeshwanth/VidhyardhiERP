@@ -18,17 +18,16 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
            "(:academicYearId IS NULL OR a.academicYear.id = :academicYearId) AND " +
            "(:classId IS NULL OR a.schoolClass.id = :classId) AND " +
            "(:subjectId IS NULL OR a.subject.id = :subjectId) AND " +
+           "(:teacherId IS NULL OR a.teacher.id = :teacherId) AND " +
            "(a.isDeleted = false OR a.isDeleted IS NULL) " +
            "ORDER BY a.id DESC")
     List<Assignment> findByFilters(
             @Param("academicYearId") Long academicYearId,
             @Param("classId") Long classId,
-            @Param("subjectId") Long subjectId
+            @Param("subjectId") Long subjectId,
+            @Param("teacherId") Long teacherId
     );
 
     @Query("SELECT COUNT(a) FROM Assignment a WHERE (a.isDeleted = false OR a.isDeleted IS NULL)")
     long countAllNonDeleted();
-
-    @Query("SELECT COUNT(a) > 0 FROM Assignment a WHERE a.assignmentCode = :code AND (a.isDeleted = false OR a.isDeleted IS NULL)")
-    boolean existsByAssignmentCodeAndNotDeleted(@Param("code") String code);
 }

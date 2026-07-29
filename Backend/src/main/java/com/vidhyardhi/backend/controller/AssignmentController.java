@@ -26,8 +26,9 @@ public class AssignmentController {
             @RequestParam(value = "academicYearId", required = false) Long academicYearId,
             @RequestParam(value = "classId", required = false) Long classId,
             @RequestParam(value = "subjectId", required = false) Long subjectId,
-            @RequestParam(value = "status", required = false) String status) {
-        ApiResponse response = assignmentService.getOverview(academicYearId, classId, subjectId, status);
+            @RequestParam(value = "status", required = false) String status,
+            @RequestParam(value = "teacherSubjectMappingId", required = false) Long teacherSubjectMappingId) {
+        ApiResponse response = assignmentService.getOverview(academicYearId, classId, subjectId, status, teacherSubjectMappingId);
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
 

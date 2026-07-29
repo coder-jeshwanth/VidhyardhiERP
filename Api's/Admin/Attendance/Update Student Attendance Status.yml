@@ -10,7 +10,7 @@ http:
     type: json
     data: |-
       {
-        "student_id": 12,
+        "student_id": 6,
         "attendance_id": 1,
         "status": true,
         "remarks": "Changed to present by request"

@@ -119,44 +119,44 @@ public class AssignmentService {
         if (request.getAcademicYearId() == null) {
             throw new AssessmentException(400, "Academic year is required");
         }
-        if (request.getSchoolClassId() == null) {
-            throw new AssessmentException(400, "School class is required");
+        if (request.getTeacherSubjectMappingId() == null) {
+            throw new AssessmentException(400, "Teacher Subject Mapping ID is required");
         }
-        if (request.getSubjectId() == null) {
-            throw new AssessmentException(400, "Subject is required");
-        }
-        if (request.getTeacherId() == null) {
-            throw new AssessmentException(400, "Teacher is required");
-        }
-        if (request.getAssignmentCode() == null || request.getAssignmentCode().trim().isEmpty()) {
-            throw new AssessmentException(400, "Assignment code is required");
+        if (request.getClassSectionsSubjectsId() == null) {
+            throw new AssessmentException(400, "Class Sections Subjects ID is required");
         }
         if (request.getDueDate() == null) {
             throw new AssessmentException(400, "Due date is required");
         }
 
-        // Verify that the teacher has permission and is mapped to the class & subject
-        verifyAssignmentPermission(request.getSchoolClassId(), request.getSubjectId(), request.getTeacherId());
+        TeacherSubjectMapping tsm = teacherSubjectMappingRepository.findById(request.getTeacherSubjectMappingId())
+                .orElseThrow(() -> new AssessmentException(404, "Teacher Subject Mapping not found"));
 
-        String code = request.getAssignmentCode().trim();
-        if (assignmentRepository.existsByAssignmentCodeAndNotDeleted(code)) {
-            throw new AssessmentException(400, "Assignment code '" + code + "' already exists");
+        ClassSectionSubject css = classSectionSubjectRepository.findById(request.getClassSectionsSubjectsId())
+                .orElseThrow(() -> new AssessmentException(404, "Class Section Subject not found"));
+
+        Teacher teacher = tsm.getTeacher();
+        if (teacher == null) {
+            throw new AssessmentException(404, "Teacher profile associated with the mapping not found");
         }
+
+        SchoolClass schoolClass = css.getSchoolClass();
+        if (schoolClass == null) {
+            throw new AssessmentException(404, "School class associated with the mapping not found");
+        }
+
+        Subject subject = css.getSubject();
+        if (subject == null) {
+            throw new AssessmentException(404, "Subject associated with the mapping not found");
+        }
+
+        // Verify that the teacher has permission and is mapped to the class & subject
+        verifyAssignmentPermission(schoolClass.getId(), subject.getId(), teacher.getId());
 
         AcademicYear academicYear = academicYearRepository.findById(request.getAcademicYearId())
                 .orElseThrow(() -> new AssessmentException(404, "Academic year not found"));
 
-        SchoolClass schoolClass = schoolClassRepository.findById(request.getSchoolClassId())
-                .orElseThrow(() -> new AssessmentException(404, "School class not found"));
-
-        Subject subject = subjectRepository.findById(request.getSubjectId())
-                .orElseThrow(() -> new AssessmentException(404, "Subject not found"));
-
-        Teacher teacher = teacherRepository.findById(request.getTeacherId())
-                .orElseThrow(() -> new AssessmentException(404, "Teacher not found"));
-
         Assignment assignment = new Assignment(
-                code,
                 request.getTitle().trim(),
                 academicYear,
                 schoolClass,
@@ -182,8 +182,23 @@ public class AssignmentService {
         return new ApiResponse(200, "Assignment created successfully");
     }
 
-    public ApiResponse getOverview(Long academicYearId, Long classId, Long subjectId, String status) {
-        List<Assignment> assignments = assignmentRepository.findByFilters(academicYearId, classId, subjectId);
+    public ApiResponse getOverview(Long academicYearId, Long classId, Long subjectId, String status, Long teacherSubjectMappingId) {
+        Long resolvedAcademicYearId = academicYearId;
+        Long resolvedClassId = classId;
+        Long resolvedSubjectId = subjectId;
+        Long resolvedTeacherId = null;
+
+        if (teacherSubjectMappingId != null) {
+            TeacherSubjectMapping tsm = teacherSubjectMappingRepository.findById(teacherSubjectMappingId).orElse(null);
+            if (tsm != null && tsm.getClassSectionSubject() != null) {
+                resolvedAcademicYearId = tsm.getClassSectionSubject().getAcademicYear() != null ? tsm.getClassSectionSubject().getAcademicYear().getId() : null;
+                resolvedClassId = tsm.getClassSectionSubject().getSchoolClass() != null ? tsm.getClassSectionSubject().getSchoolClass().getId() : null;
+                resolvedSubjectId = tsm.getClassSectionSubject().getSubject() != null ? tsm.getClassSectionSubject().getSubject().getId() : null;
+                resolvedTeacherId = tsm.getTeacher() != null ? tsm.getTeacher().getId() : null;
+            }
+        }
+
+        List<Assignment> assignments = assignmentRepository.findByFilters(resolvedAcademicYearId, resolvedClassId, resolvedSubjectId, resolvedTeacherId);
 
         List<AssignmentResponseDto> dtos = new ArrayList<>();
         int activeCount = 0;
@@ -226,7 +241,6 @@ public class AssignmentService {
 
             dtos.add(new AssignmentResponseDto(
                     a.getId(),
-                    a.getAssignmentCode(),
                     a.getTitle(),
                     a.getSchoolClass().getName(),
                     a.getSubject().getSubjectName(),
@@ -239,7 +253,7 @@ public class AssignmentService {
             ));
         }
 
-        int totalAssignments = (int) assignmentRepository.countAllNonDeleted();
+        int totalAssignments = assignments.size();
 
         AssignmentOverviewDto overview = new AssignmentOverviewDto(
                 totalAssignments,
@@ -257,11 +271,6 @@ public class AssignmentService {
         Assignment assignment = assignmentRepository.findById(id)
                 .orElseThrow(() -> new AssessmentException(404, "Assignment not found"));
 
-        // Determine final classId, subjectId, teacherId after updating
-        Long finalClassId = request.getSchoolClassId() != null ? request.getSchoolClassId() : assignment.getSchoolClass().getId();
-        Long finalSubjectId = request.getSubjectId() != null ? request.getSubjectId() : assignment.getSubject().getId();
-        Long finalTeacherId = request.getTeacherId() != null ? request.getTeacherId() : assignment.getTeacher().getId();
-
         // 1. Verify that the logged-in user has permission for the original teacher if they are a teacher
         User user = getLoggedInUser();
         if (user.getRole() == com.vidhyardhi.backend.enums.Role.Teacher) {
@@ -272,34 +281,11 @@ public class AssignmentService {
             }
         }
 
-        // 2. Verify that the final teacher has mapping to final class and subject
-        verifyAssignmentPermission(finalClassId, finalSubjectId, finalTeacherId);
-
         if (request.getTitle() != null && !request.getTitle().trim().isEmpty()) {
             assignment.setTitle(request.getTitle().trim());
         }
         if (request.getDueDate() != null) {
             assignment.setDueDate(request.getDueDate());
-        }
-        if (request.getAcademicYearId() != null) {
-            AcademicYear ay = academicYearRepository.findById(request.getAcademicYearId())
-                    .orElseThrow(() -> new AssessmentException(404, "Academic year not found"));
-            assignment.setAcademicYear(ay);
-        }
-        if (request.getSchoolClassId() != null) {
-            SchoolClass sc = schoolClassRepository.findById(request.getSchoolClassId())
-                    .orElseThrow(() -> new AssessmentException(404, "School class not found"));
-            assignment.setSchoolClass(sc);
-        }
-        if (request.getSubjectId() != null) {
-            Subject sub = subjectRepository.findById(request.getSubjectId())
-                    .orElseThrow(() -> new AssessmentException(404, "Subject not found"));
-            assignment.setSubject(sub);
-        }
-        if (request.getTeacherId() != null) {
-            Teacher teacher = teacherRepository.findById(request.getTeacherId())
-                    .orElseThrow(() -> new AssessmentException(404, "Teacher not found"));
-            assignment.setTeacher(teacher);
         }
 
         assignmentRepository.save(assignment);

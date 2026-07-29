@@ -36,6 +36,9 @@ public class TimetableService {
     @Autowired
     private ClassSectionSubjectRepository classSectionSubjectRepository;
 
+    @Autowired
+    private TeacherSubjectMappingRepository teacherSubjectMappingRepository;
+
     @Transactional
     public ApiResponse createTimePeriod(TimePeriodRequest request) {
         AcademicYear academicYear = academicYearRepository.findById(request.getAcademicYearId())
@@ -228,13 +231,18 @@ public class TimetableService {
                             subjectId = css.getSubject().getId();
                             subjectName = css.getSubject().getSubjectName();
                         }
-                        if (css.getTeacher() != null) {
-                            Teacher t = css.getTeacher();
+                        Teacher t = css.getTeacher();
+                        if (t == null) {
+                            List<TeacherSubjectMapping> mappings = teacherSubjectMappingRepository.findByClassSectionSubjectId(css.getId());
+                            if (!mappings.isEmpty() && mappings.get(0).getTeacher() != null) {
+                                t = mappings.get(0).getTeacher();
+                            }
+                        }
+                        if (t != null) {
                             teacherId = t.getId();
                             if (t.getUser() != null) {
                                 User u = t.getUser();
-                                teacherName = (u.getFirstName() != null ? u.getFirstName() : "") + " " + (u.getLastName() != null ? u.getLastName() : "");
-                                teacherName = teacherName.trim();
+                                teacherName = ((u.getFirstName() != null ? u.getFirstName() : "") + " " + (u.getLastName() != null ? u.getLastName() : "")).trim();
                             }
                         }
                     }

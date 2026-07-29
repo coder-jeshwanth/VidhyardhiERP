@@ -25,4 +25,7 @@ public interface TeacherRepository extends JpaRepository<Teacher, Long> {
     }
 
     Optional<Teacher> findByUserIdAndAcademicYearId(Long userId, Long academicYearId);
+
+    @Query("SELECT t FROM Teacher t WHERE t.academicYear.id = :academicYearId AND (t.user.isDeleted = false OR t.user.isDeleted IS NULL)")
+    List<Teacher> findByAcademicYearIdAndUserNotDeleted(@Param("academicYearId") Long academicYearId);
 }

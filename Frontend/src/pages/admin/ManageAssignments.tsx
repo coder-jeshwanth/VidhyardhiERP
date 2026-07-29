@@ -4,6 +4,7 @@ import { BookOpen, Clock, CheckCircle2, Filter, Calendar, Plus, X, FileText, Dow
 import { getAllAcademicYears } from '../../utils/academicYear'
 import { getAllClasses, getAllSubjects, getSubjectsByClassId } from '../../utils/classesAndSubjects'
 import { getAllTeachers } from '../../utils/teacher'
+import { getTimetableGrid, type GridData } from '../../utils/timetable'
 import { getStudentsByClass, getAllStudents } from '../../utils/student'
 import {
   getAssignments,
@@ -44,12 +45,17 @@ export default function ManageAssignments() {
   const [selectedAcademicYearId, setSelectedAcademicYearId] = useState<string | number>('All')
   const [selectedClassId, setSelectedClassId] = useState<string | number>('All')
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | number>('All')
+  const [selectedTeacherId, setSelectedTeacherId] = useState<string | number>('All')
+  const [filterRawSubjects, setFilterRawSubjects] = useState<any[]>([])
+  const [filterTeachers, setFilterTeachers] = useState<{ id: number; name: string }[]>([])
+  const [showTeacherFilter, setShowTeacherFilter] = useState<boolean>(false)
   const [hasLoadedData, setHasLoadedData] = useState<boolean>(false)
 
   // Applied Filters state (Activated on "Load Data" click)
   const [appliedAcademicYearTitle, setAppliedAcademicYearTitle] = useState<string>('All')
   const [appliedClassName, setAppliedClassName] = useState<string>('All')
   const [appliedSubjectName, setAppliedSubjectName] = useState<string>('All')
+  const [appliedTeacherName, setAppliedTeacherName] = useState<string>('All')
 
   // Table Search & Status Filter state (Next to Search button)
   const [searchQuery, setSearchQuery] = useState('')
@@ -70,6 +76,15 @@ export default function ManageAssignments() {
   const [newTeacher, setNewTeacher] = useState('')
   const [newDueDate, setNewDueDate] = useState('')
   const [creating, setCreating] = useState(false)
+
+  // Modal-scoped cascading dropdown state (separate from filter bar state)
+  const [modalClasses, setModalClasses] = useState<{ id: number; name: string }[]>([])
+  const [modalSubjects, setModalSubjects] = useState<{ id: number; name: string }[]>([])
+  const [modalTeachers, setModalTeachers] = useState<{ id: number; name: string }[]>([])
+  const [modalRawSubjects, setModalRawSubjects] = useState<any[]>([])
+  const [_modalSelectedClassId, setModalSelectedClassId] = useState<number>(0)
+  const [modalCachedGrid, setModalCachedGrid] = useState<GridData | null>(null)
+  const [modalTeachersLoading, setModalTeachersLoading] = useState(false)
 
   // Initial Load of Option Lists & Assignments from APIs
   const loadData = async () => {
@@ -197,6 +212,8 @@ export default function ManageAssignments() {
     setSelectedAcademicYearId(ayIdStr)
     setSelectedClassId('All')
     setSelectedSubjectId('All')
+    setSelectedTeacherId('All')
+    setShowTeacherFilter(false)
 
     if (ayIdStr === 'All' || !ayIdStr) {
       const mapped = allRawClasses.map((c: any) => ({
@@ -205,6 +222,8 @@ export default function ManageAssignments() {
       }))
       setClasses(mapped)
       setSubjects(allSubjects)
+      setFilterTeachers([])
+      setFilterRawSubjects([])
       return
     }
 
@@ -226,15 +245,21 @@ export default function ManageAssignments() {
     }))
     setClasses(mapped)
     setSubjects(allSubjects)
+    setFilterTeachers([])
+    setFilterRawSubjects([])
   }
 
   // Cascading Filter 2: Class Change -> Fetch/Filter Subjects for Class
   const handleClassFilterChange = async (clsIdStr: string) => {
     setSelectedClassId(clsIdStr)
     setSelectedSubjectId('All')
+    setSelectedTeacherId('All')
+    setShowTeacherFilter(false)
 
     if (clsIdStr === 'All' || !clsIdStr) {
       setSubjects(allSubjects)
+      setFilterTeachers([])
+      setFilterRawSubjects([])
       return
     }
 
@@ -242,11 +267,22 @@ export default function ManageAssignments() {
       const subRes = await getSubjectsByClassId(clsIdStr)
       const subData = subRes.data || subRes.message || (Array.isArray(subRes) ? subRes : [])
       if (Array.isArray(subData) && subData.length > 0) {
-        const mapped = subData.map((s: any) => ({
-          id: Number(s.class_section_subject_id || s.subject_id || s.id),
-          name: s.subject_name || s.name || s.subjectName || `Subject ${s.id}`
-        }))
-        setSubjects(mapped)
+        setFilterRawSubjects(subData)
+
+        // De-duplicate by subject_name so Subject dropdown shows "Telugu" ONLY ONCE
+        const uniqueSubMap = new Map<string, { id: number; name: string }>()
+        subData.forEach((s: any) => {
+          const sName = s.subject_name || s.name || s.subjectName || `Subject ${s.id}`
+          if (!uniqueSubMap.has(sName.toLowerCase())) {
+            uniqueSubMap.set(sName.toLowerCase(), {
+              id: Number(s.subject_id || s.class_section_subject_id || s.id),
+              name: sName
+            })
+          }
+        })
+        const uniqueList = Array.from(uniqueSubMap.values())
+        setSubjects(uniqueList)
+        setFilterTeachers([])
         return
       }
     } catch (e) {
@@ -254,17 +290,58 @@ export default function ManageAssignments() {
     }
 
     setSubjects(allSubjects)
+    setFilterTeachers([])
+    setFilterRawSubjects([])
+  }
+
+  // Cascading Filter 3: Subject Change -> Show Teacher Filter ONLY if subject has 2+ teachers
+  const handleSubjectFilterChange = (subVal: string) => {
+    setSelectedSubjectId(subVal)
+    setSelectedTeacherId('All')
+
+    if (subVal === 'All' || !subVal) {
+      setShowTeacherFilter(false)
+      setFilterTeachers([])
+      return
+    }
+
+    const subObj = subjects.find(s => String(s.id) === String(subVal) || s.name === subVal)
+    const subNameLower = (subObj?.name || subVal).toLowerCase()
+
+    // Find teachers specific to this subject from filterRawSubjects
+    const tMap = new Map<number, string>()
+    filterRawSubjects.forEach((s: any, idx: number) => {
+      const sName = (s.subject_name || s.name || s.subjectName || '').toLowerCase()
+      if (sName === subNameLower && (s.teacher_name || s.teacherName)) {
+        const tName = (s.teacher_name || s.teacherName || '').trim()
+        const tId = s.teacher_id ? Number(s.teacher_id) : (idx + 1)
+        if (tName) tMap.set(tId, tName)
+      }
+    })
+
+    const matchedTeachers = Array.from(tMap.entries()).map(([id, name]) => ({ id, name }))
+
+    // ONLY show teacher filter dropdown if subject has MORE THAN 1 teacher (e.g. 2 teachers for Telugu)
+    if (matchedTeachers.length > 1) {
+      setShowTeacherFilter(true)
+      setFilterTeachers(matchedTeachers)
+    } else {
+      setShowTeacherFilter(false)
+      setFilterTeachers([])
+    }
   }
 
   // Handle "Load Data" Click
   const handleLoadDataClick = () => {
     const ayObj = academicYears.find(a => String(a.id) === String(selectedAcademicYearId))
     const clsObj = classes.find(c => String(c.id) === String(selectedClassId))
-    const subObj = subjects.find(s => String(s.id) === String(selectedSubjectId))
+    const subObj = subjects.find(s => String(s.id) === String(selectedSubjectId) || s.name === String(selectedSubjectId))
+    const tchObj = filterTeachers.find(t => String(t.id) === String(selectedTeacherId) || t.name === String(selectedTeacherId))
 
     setAppliedAcademicYearTitle(selectedAcademicYearId === 'All' ? 'All' : (ayObj?.title || String(selectedAcademicYearId)))
     setAppliedClassName(selectedClassId === 'All' ? 'All' : (clsObj?.name || String(selectedClassId)))
     setAppliedSubjectName(selectedSubjectId === 'All' ? 'All' : (subObj?.name || String(selectedSubjectId)))
+    setAppliedTeacherName(selectedTeacherId === 'All' ? 'All' : (tchObj?.name || String(selectedTeacherId)))
     setHasLoadedData(true)
   }
 
@@ -280,6 +357,7 @@ export default function ManageAssignments() {
     const ayMatch = appliedAcademicYearTitle === 'All' || a.academicYear === appliedAcademicYearTitle
     const classMatch = appliedClassName === 'All' || a.class === appliedClassName
     const subjectMatch = appliedSubjectName === 'All' || a.subject === appliedSubjectName
+    const teacherMatch = appliedTeacherName === 'All' || (a.teacher && a.teacher.toLowerCase().includes(appliedTeacherName.toLowerCase()))
 
     // 2. Table Control Criteria (Search & Status)
     const statusMatch = selectedStatus === 'All' || a.status === selectedStatus
@@ -287,11 +365,11 @@ export default function ManageAssignments() {
     if (appliedSearch) {
       const searchLower = appliedSearch.toLowerCase()
       const titleMatch = a.title ? a.title.toLowerCase().includes(searchLower) : false
-      const teacherMatch = a.teacher ? a.teacher.toLowerCase().includes(searchLower) : false
-      searchMatch = titleMatch || teacherMatch
+      const tchMatch = a.teacher ? a.teacher.toLowerCase().includes(searchLower) : false
+      searchMatch = titleMatch || tchMatch
     }
 
-    return ayMatch && classMatch && subjectMatch && statusMatch && searchMatch
+    return ayMatch && classMatch && subjectMatch && teacherMatch && statusMatch && searchMatch
   })
 
   // KPI Calculations
@@ -355,14 +433,153 @@ export default function ManageAssignments() {
     }
   }
 
+  // Handle Create Modal: Academic Year change → filter modal classes
+  const handleModalAyChange = (ayTitle: string) => {
+    setNewAcademicYear(ayTitle)
+    setNewClass('')
+    setNewSubject('')
+    setNewTeacher('')
+    setModalSubjects([])
+    setModalTeachers([])
+    setModalSelectedClassId(0)
+    setModalCachedGrid(null)
+
+    if (!ayTitle) {
+      setModalClasses([])
+      return
+    }
+    const selAy = academicYears.find(a => a.title === ayTitle)
+    const filtered = allRawClasses.filter((c: any) => {
+      if (selAy && c.academic_year_id && String(c.academic_year_id) === String(selAy.id)) return true
+      if (selAy && c.academic_year_title && c.academic_year_title === ayTitle) return true
+      if (selAy && c.academic_year && c.academic_year === ayTitle) return true
+      return false
+    })
+    const mapped = (filtered.length > 0 ? filtered : []).map((c: any) => ({
+      id: Number(c.id),
+      name: c.class_name || c.name || `Class ${c.id}`
+    }))
+    setModalClasses(mapped)
+  }
+
+  // Handle Create Modal: Class change → fetch subjects + cache timetable grid
+  const handleModalClassChange = async (className: string) => {
+    setNewClass(className)
+    setNewSubject('')
+    setNewTeacher('')
+    setModalSubjects([])
+    setModalTeachers([])
+    setModalCachedGrid(null)
+
+    const classObj = modalClasses.find(c => c.name === className)
+    if (!classObj) {
+      setModalSelectedClassId(0)
+      return
+    }
+    setModalSelectedClassId(classObj.id)
+
+    // Fetch subjects for this class (response includes teacher_id + teacher_name per subject)
+    try {
+      const subRes = await getSubjectsByClassId(classObj.id)
+      const subData = subRes.data || subRes.message || (Array.isArray(subRes) ? subRes : [])
+      if (Array.isArray(subData) && subData.length > 0) {
+        setModalRawSubjects(subData) // save raw for teacher lookup
+        
+        // De-duplicate subject names for the subject dropdown
+        const uniqueSubjectsMap = new Map<string, { id: number; name: string }>()
+        subData.forEach((s: any) => {
+          const sName = s.subject_name || s.name || s.subjectName || `Subject ${s.id}`
+          if (!uniqueSubjectsMap.has(sName.toLowerCase())) {
+            uniqueSubjectsMap.set(sName.toLowerCase(), {
+              id: Number(s.id || s.subject_id || s.class_section_subject_id),
+              name: sName
+            })
+          }
+        })
+        setModalSubjects(Array.from(uniqueSubjectsMap.values()))
+      }
+    } catch (e) {
+      console.warn('Could not fetch subjects for class in modal:', e)
+    }
+
+    // Cache timetable grid as fallback for teacher lookup
+    try {
+      const grid = await getTimetableGrid(classObj.id)
+      setModalCachedGrid(grid)
+    } catch (e) {
+      console.warn('Could not fetch timetable grid for modal:', e)
+    }
+  }
+
+  // Handle Create Modal: Subject change → find teachers from subject API response (teacher_id/teacher_name)
+  const handleModalSubjectChange = (subjectName: string) => {
+    setNewSubject(subjectName)
+    setNewTeacher('')
+    setModalTeachersLoading(true)
+
+    if (!subjectName) {
+      setModalTeachers(teachers)
+      setModalTeachersLoading(false)
+      return
+    }
+
+    // 1st priority: extract teachers directly from raw subject records (teacher_id + teacher_name)
+    const subjectLower = subjectName.toLowerCase()
+    const teacherMap = new Map<number, string>()
+
+    modalRawSubjects.forEach((s: any, idx: number) => {
+      const sName = (s.subject_name || s.name || '').toLowerCase()
+      if (sName === subjectLower && (s.teacher_name || s.teacherName)) {
+        const tName = (s.teacher_name || s.teacherName || '').trim()
+        const tId = s.teacher_id ? Number(s.teacher_id) : (idx + 1)
+        if (tName) teacherMap.set(tId, tName)
+      }
+    })
+
+    // 2nd priority fallback: scan timetable grid if no teacher in subject records
+    if (teacherMap.size === 0 && modalCachedGrid) {
+      modalCachedGrid.periods?.forEach(period => {
+        if (period.is_break) return
+        Object.values(period.days || {}).forEach((slot: any) => {
+          const slotSubjectName = (slot.subject_name || '').toLowerCase()
+          if (slotSubjectName === subjectLower && slot.teacher_id && slot.teacher_name) {
+            teacherMap.set(Number(slot.teacher_id), slot.teacher_name)
+          }
+        })
+      })
+    }
+
+    const found = Array.from(teacherMap.entries()).map(([id, name]) => ({ id, name }))
+
+    if (found.length > 0) {
+      setModalTeachers(found)
+      // Auto-fill if only one teacher handles this subject; leave blank if multiple so admin chooses
+      if (found.length === 1) {
+        setNewTeacher(found[0].name)
+      } else {
+        setNewTeacher('')
+      }
+    } else {
+      // Last resort: show all teachers
+      setModalTeachers(teachers)
+    }
+    setModalTeachersLoading(false)
+  }
+
   // Reset Create Modal Form
   const handleOpenCreateModal = () => {
     setNewTitle('')
-    setNewAcademicYear(academicYears.length > 0 ? academicYears[0].title : '')
-    setNewClass(classes.length > 0 ? classes[0].name : '')
-    setNewSubject(subjects.length > 0 ? subjects[0].name : '')
-    setNewTeacher(teachers.length > 0 ? teachers[0].name : '')
+    setNewAcademicYear('')
+    setNewClass('')
+    setNewSubject('')
+    setNewTeacher('')
     setNewDueDate('')
+    setModalClasses([])
+    setModalSubjects([])
+    setModalRawSubjects([])
+    setModalTeachers([])
+    setModalSelectedClassId(0)
+    setModalCachedGrid(null)
     setShowCreateModal(true)
   }
 
@@ -460,7 +677,7 @@ export default function ManageAssignments() {
               <Filter size={16} className="assignments-filter-icon" />
               <span>Filter Assignment Records</span>
             </div>
-            <div className="assignments-filters-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)', alignItems: 'flex-end', gap: '16px' }}>
+            <div className="assignments-filters-grid" style={{ gridTemplateColumns: showTeacherFilter ? 'repeat(5, 1fr)' : 'repeat(4, 1fr)', alignItems: 'flex-end', gap: '16px' }}>
               <div className="assignments-filter-group">
                 <label className="assignments-filter-label">Academic Year</label>
                 <select 
@@ -494,14 +711,30 @@ export default function ManageAssignments() {
                 <select 
                   className="assignments-filter-select" 
                   value={selectedSubjectId} 
-                  onChange={e => setSelectedSubjectId(e.target.value)}
+                  onChange={e => handleSubjectFilterChange(e.target.value)}
                 >
                   <option value="All">All Subjects</option>
                   {subjects.map(s => (
-                    <option key={s.id} value={s.id}>{s.name}</option>
+                    <option key={s.id} value={s.name}>{s.name}</option>
                   ))}
                 </select>
               </div>
+
+              {showTeacherFilter && (
+                <div className="assignments-filter-group">
+                  <label className="assignments-filter-label">Teacher</label>
+                  <select 
+                    className="assignments-filter-select" 
+                    value={selectedTeacherId} 
+                    onChange={e => setSelectedTeacherId(e.target.value)}
+                  >
+                    <option value="All">All Teachers</option>
+                    {filterTeachers.map(t => (
+                      <option key={t.id} value={t.name}>{t.name}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <button 
                 type="button"
@@ -816,7 +1049,7 @@ export default function ManageAssignments() {
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                   <div className="assignments-filter-group">
                     <label className="assignments-filter-label">Academic Year *</label>
-                    <select className="assignments-filter-select" value={newAcademicYear} onChange={e => setNewAcademicYear(e.target.value)} required>
+                    <select className="assignments-filter-select" value={newAcademicYear} onChange={e => handleModalAyChange(e.target.value)} required>
                       <option value="">Select Academic Year</option>
                       {academicYears.map(ay => (
                         <option key={ay.id} value={ay.title}>{ay.title}</option>
@@ -826,9 +1059,9 @@ export default function ManageAssignments() {
 
                   <div className="assignments-filter-group">
                     <label className="assignments-filter-label">Class / Standard *</label>
-                    <select className="assignments-filter-select" value={newClass} onChange={e => setNewClass(e.target.value)} required>
-                      <option value="">Select Class</option>
-                      {classes.map(c => (
+                    <select className="assignments-filter-select" value={newClass} onChange={e => handleModalClassChange(e.target.value)} required disabled={!newAcademicYear || modalClasses.length === 0}>
+                      <option value="">{!newAcademicYear ? 'Select Academic Year first' : modalClasses.length === 0 ? 'No classes found' : 'Select Class'}</option>
+                      {modalClasses.map(c => (
                         <option key={c.id} value={c.name}>{c.name}</option>
                       ))}
                     </select>
@@ -838,9 +1071,9 @@ export default function ManageAssignments() {
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                   <div className="assignments-filter-group">
                     <label className="assignments-filter-label">Subject *</label>
-                    <select className="assignments-filter-select" value={newSubject} onChange={e => setNewSubject(e.target.value)} required>
-                      <option value="">Select Subject</option>
-                      {allSubjects.map(s => (
+                    <select className="assignments-filter-select" value={newSubject} onChange={e => handleModalSubjectChange(e.target.value)} required disabled={!newClass || modalSubjects.length === 0}>
+                      <option value="">{!newClass ? 'Select Class first' : modalSubjects.length === 0 ? 'No subjects found' : 'Select Subject'}</option>
+                      {modalSubjects.map(s => (
                         <option key={s.id} value={s.name}>{s.name}</option>
                       ))}
                     </select>
@@ -848,9 +1081,9 @@ export default function ManageAssignments() {
 
                   <div className="assignments-filter-group">
                     <label className="assignments-filter-label">Subject Teacher *</label>
-                    <select className="assignments-filter-select" value={newTeacher} onChange={e => setNewTeacher(e.target.value)} required>
-                      <option value="">Select Teacher</option>
-                      {teachers.map(t => (
+                    <select className="assignments-filter-select" value={newTeacher} onChange={e => setNewTeacher(e.target.value)} required disabled={!newSubject}>
+                      <option value="">{modalTeachersLoading ? 'Loading...' : !newSubject ? 'Select Subject first' : 'Select Teacher'}</option>
+                      {modalTeachers.map(t => (
                         <option key={t.id} value={t.name}>{t.name}</option>
                       ))}
                     </select>

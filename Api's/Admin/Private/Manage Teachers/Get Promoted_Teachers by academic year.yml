@@ -1,0 +1,21 @@
+info:
+  name: Get Promoted_Teachers by academic year
+  type: http
+  seq: 7
+
+http:
+  method: GET
+  url: http://localhost:8081/api/v1/admin/teacher/by-academic-year?academicYearId=1
+  params:
+    - name: academicYearId
+      value: "1"
+      type: query
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJ2aW5heXVub2ZmaWNpYWwyMDAzQGdtYWlsLmNvbSIsInJvbGUiOiJBZG1pbiIsImlhdCI6MTc4NTE0MTIzMywiZXhwIjoyMTAwNTAxMjMzfQ.4igr4uH-dXbOMJcUiIqcfhVl7HBf9XBOTHRWJaiQ0vZ-c2cGthPJs_H0a94l1A6eTyng_vC-PiH31hnZkrg8_A
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

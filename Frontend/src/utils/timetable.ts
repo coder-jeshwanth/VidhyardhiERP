@@ -50,6 +50,7 @@ export interface AssignSlotPayload {
   time_period_id: number;
   day_of_week: string; // e.g. "MONDAY", "TUESDAY"
   class_section_subject_id: number;
+  teacher_id?: number;
 }
 
 export const getTimetableGrid = async (classId: number | string): Promise<GridData> => {

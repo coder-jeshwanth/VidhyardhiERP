@@ -74,6 +74,15 @@ export default function ManageTimetable() {
   const [allRawClasses, setAllRawClasses] = useState<any[]>([])
   const [classesList, setClassesList] = useState<{ id: number; name: string }[]>([])
   const [subjectsList, setSubjectsList] = useState<{ id: number; name: string }[]>([])
+  const [subjectTeacherMap, setSubjectTeacherMap] = useState<Map<number, string>>(new Map())
+  const [subjectNameTeacherMap, setSubjectNameTeacherMap] = useState<Map<string, string>>(new Map())
+  const [rawCssMappings, setRawCssMappings] = useState<Array<{
+    class_section_subject_id: number;
+    subject_id: number;
+    subject_name: string;
+    teacher_id: number | null;
+    teacher_name: string | null;
+  }>>([])
 
 
   const [selectedClassId, setSelectedClassId] = useState<number>(0)
@@ -97,6 +106,9 @@ export default function ManageTimetable() {
   const [showSlotModal, setShowSlotModal] = useState(false)
   const [editingCell, setEditingCell] = useState<{ day: string; period: PeriodItem } | null>(null)
   const [selectedSubjectId, setSelectedSubjectId] = useState<number>(1)
+  const [modalSelectedSubjectName, setModalSelectedSubjectName] = useState<string>('')
+  const [modalSelectedCssId, setModalSelectedCssId] = useState<number>(0)
+  const [modalSelectedTeacherId, setModalSelectedTeacherId] = useState<number>(0)
   const [assigningSlot, setAssigningSlot] = useState(false)
 
   // Period Modal State (New / Edit)
@@ -189,10 +201,34 @@ export default function ManageTimetable() {
         const res = await getSubjectsByClassId(classId)
         const data = res.data || res.message || (Array.isArray(res) ? res : [])
         if (Array.isArray(data) && data.length > 0) {
-          subList = data.map((s: any) => ({
-            id: Number(s.class_section_subject_id || s.subject_id || s.id),
-            name: s.subject_name || s.name || s.subjectName || `Subject ${s.id}`
+          const idTMap = new Map<number, string>()
+          const nameTMap = new Map<string, string>()
+
+          const mappings = data.map((s: any) => ({
+            class_section_subject_id: Number(s.class_section_subject_id || s.id),
+            subject_id: Number(s.subject_id || s.id),
+            subject_name: s.subject_name || s.name || s.subjectName || `Subject ${s.id}`,
+            teacher_id: s.teacher_id ? Number(s.teacher_id) : null,
+            teacher_name: (s.teacher_name || s.teacherName || '').trim() || null
           }))
+          setRawCssMappings(mappings)
+
+          subList = mappings.map((s: any) => {
+            const cssId = s.class_section_subject_id
+            const sName = s.subject_name
+            const tName = s.teacher_name || ''
+            if (tName) {
+              idTMap.set(cssId, tName)
+              if (s.subject_id) idTMap.set(Number(s.subject_id), tName)
+              nameTMap.set(sName.toLowerCase(), tName)
+            }
+            return {
+              id: cssId,
+              name: sName
+            }
+          })
+          setSubjectTeacherMap(idTMap)
+          setSubjectNameTeacherMap(nameTMap)
         }
       } catch (err) {
         console.warn('Could not fetch subjects by class ID via API:', err)
@@ -267,33 +303,63 @@ export default function ManageTimetable() {
   }
 
 
-  // Handle slot cell click
+  // Handle slot cell click: Initialize subject & teacher selection in modal
   const handleCellClick = (day: string, period: PeriodItem) => {
     if (!isEditMode) return
     setEditingCell({ day, period })
 
     const existingSlot = period.days ? (period.days[day] || period.days[day.toUpperCase()] || period.days[day.toLowerCase()]) : null
-    const existingCssId = existingSlot?.class_section_subject_id || existingSlot?.subject_id
+    const initSubName = existingSlot?.subject_name || ''
+    const initCssId = Number(existingSlot?.class_section_subject_id || existingSlot?.subject_id || 0)
+    const initTeacherId = Number(existingSlot?.teacher_id || 0)
 
-    if (existingCssId && subjectsList.some(s => Number(s.id) === Number(existingCssId))) {
-      setSelectedSubjectId(Number(existingCssId))
-    } else if (subjectsList.length > 0) {
-      setSelectedSubjectId(Number(subjectsList[0].id))
+    if (existingSlot && initSubName) {
+      setModalSelectedSubjectName(initSubName)
+      setModalSelectedCssId(initCssId)
+      setModalSelectedTeacherId(initTeacherId || initCssId)
+    } else {
+      setModalSelectedSubjectName('')
+      setModalSelectedCssId(0)
+      setModalSelectedTeacherId(0)
     }
 
+    setSelectedSubjectId(initCssId)
     setShowSlotModal(true)
+  }
+
+  // Handle modal subject dropdown change: auto-filter matching teacher(s)
+  const handleModalSubjectChange = (subjectName: string) => {
+    setModalSelectedSubjectName(subjectName)
+    if (!subjectName) {
+      setModalSelectedCssId(0)
+      setModalSelectedTeacherId(0)
+      return
+    }
+    const matching = rawCssMappings.filter(m => m.subject_name.toLowerCase() === subjectName.toLowerCase())
+    if (matching.length === 1) {
+      setModalSelectedCssId(matching[0].class_section_subject_id)
+      setModalSelectedTeacherId(matching[0].teacher_id || matching[0].class_section_subject_id)
+    } else {
+      setModalSelectedCssId(0)
+      setModalSelectedTeacherId(0)
+    }
   }
 
   // Assign slot handler (POST /api/v1/admin/timetable/slot/assign)
   const handleSaveSlotAssignment = async () => {
-    if (!editingCell || !selectedClassId || !selectedSubjectId) return
+    const cssIdToSubmit = modalSelectedCssId || selectedSubjectId
+    if (!editingCell || !selectedClassId || !cssIdToSubmit || cssIdToSubmit === 0) {
+      alert('Please select both a subject and a teacher.')
+      return
+    }
     setAssigningSlot(true)
     try {
       const payload: AssignSlotPayload = {
         school_class_id: selectedClassId,
         time_period_id: editingCell.period.period_id,
         day_of_week: editingCell.day.toUpperCase(),
-        class_section_subject_id: Number(selectedSubjectId)
+        class_section_subject_id: Number(cssIdToSubmit),
+        teacher_id: modalSelectedTeacherId > 0 ? modalSelectedTeacherId : undefined
       }
       await assignSlot(payload)
       setShowSlotModal(false)
@@ -613,7 +679,11 @@ export default function ManageTimetable() {
                           <td key={`${day}-${period.period_id}`} style={{ padding: '8px' }}>
                             {slot ? (() => {
                               const colors = getSubjectColors(slot.subject_name || 'Subject')
-                              const teacherDisplayName = slot.teacher_name || ''
+                              const teacherDisplayName = slot.teacher_name
+                                || (slot.class_section_subject_id ? subjectTeacherMap.get(Number(slot.class_section_subject_id)) : '')
+                                || (slot.subject_id ? subjectTeacherMap.get(Number(slot.subject_id)) : '')
+                                || (slot.subject_name ? subjectNameTeacherMap.get(slot.subject_name.toLowerCase()) : '')
+                                || ''
 
                               const slotKey = `${day}-${period.period_id}`
                               const isExpanded = !!expandedSlotKeys[slotKey]
@@ -646,21 +716,25 @@ export default function ManageTimetable() {
                                     {slot.subject_name || 'Subject'}
                                   </span>
 
-                                  {isExpanded && teacherDisplayName && (
+                                  {isExpanded && (
                                     <span
                                       className="session-teacher"
                                       style={{
                                         fontSize: '11.5px',
                                         fontWeight: 600,
-                                        color: '#334155',
-                                        marginTop: '4px',
-                                        background: 'rgba(255, 255, 255, 0.75)',
-                                        padding: '2.5px 8px',
+                                        color: '#1e1b4b',
+                                        marginTop: '6px',
+                                        background: 'rgba(255, 255, 255, 0.95)',
+                                        padding: '3px 8px',
                                         borderRadius: '6px',
-                                        border: '1px solid rgba(0,0,0,0.06)'
+                                        border: '1px solid rgba(95, 53, 104, 0.25)',
+                                        display: 'block',
+                                        textAlign: 'center',
+                                        width: '100%',
+                                        boxSizing: 'border-box'
                                       }}
                                     >
-                                      {teacherDisplayName}
+                                      {teacherDisplayName || 'Teacher Not Assigned'}
                                     </span>
                                   )}
 
@@ -713,34 +787,91 @@ export default function ManageTimetable() {
       {/* Assign Session Modal (POST /api/v1/admin/timetable/slot/assign) */}
       {showSlotModal && editingCell && (
         <div className="layout-modal-overlay" onClick={() => setShowSlotModal(false)}>
-          <div className="layout-modal-card" onClick={e => e.stopPropagation()}>
+          <div className="layout-modal-card" style={{ maxWidth: '460px' }} onClick={e => e.stopPropagation()}>
             <div className="layout-modal-header">
-              <h3>Assign Subject ({editingCell.day}, {editingCell.period.period_name})</h3>
+              <h3 style={{ fontSize: '16.5px', fontWeight: 700 }}>
+                Assign Subject ({editingCell.day}, {editingCell.period.period_name})
+              </h3>
               <button className="layout-modal-close" onClick={() => setShowSlotModal(false)}>
                 <X size={18} />
               </button>
             </div>
-            <div className="layout-modal-body">
+            <div className="layout-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '16px', padding: '20px' }}>
+              {/* Field 1: SELECT SUBJECT */}
               <div className="modal-form-group">
-                <label>Select Subject</label>
+                <label style={{ fontSize: '12px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
+                  SELECT SUBJECT
+                </label>
                 <select
                   className="custom-select"
-                  style={{ width: '100%' }}
-                  value={selectedSubjectId}
-                  onChange={e => setSelectedSubjectId(Number(e.target.value))}
+                  style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', fontSize: '13.5px' }}
+                  value={modalSelectedSubjectName}
+                  onChange={e => handleModalSubjectChange(e.target.value)}
                 >
-                  {subjectsList.map(s => (
-                    <option key={s.id} value={s.id}>{s.name}</option>
+                  <option value="">Select Subject</option>
+                  {(rawCssMappings.length > 0
+                    ? Array.from(new Set(rawCssMappings.map(m => m.subject_name)))
+                    : subjectsList.map(s => s.name)
+                  ).map(sName => (
+                    <option key={sName} value={sName}>{sName}</option>
                   ))}
                 </select>
               </div>
+
+              {/* Field 2: SELECT TEACHER */}
+              <div className="modal-form-group">
+                <label style={{ fontSize: '12px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
+                  SELECT TEACHER
+                </label>
+                <select
+                  className="custom-select"
+                  style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', fontSize: '13.5px' }}
+                  value={modalSelectedTeacherId}
+                  onChange={e => {
+                    const selectedVal = Number(e.target.value)
+                    setModalSelectedTeacherId(selectedVal)
+                    // Match class_section_subject_id from mapping
+                    const match = rawCssMappings.find(m =>
+                      m.subject_name.toLowerCase() === modalSelectedSubjectName.toLowerCase() &&
+                      (m.teacher_id === selectedVal || m.class_section_subject_id === selectedVal)
+                    )
+                    if (match) {
+                      setModalSelectedCssId(match.class_section_subject_id)
+                    } else if (selectedVal > 0) {
+                      setModalSelectedCssId(selectedVal)
+                    } else {
+                      setModalSelectedCssId(0)
+                    }
+                  }}
+                  disabled={!modalSelectedSubjectName}
+                >
+                  {!modalSelectedSubjectName ? (
+                    <option value={0}>Select Subject First</option>
+                  ) : (
+                    <>
+                      <option value={0}>Select Teacher</option>
+                      {rawCssMappings
+                        .filter(m => m.subject_name.toLowerCase() === modalSelectedSubjectName.toLowerCase())
+                        .map((m, idx) => {
+                          const optionVal = m.teacher_id || m.class_section_subject_id
+                          return (
+                            <option key={`${m.class_section_subject_id}-${m.teacher_id || idx}`} value={optionVal}>
+                              {m.teacher_name || 'Teacher Not Assigned'}
+                            </option>
+                          )
+                        })
+                      }
+                    </>
+                  )}
+                </select>
+              </div>
             </div>
-            <div className="layout-modal-footer">
+            <div className="layout-modal-footer" style={{ padding: '14px 20px', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
               <button className="modal-cancel-btn" onClick={() => setShowSlotModal(false)}>Cancel</button>
               <button
                 className="modal-submit-btn"
                 onClick={handleSaveSlotAssignment}
-                disabled={assigningSlot}
+                disabled={assigningSlot || !modalSelectedCssId}
               >
                 {assigningSlot ? 'Saving...' : 'Save Assignment'}
               </button>

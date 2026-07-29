@@ -8,16 +8,26 @@ http:
   url: http://localhost:8081/api/v1/assignments/new
   body:
     type: json
-    data: |
+    data: |-
+      // {
+      // //   "assignment_code":"asn-103",
+      //   "title": "Science FOOD CHAPTER REWRITE",
+      //   "academic_year_id": 1,
+      // //   "school_class_id": 1, i want class_sections_subjects_Id
+      // ,class_sections_subjects_Id
+      // //   "subject_id": 1,
+      // //   "teacher_id": 1,
+      //   teacher_subject_mapping_id
+      //   "due_date": "2026-08-01"
+      // }
+
+
       {
-      //   "assignment_code":"asn-103",
-        "title": "Science FOOD CHAPTER REWRITE",
-        "academic_year_id": 1,
-      //   "school_class_id": 1, i want class_sections_subjects_Id
-      ,class_sections_subjects_Id
-      //   "subject_id": 1,
-      //   "teacher_id": 1,
-        "due_date": "2026-08-01"
+        "title":"Science CHAPTER REWRITE",
+        "academic_year_id":1,
+         "teacher_subject_mapping_id":1,
+        "class_sections_subjects_id":1,
+        "due_date":"2026-08-04"
       }
   auth:
     type: bearer

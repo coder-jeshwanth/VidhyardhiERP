@@ -11,10 +11,10 @@ http:
     data: |-
       {
         "title": "Science PLANT CHAPTER REWRITE",
-        "academic_year_id": 1,
-        "school_class_id": 1,
-        "subject_id": 2,
-        "teacher_id": 1,
+      //   "academic_year_id": 1,
+      //   "school_class_id": 1,
+      //   "subject_id": 2,
+      //   "teacher_id": 1,
         "due_date": "2026-08-01"
       }
   auth:

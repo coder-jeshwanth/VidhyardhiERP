@@ -19,12 +19,12 @@ http:
        [
          {
          "student_id": 1,
-         "status": "Absent",
+         "status": false,
          "remarks": ""
          },
         {
           "student_id": 12,
-          "status": "Absent",
+          "status": false,
           "remarks": "Sick leave"
         }
        ] 

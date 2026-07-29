@@ -1,0 +1,26 @@
+info:
+  name: Update Student Attendance Status
+  type: http
+  seq: 6
+
+http:
+  method: PUT
+  url: http://localhost:8081/api/v1/attendance/student-status
+  body:
+    type: json
+    data: |-
+      {
+        "student_id": 6,
+        "attendance_id": 1,
+        "status": true,
+        "remarks": "Changed to present by request"
+      }
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJ2aW5heXVub2ZmaWNpYWwyMDAzQGdtYWlsLmNvbSIsInJvbGUiOiJBZG1pbiIsImlhdCI6MTc4NDkxMDg5NywiZXhwIjoyMTAwMjcwODk3fQ.CsWJbz8pE7bTNbbp9TleKIeNv01Bi7P-3IUaDqlhR9AOwj_zS-9bbPqPJRnYCHY5UF_bJaJqiLmHzG0Gx5vH_Q
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -40,6 +40,12 @@ public class TeacherController {
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
 
+    @GetMapping("/by-academic-year")
+    public ResponseEntity<ApiResponse> getTeachersByAcademicYear(@RequestParam("academicYearId") Long academicYearId) {
+        ApiResponse response = teacherService.getTeachersByAcademicYear(academicYearId);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
     @GetMapping({"/summary", "/list", "/info"})
     public ResponseEntity<ApiResponse> getTeacherSummary() {
         ApiResponse response = teacherService.getTeacherSummary();

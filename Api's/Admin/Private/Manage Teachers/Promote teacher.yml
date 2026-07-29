@@ -11,9 +11,9 @@ http:
     data: |-
       // single teacher
       {
-        "from_academic_year_id": 2,
-        "to_academic_year_id": 1,
-        "teacher_id": 3
+        "from_academic_year_id": 1,
+        "to_academic_year_id": 2,
+        "teacher_id": 1
       }
 
       //multiple teacher
@@ -22,7 +22,9 @@ http:
       //   "to_academic_year_id": 2,
       //   "teacher_ids": [3, 4, 5]
       // }
-  auth: inherit
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJ2aW5heXVub2ZmaWNpYWwyMDAzQGdtYWlsLmNvbSIsInJvbGUiOiJBZG1pbiIsImlhdCI6MTc4NTE0MTIzMywiZXhwIjoyMTAwNTAxMjMzfQ.4igr4uH-dXbOMJcUiIqcfhVl7HBf9XBOTHRWJaiQ0vZ-c2cGthPJs_H0a94l1A6eTyng_vC-PiH31hnZkrg8_A
 
 settings:
   encodeUrl: true

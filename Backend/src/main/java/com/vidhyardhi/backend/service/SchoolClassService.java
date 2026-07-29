@@ -519,92 +519,89 @@ public class SchoolClassService {
         SchoolClass schoolClass = schoolClassOpt.get();
 
         List<ClassSection> activeSections = classSectionRepository.findBySchoolClassIdAndIsActiveTrue(classId);
-        List<ClassSectionSubject> cssList;
-        if (!activeSections.isEmpty()) {
-            cssList = classSectionSubjectRepository.findByClassSectionInAndIsActiveTrue(activeSections);
-            if (cssList.isEmpty()) {
-                cssList = classSectionSubjectRepository.findBySchoolClassIdAndIsActiveTrue(classId);
+        List<ClassSectionSubject> cssList = new ArrayList<>();
+
+        // Always fetch subjects mapped directly to the class (no section)
+        List<ClassSectionSubject> classGeneralCss = classSectionSubjectRepository.findBySchoolClassIdAndIsActiveTrue(classId);
+        if (classGeneralCss != null) {
+            for (ClassSectionSubject css : classGeneralCss) {
+                if (css.getClassSection() == null) {
+                    cssList.add(css);
+                }
             }
-        } else {
-            cssList = classSectionSubjectRepository.findBySchoolClassIdAndIsActiveTrue(classId);
+        }
+
+        // Also fetch subjects mapped to active sections
+        if (!activeSections.isEmpty()) {
+            List<ClassSectionSubject> sectionSpecificCss = classSectionSubjectRepository.findByClassSectionInAndIsActiveTrue(activeSections);
+            if (sectionSpecificCss != null) {
+                cssList.addAll(sectionSpecificCss);
+            }
         }
 
         if (cssList.isEmpty()) {
             cssList = classSectionSubjectRepository.findBySchoolClassId(classId);
         }
 
-        Map<Long, Teacher> cssToTeacherMap = new HashMap<>();
+        Map<Long, List<Teacher>> cssToTeachersMap = new HashMap<>();
         if (!cssList.isEmpty()) {
             List<TeacherSubjectMapping> mappings = teacherSubjectMappingRepository.findByClassSectionSubjectIn(cssList);
             for (TeacherSubjectMapping m : mappings) {
-                if (m.getClassSectionSubject() != null && m.getTeacher() != null) {
-                    cssToTeacherMap.put(m.getClassSectionSubject().getId(), m.getTeacher());
+                if (m.getClassSectionSubject() != null && m.getTeacher() != null && (m.getIsActive() == null || m.getIsActive())) {
+                    cssToTeachersMap.computeIfAbsent(m.getClassSectionSubject().getId(), k -> new ArrayList<>()).add(m.getTeacher());
                 }
             }
         }
 
-        List<com.vidhyardhi.backend.dto.SubjectResponseDto> dtos = cssList.stream()
-                .filter(css -> css.getSubject() != null)
-                .map(css -> {
-                    Subject subject = css.getSubject();
+        List<com.vidhyardhi.backend.dto.SubjectResponseDto> dtos = new ArrayList<>();
+        for (ClassSectionSubject css : cssList) {
+            if (css.getSubject() == null) continue;
+            Subject subject = css.getSubject();
 
-                    Teacher teacher = cssToTeacherMap.get(css.getId());
-                    if (teacher == null) {
-                        teacher = css.getTeacher();
+            List<Teacher> mappedTeachers = cssToTeachersMap.get(css.getId());
+            List<Teacher> allTeachers = new ArrayList<>();
+            if (mappedTeachers != null) {
+                allTeachers.addAll(mappedTeachers);
+            }
+            if (css.getTeacher() != null && !allTeachers.contains(css.getTeacher())) {
+                allTeachers.add(css.getTeacher());
+            }
+            if (allTeachers.isEmpty()) {
+                allTeachers.add(null);
+            }
+
+            for (Teacher teacher : allTeachers) {
+                Long teacherId = null;
+                Long userId = null;
+                String teacherName = null;
+
+                if (teacher != null) {
+                    Teacher fullTeacher = teacherRepository.findById(teacher.getId()).orElse(teacher);
+                    teacherId = fullTeacher.getId();
+                    if (fullTeacher.getUser() != null) {
+                        userId = fullTeacher.getUser().getId();
+                        String first = fullTeacher.getUser().getFirstName() != null ? fullTeacher.getUser().getFirstName() : "";
+                        String last = fullTeacher.getUser().getLastName() != null ? fullTeacher.getUser().getLastName() : "";
+                        teacherName = (first + " " + last).trim();
                     }
+                }
 
-                    Long teacherId = null;
-                    Long userId = null;
-                    String teacherName = null;
-
-                    if (teacher != null) {
-                        Teacher fullTeacher = null;
-                        if (teacher.getId() != null) {
-                            Optional<Teacher> tOpt = teacherRepository.findById(teacher.getId());
-                            if (tOpt.isPresent()) {
-                                fullTeacher = tOpt.get();
-                            }
-                        }
-                        if (fullTeacher == null && teacher.getUser() != null) {
-                            Optional<Teacher> tOpt = teacherRepository.findByUserIdOrId(teacher.getUser().getId());
-                            if (tOpt.isPresent()) {
-                                fullTeacher = tOpt.get();
-                            }
-                        }
-                        if (fullTeacher == null) {
-                            fullTeacher = teacher;
-                        }
-
-                        teacherId = fullTeacher.getId();
-
-                        if (fullTeacher.getUser() != null) {
-                            userId = fullTeacher.getUser().getId();
-                            String first = fullTeacher.getUser().getFirstName() != null ? fullTeacher.getUser().getFirstName() : "";
-                            String last = fullTeacher.getUser().getLastName() != null ? fullTeacher.getUser().getLastName() : "";
-                            teacherName = (first + " " + last).trim();
-                        }
-                    }
-
-                    Long classSecId = css.getClassSection() != null ? css.getClassSection().getId() : null;
-                    String secName = css.getClassSection() != null ? css.getClassSection().getSectionName() : null;
-
-                    return new com.vidhyardhi.backend.dto.SubjectResponseDto(
-                            subject.getId(),
-                            subject.getId(),
-                            subject.getSubjectName(),
-                            css.getIsActive() != null ? css.getIsActive() : subject.getIsActive(),
-                            css.getId(),
-                            teacherId,
-                            userId,
-                            teacherName,
-                            schoolClass.getId(),
-                            schoolClass.getName(),
-                            classSecId,
-                            secName
-                    );
-                })
-                .collect(Collectors.toList());
-
+                dtos.add(new com.vidhyardhi.backend.dto.SubjectResponseDto(
+                        subject.getId(),
+                        subject.getId(),
+                        subject.getSubjectName(),
+                        css.getIsActive() != null ? css.getIsActive() : subject.getIsActive(),
+                        css.getId(),
+                        teacherId,
+                        userId,
+                        teacherName,
+                        schoolClass.getId(),
+                        schoolClass.getName(),
+                        css.getClassSection() != null ? css.getClassSection().getId() : null,
+                        css.getClassSection() != null ? css.getClassSection().getSectionName() : null
+                ));
+            }
+        }
         return new ApiResponse(200, dtos);
     }
 }

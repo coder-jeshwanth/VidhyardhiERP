@@ -334,4 +334,37 @@ public class TeacherService {
         }
         return new ApiResponse(404, "Teacher not found");
     }
+
+    public ApiResponse getTeachersByAcademicYear(Long academicYearId) {
+        if (academicYearId == null) {
+            return new ApiResponse(400, "Academic year ID is required");
+        }
+        List<Teacher> teachers = teacherRepository.findByAcademicYearIdAndUserNotDeleted(academicYearId);
+        List<TeacherSummaryDto> dtos = new ArrayList<>();
+
+        for (Teacher teacher : teachers) {
+            User user = teacher.getUser();
+            AcademicYear ay = teacher.getAcademicYear();
+            LocalDateTime from = ay != null ? ay.getFromTimestamp() : null;
+            LocalDateTime to = ay != null ? ay.getToTimestamp() : null;
+
+            String teacherName = user != null ? ((user.getFirstName() != null ? user.getFirstName() : "") + " " + (user.getLastName() != null ? user.getLastName() : "")).trim() : null;
+            String email = user != null ? user.getEmail() : null;
+            String phoneNumber = user != null ? user.getPhoneNumber() : null;
+            Long userId = user != null ? user.getId() : null;
+
+            dtos.add(new TeacherSummaryDto(
+                    teacher.getId(),
+                    userId,
+                    teacherName,
+                    academicYearId,
+                    from,
+                    to,
+                    email,
+                    phoneNumber
+            ));
+        }
+
+        return new ApiResponse(200, dtos);
+    }
 }

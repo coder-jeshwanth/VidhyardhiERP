@@ -15,7 +15,7 @@ import {
   ChevronLeft,
   ChevronRight
 } from 'lucide-react'
-import { getAllTeachers, createTeacher, updateTeacher, deleteTeacher } from '../../utils/teacher'
+import { getAllTeachers, createTeacher, updateTeacher, deleteTeacher, promoteTeachers, type PromoteTeacherPayload } from '../../utils/teacher'
 import { getAllAcademicYears, getCurrentAcademicYear } from '../../utils/academicYear'
 import { getClassSummaryByAcademicYear, getSubjectsByClassId } from '../../utils/classesAndSubjects'
 import '../../styles/admin/ManageUsers.css'
@@ -105,6 +105,7 @@ export default function ManageTeachers() {
   const [promoteFromAcademicYearId, setPromoteFromAcademicYearId] = useState<string | number>('')
   const [promoteTargetAcademicYearId, setPromoteTargetAcademicYearId] = useState<string | number>('')
   const [promoteSearchQuery, setPromoteSearchQuery] = useState('')
+  const [promoting, setPromoting] = useState(false)
 
   // Form State
   const [firstName, setFirstName] = useState('')
@@ -486,9 +487,38 @@ export default function ManageTeachers() {
     }
   }
 
-  const handleSavePromote = () => {
-    if (selectedTeacherIdsToPromote.length === 0) return
-    setShowPromoteModal(false)
+  const handleSavePromote = async () => {
+    if (selectedTeacherIdsToPromote.length === 0) {
+      alert('Please select at least one teacher to promote.')
+      return
+    }
+    if (!promoteFromAcademicYearId || !promoteTargetAcademicYearId) {
+      alert('Please select both From and Target Academic Years.')
+      return
+    }
+
+    setPromoting(true)
+    try {
+      const numericIds = selectedTeacherIdsToPromote.map(id => Number(id))
+      const payload: PromoteTeacherPayload = {
+        from_academic_year_id: Number(promoteFromAcademicYearId),
+        to_academic_year_id: Number(promoteTargetAcademicYearId),
+        teacher_ids: numericIds
+      }
+      const res = await promoteTeachers(payload)
+      alert(res.message || `${numericIds.length} teacher(s) promoted successfully`)
+      
+      // Auto-switch filter to target academic year so promoted teachers appear immediately
+      setSelectedAcademicYearId(String(promoteTargetAcademicYearId))
+
+      setShowPromoteModal(false)
+      setSelectedTeacherIdsToPromote([])
+      await fetchTeachersData()
+    } catch (err: any) {
+      alert(err.message || 'Failed to promote teacher(s)')
+    } finally {
+      setPromoting(false)
+    }
   }
 
   const handleSaveTeacher = async (e: React.FormEvent) => {
@@ -1317,9 +1347,9 @@ export default function ManageTeachers() {
               <button 
                 className="modal-submit-btn" 
                 onClick={handleSavePromote}
-                disabled={selectedTeacherIdsToPromote.length === 0}
+                disabled={selectedTeacherIdsToPromote.length === 0 || promoting}
               >
-                Promote Selected ({selectedTeacherIdsToPromote.length})
+                {promoting ? 'Promoting...' : `Promote Selected (${selectedTeacherIdsToPromote.length})`}
               </button>
             </div>
           </div>

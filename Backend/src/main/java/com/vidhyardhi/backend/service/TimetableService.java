@@ -39,6 +39,9 @@ public class TimetableService {
     @Autowired
     private TeacherSubjectMappingRepository teacherSubjectMappingRepository;
 
+    @Autowired
+    private TeacherRepository teacherRepository;
+
     @Transactional
     public ApiResponse createTimePeriod(TimePeriodRequest request) {
         AcademicYear academicYear = academicYearRepository.findById(request.getAcademicYearId())
@@ -162,6 +165,11 @@ public class TimetableService {
         }
 
         // Find existing slot or create new
+        Teacher assignedTeacher = null;
+        if (request.getTeacherId() != null) {
+            assignedTeacher = teacherRepository.findById(request.getTeacherId()).orElse(null);
+        }
+
         Optional<TimetableSlot> existing = timetableSlotRepository
                 .findByClassSectionPeriodAndDay(schoolClass.getId(), request.getClassSectionId(), period.getId(), request.getDayOfWeek());
 
@@ -169,8 +177,9 @@ public class TimetableService {
         if (existing.isPresent()) {
             slot = existing.get();
             slot.setClassSectionSubject(css);
+            slot.setTeacher(assignedTeacher);
         } else {
-            slot = new TimetableSlot(schoolClass, classSection, period, request.getDayOfWeek(), css);
+            slot = new TimetableSlot(schoolClass, classSection, period, request.getDayOfWeek(), css, assignedTeacher);
         }
 
         timetableSlotRepository.save(slot);
@@ -224,6 +233,7 @@ public class TimetableService {
                     String subjectName = null;
                     Long teacherId = null;
                     String teacherName = null;
+                    Teacher t = s.getTeacher(); // 1st priority: use teacher saved directly on the timetable slot
 
                     if (s.getClassSectionSubject() != null) {
                         ClassSectionSubject css = s.getClassSectionSubject();
@@ -231,19 +241,23 @@ public class TimetableService {
                             subjectId = css.getSubject().getId();
                             subjectName = css.getSubject().getSubjectName();
                         }
-                        Teacher t = css.getTeacher();
+                        if (t == null) {
+                            t = css.getTeacher();
+                        }
                         if (t == null) {
                             List<TeacherSubjectMapping> mappings = teacherSubjectMappingRepository.findByClassSectionSubjectId(css.getId());
                             if (!mappings.isEmpty() && mappings.get(0).getTeacher() != null) {
                                 t = mappings.get(0).getTeacher();
                             }
                         }
-                        if (t != null) {
-                            teacherId = t.getId();
-                            if (t.getUser() != null) {
-                                User u = t.getUser();
-                                teacherName = ((u.getFirstName() != null ? u.getFirstName() : "") + " " + (u.getLastName() != null ? u.getLastName() : "")).trim();
-                            }
+                    }
+
+                    if (t != null) {
+                        Teacher fullTeacher = teacherRepository.findById(t.getId()).orElse(t);
+                        teacherId = fullTeacher.getId();
+                        if (fullTeacher.getUser() != null) {
+                            User u = fullTeacher.getUser();
+                            teacherName = ((u.getFirstName() != null ? u.getFirstName() : "") + " " + (u.getLastName() != null ? u.getLastName() : "")).trim();
                         }
                     }
 

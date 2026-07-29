@@ -262,14 +262,20 @@ export default function ManageAttendance() {
     }
   }
 
-  // Load Detailed History for Class & Date
-  // Fetches ALL students of the class, then overlays existing attendance records.
+  // Load Detailed History for Class, Date & Time Period
+  // Fetches ALL students of the class, then overlays existing attendance records for the specific period.
   // Students without attendance entries show as 'Not Marked' and are fully editable.
-  const loadHistory = async (classId: number, dateStr: string) => {
+  const loadHistory = async (classId: number, dateStr: string, periodIdParam?: number) => {
     if (!classId || classId === 0) {
       alert('Please select a valid class first.')
       return
     }
+    if (!selectedSubjectId) {
+      alert('Please select a subject first.')
+      return
+    }
+    const targetPeriodId = periodIdParam !== undefined ? periodIdParam : selectedPeriodId
+
     setHistoryLoading(true)
     setHasLoadedRecord(true)
     try {
@@ -277,13 +283,16 @@ export default function ManageAttendance() {
       const studentsRaw = await getStudentsByClass(classId)
       const students: any[] = Array.isArray(studentsRaw) ? studentsRaw : []
 
-      // 2. Fetch existing attendance records for this class + date (may be empty)
+      // 2. Fetch existing attendance records for this class + date
       let attendanceRecords: StudentAttendanceRecord[] = []
       try {
         const history = await getAttendanceHistory(classId, dateStr)
         setHistoryData(history)
-        if (history.length > 0 && history[0].records) {
-          attendanceRecords = history[0].records
+
+        // Find the history item specifically matching the target Time Period ID
+        const periodHistory = history.find(h => Number(h.time_period_id) === Number(targetPeriodId))
+        if (periodHistory && periodHistory.records) {
+          attendanceRecords = periodHistory.records
         }
       } catch {
         setHistoryData([])
@@ -299,12 +308,24 @@ export default function ManageAttendance() {
         const existing = attendanceMap.get(sid)
         const fullName = [s.first_name, s.last_name].filter(Boolean).join(' ')
           || s.student_name || s.name || `Student ${sid}`
+        
+        let statusVal = 'Not Marked'
+        if (existing && existing.status !== undefined && existing.status !== null) {
+          if (typeof existing.status === 'boolean') {
+            statusVal = existing.status ? 'Present' : 'Absent'
+          } else if (String(existing.status).toLowerCase() === 'true' || existing.status === 'Present') {
+            statusVal = 'Present'
+          } else if (String(existing.status).toLowerCase() === 'false' || existing.status === 'Absent') {
+            statusVal = 'Absent'
+          }
+        }
+
         return {
           student_id: sid,
           student_attendance_id: existing?.student_attendance_id,
           roll_no: s.roll_no || s.rollNo || s.roll_number || String(sid),
           student_name: fullName,
-          status: existing?.status ?? 'Not Marked',
+          status: statusVal,
           remarks: existing?.remarks ?? null
         }
       })
@@ -368,8 +389,9 @@ export default function ManageAttendance() {
   // Handle clicking a class row in School Overview
   const handleRowClick = (classId: number) => {
     setSelectedClassId(classId)
+    setSelectedSubjectId('')
     setActiveTab('record')
-    loadHistory(classId, selectedDate)
+    setHasLoadedRecord(false)
   }
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -385,7 +407,7 @@ export default function ManageAttendance() {
     return nameMatch || rollMatch
   })
 
-  // Inline Row Edit Handlers
+  // Single Row Inline Edit State
   const handleStartEditRow = (student: StudentAttendanceRecord) => {
     setEditingStudentId(student.student_id)
     setEditRowStatus(student.status === 'Absent' ? 'Absent' : 'Present')
@@ -399,65 +421,114 @@ export default function ManageAttendance() {
     }
   }
 
-  const handleSaveRowEdit = async (studentId: number) => {
-    setSavingRowId(studentId)
+  // Edit All Batch State & Handlers
+  const [isEditingAll, setIsEditingAll] = useState<boolean>(false)
+  const [allRowsEditMap, setAllRowsEditMap] = useState<Record<number, { status: 'Present' | 'Absent'; remarks: string }>>({})
+  const [isSavingAll, setIsSavingAll] = useState<boolean>(false)
+
+  const handleStartEditAll = () => {
+    const initialMap: Record<number, { status: 'Present' | 'Absent'; remarks: string }> = {}
+    allStudentsList.forEach(s => {
+      initialMap[s.student_id] = {
+        status: s.status === 'Absent' ? 'Absent' : 'Present',
+        remarks: s.remarks || ''
+      }
+    })
+    setAllRowsEditMap(initialMap)
+    setIsEditingAll(true)
+  }
+
+  const handleToggleAllRowStatus = (studentId: number, status: 'Present' | 'Absent') => {
+    setAllRowsEditMap(prev => ({
+      ...prev,
+      [studentId]: {
+        ...prev[studentId],
+        status,
+        remarks: status === 'Present' ? '' : (prev[studentId]?.remarks || '')
+      }
+    }))
+  }
+
+  const handleAllRowRemarksChange = (studentId: number, remarks: string) => {
+    setAllRowsEditMap(prev => ({
+      ...prev,
+      [studentId]: {
+        ...prev[studentId],
+        remarks
+      }
+    }))
+  }
+
+  const handleSaveAllEdits = async () => {
+    setIsSavingAll(true)
     try {
-      const existingHistory = historyData.length > 0 ? historyData[0] : null
-      const selectedCssId = selectedSubjectId ? Number(selectedSubjectId) : 140
+      const existingHistory = historyData.find(h => Number(h.time_period_id) === Number(selectedPeriodId))
+      const selectedCssId = selectedSubjectId ? Number(selectedSubjectId) : undefined
+
+      const payloadRecords = allStudentsList.map(s => {
+        const rowState = allRowsEditMap[s.student_id] || {
+          status: s.status === 'Absent' ? 'Absent' : 'Present',
+          remarks: s.remarks || ''
+        }
+        return {
+          student_id: s.student_id,
+          status: rowState.status === 'Present', // Boolean: true = Present, false = Absent
+          remarks: rowState.remarks || ''
+        }
+      })
 
       if (existingHistory) {
-        const targetRecord = currentStudentsList.find(s => s.student_id === studentId)
-        const payloadRecord: any = {
-          student_id: studentId,
-          status: editRowStatus,
-          remarks: editRowRemarks
-        }
-        if (targetRecord?.student_attendance_id) {
-          payloadRecord.student_attendance_id = targetRecord.student_attendance_id
-        }
-
-        try {
-          await updateAttendance(existingHistory.id, { records: [payloadRecord] })
-        } catch (err1: any) {
-          try {
-            const fullRecords = currentStudentsList.map(s => ({
-              student_attendance_id: s.student_attendance_id,
-              student_id: s.student_id,
-              status: s.student_id === studentId ? editRowStatus : (s.status || 'Present'),
-              remarks: s.student_id === studentId ? editRowRemarks : (s.remarks || '')
-            }))
-            await updateAttendance(existingHistory.id, { records: fullRecords })
-          } catch (err2: any) {
-            const fullRecords = currentStudentsList.map(s => ({
-              student_id: s.student_id,
-              status: s.student_id === studentId ? editRowStatus : (s.status || 'Present'),
-              remarks: s.student_id === studentId ? editRowRemarks : (s.remarks || '')
-            }))
-            await createAttendance({
-              date: selectedDate,
-              school_class_id: selectedClassId,
-              time_period_id: selectedPeriodId,
-              class_section_subject_id: selectedCssId,
-              records: fullRecords
-            })
-          }
-        }
+        await updateAttendance(existingHistory.id, { records: payloadRecords as any })
       } else {
         await createAttendance({
           date: selectedDate,
           school_class_id: selectedClassId,
           time_period_id: selectedPeriodId,
           class_section_subject_id: selectedCssId,
-          records: [{
-            student_id: studentId,
-            status: editRowStatus,
-            remarks: editRowRemarks
-          }]
+          records: payloadRecords as any
+        })
+      }
+
+      setIsEditingAll(false)
+      await loadHistory(selectedClassId, selectedDate, selectedPeriodId)
+      await loadOverview(selectedDate)
+    } catch (err: any) {
+      alert(err.message || 'Failed to save attendance for all students')
+    } finally {
+      setIsSavingAll(false)
+    }
+  }
+
+  const handleSaveRowEdit = async (studentId: number) => {
+    setSavingRowId(studentId)
+    try {
+      const existingHistory = historyData.find(h => Number(h.time_period_id) === Number(selectedPeriodId))
+      const selectedCssId = selectedSubjectId ? Number(selectedSubjectId) : undefined
+      const isPresentBool = editRowStatus === 'Present'
+
+      const payloadRecords = allStudentsList.map(s => {
+        const isCurrent = s.student_id === studentId
+        return {
+          student_id: s.student_id,
+          status: isCurrent ? isPresentBool : (s.status === 'Present'), // Boolean!
+          remarks: isCurrent ? editRowRemarks : (s.remarks || '')
+        }
+      })
+
+      if (existingHistory) {
+        await updateAttendance(existingHistory.id, { records: payloadRecords as any })
+      } else {
+        await createAttendance({
+          date: selectedDate,
+          school_class_id: selectedClassId,
+          time_period_id: selectedPeriodId,
+          class_section_subject_id: selectedCssId,
+          records: payloadRecords as any
         })
       }
 
       setEditingStudentId(null)
-      await loadHistory(selectedClassId, selectedDate)
+      await loadHistory(selectedClassId, selectedDate, selectedPeriodId)
       await loadOverview(selectedDate)
     } catch (err: any) {
       alert(err.message || 'Failed to save student attendance status')
@@ -714,13 +785,13 @@ export default function ManageAttendance() {
             </div>
           ) : (
             <div className="attendance-table-wrapper">
-              {/* Single Row Layout: Title on Left, Controls (Search + Period) on Right */}
+              {/* Single Row Layout: Title on Left, Controls (Search + Period + Edit All) on Right */}
               <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
                 <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: 'var(--text-dark)' }}>
-                  {selectedClassName} Student Attendance ({selectedDate})
+                  {selectedClassName}{subjectsList.find(s => String(s.id) === String(selectedSubjectId))?.name ? ` - ${subjectsList.find(s => String(s.id) === String(selectedSubjectId))?.name}` : ''} Student Attendance ({selectedDate})
                 </h3>
 
-                {/* Right Container: Search Input, Search Button, Time Period Dropdown in one single row */}
+                {/* Right Container: Search Input, Search Button, Time Period Dropdown & Edit All Button in one single row */}
                 <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-end', flexWrap: 'wrap' }}>
                   <form onSubmit={handleSearchSubmit} className="search-form-group" style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                     <div className="search-wrapper" style={{ position: 'relative', width: '280px' }}>
@@ -741,13 +812,19 @@ export default function ManageAttendance() {
                     </button>
                   </form>
 
-                  {/* Time Period Dropdown on the Right Side, Next to Search Button */}
+                  {/* Time Period Dropdown */}
                   <div className="filter-group" style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: '3px' }}>
                     <span className="filter-label" style={{ fontSize: '11px', color: '#64748b', fontWeight: 600, textTransform: 'none', letterSpacing: 'normal' }}>Time Period</span>
                     <select 
                       className="filter-select" 
                       value={selectedPeriodId}
-                      onChange={e => setSelectedPeriodId(Number(e.target.value))}
+                      onChange={e => {
+                        const newPeriodId = Number(e.target.value)
+                        setSelectedPeriodId(newPeriodId)
+                        if (hasLoadedRecord && selectedClassId && selectedDate) {
+                          loadHistory(selectedClassId, selectedDate, newPeriodId)
+                        }
+                      }}
                       style={{ background: '#f8fafc', borderColor: '#cbd5e1', fontWeight: 600, padding: '7.5px 12px', fontSize: '13px', borderRadius: '8px' }}
                     >
                       {periodsList.map(p => (
@@ -755,6 +832,71 @@ export default function ManageAttendance() {
                       ))}
                     </select>
                   </div>
+
+                  {/* Edit All / Save All Controls */}
+                  {isEditingAll ? (
+                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                      <button
+                        type="button"
+                        onClick={handleSaveAllEdits}
+                        disabled={isSavingAll}
+                        style={{
+                          padding: '7.5px 16px',
+                          borderRadius: '8px',
+                          background: '#16a34a',
+                          color: '#ffffff',
+                          border: 'none',
+                          fontWeight: 700,
+                          fontSize: '13px',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '6px'
+                        }}
+                      >
+                        {isSavingAll ? <RefreshCw size={14} className="animate-spin" /> : <Check size={14} />} Save All
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsEditingAll(false)}
+                        disabled={isSavingAll}
+                        style={{
+                          padding: '7.5px 14px',
+                          borderRadius: '8px',
+                          background: '#e2e8f0',
+                          color: '#475569',
+                          border: 'none',
+                          fontWeight: 600,
+                          fontSize: '13px',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleStartEditAll}
+                      disabled={allStudentsList.length === 0}
+                      style={{
+                        padding: '7.5px 16px',
+                        borderRadius: '8px',
+                        background: '#5F3568',
+                        color: '#ffffff',
+                        border: 'none',
+                        fontWeight: 700,
+                        fontSize: '13px',
+                        cursor: allStudentsList.length === 0 ? 'not-allowed' : 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        opacity: allStudentsList.length === 0 ? 0.6 : 1
+                      }}
+                    >
+                      <Edit3 size={14} /> Edit All
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -771,27 +913,42 @@ export default function ManageAttendance() {
                 <tbody>
                   {filteredStudents.length > 0 ? (
                     filteredStudents.map(student => {
-                      const isEditing = editingStudentId === student.student_id
+                      const isSingleEditing = editingStudentId === student.student_id
+                      const isRowEditing = isEditingAll || isSingleEditing
                       const isSaving = savingRowId === student.student_id
+
+                      const rowStatus = isEditingAll
+                        ? (allRowsEditMap[student.student_id]?.status || 'Present')
+                        : editRowStatus
+
+                      const rowRemarks = isEditingAll
+                        ? (allRowsEditMap[student.student_id]?.remarks || '')
+                        : editRowRemarks
 
                       return (
                         <tr key={student.student_attendance_id || student.student_id}>
                           <td style={{ fontWeight: 600 }}>{student.roll_no ? String(student.roll_no).padStart(3, '0') : '—'}</td>
                           <td style={{ fontWeight: 600, color: '#1e293b' }}>{student.student_name}</td>
                           <td>
-                            {isEditing ? (
+                            {isRowEditing ? (
                               <div style={{ display: 'flex', gap: '6px' }}>
                                 <button
                                   type="button"
-                                  onClick={() => handleToggleRowStatus('Present')}
+                                  onClick={() => {
+                                    if (isEditingAll) {
+                                      handleToggleAllRowStatus(student.student_id, 'Present')
+                                    } else {
+                                      handleToggleRowStatus('Present')
+                                    }
+                                  }}
                                   style={{
                                     padding: '4px 10px',
                                     borderRadius: '6px',
                                     fontSize: '12px',
                                     fontWeight: 700,
-                                    border: editRowStatus === 'Present' ? 'none' : '1px solid #cbd5e1',
-                                    background: editRowStatus === 'Present' ? '#16a34a' : '#f8fafc',
-                                    color: editRowStatus === 'Present' ? '#ffffff' : '#64748b',
+                                    border: rowStatus === 'Present' ? 'none' : '1px solid #cbd5e1',
+                                    background: rowStatus === 'Present' ? '#16a34a' : '#f8fafc',
+                                    color: rowStatus === 'Present' ? '#ffffff' : '#64748b',
                                     cursor: 'pointer'
                                   }}
                                 >
@@ -799,15 +956,21 @@ export default function ManageAttendance() {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => handleToggleRowStatus('Absent')}
+                                  onClick={() => {
+                                    if (isEditingAll) {
+                                      handleToggleAllRowStatus(student.student_id, 'Absent')
+                                    } else {
+                                      handleToggleRowStatus('Absent')
+                                    }
+                                  }}
                                   style={{
                                     padding: '4px 10px',
                                     borderRadius: '6px',
                                     fontSize: '12px',
                                     fontWeight: 700,
-                                    border: editRowStatus === 'Absent' ? 'none' : '1px solid #cbd5e1',
-                                    background: editRowStatus === 'Absent' ? '#dc2626' : '#f8fafc',
-                                    color: editRowStatus === 'Absent' ? '#ffffff' : '#64748b',
+                                    border: rowStatus === 'Absent' ? 'none' : '1px solid #cbd5e1',
+                                    background: rowStatus === 'Absent' ? '#dc2626' : '#f8fafc',
+                                    color: rowStatus === 'Absent' ? '#ffffff' : '#64748b',
                                     cursor: 'pointer'
                                   }}
                                 >
@@ -825,13 +988,19 @@ export default function ManageAttendance() {
                             )}
                           </td>
                           <td>
-                            {isEditing ? (
+                            {isRowEditing ? (
                               <input 
                                 type="text"
                                 className="remarks-input"
-                                placeholder={editRowStatus === 'Absent' ? 'Reason for absence...' : 'Optional notes...'}
-                                value={editRowRemarks}
-                                onChange={e => setEditRowRemarks(e.target.value)}
+                                placeholder={rowStatus === 'Absent' ? 'Reason for absence...' : 'Optional notes...'}
+                                value={rowRemarks}
+                                onChange={e => {
+                                  if (isEditingAll) {
+                                    handleAllRowRemarksChange(student.student_id, e.target.value)
+                                  } else {
+                                    setEditRowRemarks(e.target.value)
+                                  }
+                                }}
                                 style={{ width: '100%', padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }}
                               />
                             ) : (
@@ -839,7 +1008,9 @@ export default function ManageAttendance() {
                             )}
                           </td>
                           <td style={{ textAlign: 'center' }}>
-                            {isEditing ? (
+                            {isEditingAll ? (
+                              <span style={{ fontSize: '12px', color: '#64748b', fontStyle: 'italic' }}>Batch Edit</span>
+                            ) : isSingleEditing ? (
                               <div style={{ display: 'flex', gap: '6px', justifyContent: 'center' }}>
                                 <button 
                                   className="action-btn save" 

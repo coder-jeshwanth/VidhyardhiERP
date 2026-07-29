@@ -10,9 +10,10 @@ import {
   type AttendanceHistoryItem,
   type StudentAttendanceRecord
 } from '../../utils/attendance'
-import { getAllClasses, getAllSubjects } from '../../utils/classesAndSubjects'
+import { getAllClasses, getSubjectsByClassId } from '../../utils/classesAndSubjects'
+import { getStudentsByClass } from '../../utils/student'
 import { getAllAcademicYears } from '../../utils/academicYear'
-import { getTimetableGrid } from '../../utils/timetable'
+import { getTimetableGrid, type GridData } from '../../utils/timetable'
 import '../../styles/admin/Attendance.css'
 
 const formatAyTitle = (ay: any) => {
@@ -38,7 +39,7 @@ const defaultPeriods = [
 
 export default function ManageAttendance() {
   const [activeTab, setActiveTab] = useState<'overview' | 'record'>('overview')
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0])
+  const [selectedDate, setSelectedDate] = useState('')
 
   // Academic Years state
   const [academicYearsList, setAcademicYearsList] = useState<{ id: number; title: string }[]>([])
@@ -56,6 +57,8 @@ export default function ManageAttendance() {
   // Periods state
   const [periodsList, setPeriodsList] = useState<{ id: number; name: string }[]>(defaultPeriods)
   const [selectedPeriodId, setSelectedPeriodId] = useState<number>(1)
+  // Cache the full timetable grid so we can re-filter on date/subject change
+  const [cachedGrid, setCachedGrid] = useState<GridData | null>(null)
 
   // Search state
   const [searchQuery, setSearchQuery] = useState('')
@@ -70,6 +73,8 @@ export default function ManageAttendance() {
 
   const [overviewData, setOverviewData] = useState<AttendanceOverviewData | null>(null)
   const [historyData, setHistoryData] = useState<AttendanceHistoryItem[]>([])
+  // Merged list: all students of the class with attendance status overlaid
+  const [allStudentsList, setAllStudentsList] = useState<StudentAttendanceRecord[]>([])
 
   // Row-level Inline Edit State
   const [editingStudentId, setEditingStudentId] = useState<number | null>(null)
@@ -90,7 +95,7 @@ export default function ManageAttendance() {
             title: formatAyTitle(ay)
           }))
           setAcademicYearsList(mapped)
-          setSelectedAcademicYearId(mapped[0].id)
+          // Do NOT auto-select — user must explicitly choose
         }
       } catch (e) {
         console.warn('Could not fetch academic years:', e)
@@ -107,21 +112,6 @@ export default function ManageAttendance() {
         console.warn('Could not fetch classes:', e)
       }
 
-      // 3. Load All Subjects
-      try {
-        const subRes = await getAllSubjects()
-        const subData = subRes.data || subRes.message || subRes
-        if (Array.isArray(subData) && subData.length > 0) {
-          const mapped = subData.map((s: any) => ({
-            id: Number(s.id),
-            name: s.name || s.subject_name || `Subject ${s.id}`
-          }))
-          setSubjectsList(mapped)
-          setSelectedSubjectId(mapped[0].id)
-        }
-      } catch (e) {
-        console.warn('Could not fetch subjects:', e)
-      }
     }
 
     initOptions()
@@ -146,46 +136,115 @@ export default function ManageAttendance() {
       return false
     })
 
-    const targetList = filtered.length > 0 ? filtered : allRawClasses
-    const mapped = targetList.map((c: any) => ({
+    // Only show classes that belong to the selected academic year — no fallback to all classes
+    const mapped = filtered.map((c: any) => ({
       id: Number(c.id),
       name: c.class_name || c.name || `Class ${c.id}`
     }))
     setClassesList(mapped)
-    if (mapped.length > 0) {
-      setSelectedClassId(mapped[0].id)
-    } else {
-      setSelectedClassId(0)
-    }
+    // Do NOT auto-select first class — user must explicitly choose
+    setSelectedClassId(0)
   }, [selectedAcademicYearId, allRawClasses])
 
-  // Load Timetable Periods dynamically from Backend API when Class changes
+  // Load Subjects for selected Class dynamically
   useEffect(() => {
-    async function loadPeriodsForClass() {
-      if (!selectedClassId || selectedClassId === 0) return
+    async function loadSubjectsForClass() {
+      if (!selectedClassId || selectedClassId === 0) {
+        setSubjectsList([])
+        setSelectedSubjectId('')
+        return
+      }
       try {
-        const grid = await getTimetableGrid(selectedClassId)
-        if (grid && grid.periods && grid.periods.length > 0) {
-          const nonBreak = grid.periods.filter(p => !p.is_break)
-          if (nonBreak.length > 0) {
-            const mapped = nonBreak.map(p => ({
-              id: p.period_id,
-              name: `${p.period_name} (${p.start_time ? p.start_time.substring(0, 5) : ''} - ${p.end_time ? p.end_time.substring(0, 5) : ''})`
-            }))
-            setPeriodsList(mapped)
-            setSelectedPeriodId(mapped[0].id)
-            return
-          }
+        const res = await getSubjectsByClassId(selectedClassId)
+        const data = res.data || res.message || res
+        if (Array.isArray(data) && data.length > 0) {
+          const mapped = data.map((s: any) => ({
+            id: Number(s.id),
+            name: s.name || s.subject_name || `Subject ${s.id}`
+          }))
+          setSubjectsList(mapped)
+          // Do NOT auto-select first subject — user must explicitly choose
+          setSelectedSubjectId('')
+          return
         }
       } catch (e) {
-        console.warn('Could not load timetable periods:', e)
+        console.warn('Could not fetch subjects for class:', e)
       }
-      setPeriodsList(defaultPeriods)
-      setSelectedPeriodId(1)
+      setSubjectsList([])
+      setSelectedSubjectId('')
     }
 
-    loadPeriodsForClass()
+    loadSubjectsForClass()
   }, [selectedClassId])
+
+  // Load and cache the full Timetable Grid when Class changes
+  useEffect(() => {
+    async function loadGridForClass() {
+      if (!selectedClassId || selectedClassId === 0) {
+        setCachedGrid(null)
+        setPeriodsList(defaultPeriods)
+        setSelectedPeriodId(defaultPeriods[0]?.id ?? 1)
+        return
+      }
+      try {
+        const grid = await getTimetableGrid(selectedClassId)
+        setCachedGrid(grid)
+      } catch (e) {
+        console.warn('Could not load timetable grid:', e)
+        setCachedGrid(null)
+        setPeriodsList(defaultPeriods)
+        setSelectedPeriodId(defaultPeriods[0]?.id ?? 1)
+      }
+    }
+    loadGridForClass()
+  }, [selectedClassId])
+
+  // Re-compute the Time Period dropdown whenever grid, date, or subject changes.
+  // Logic: derive day-of-week from date, then filter timetable periods to only
+  // those where the selected subject is scheduled on that day.
+  useEffect(() => {
+    const DAY_NAMES = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY']
+    const dayOfWeek = selectedDate ? DAY_NAMES[new Date(selectedDate).getDay()] : null
+
+    if (!cachedGrid || !cachedGrid.periods || cachedGrid.periods.length === 0) {
+      // No timetable configured for this class yet — show all default periods
+      setPeriodsList(defaultPeriods)
+      setSelectedPeriodId(defaultPeriods[0]?.id ?? 1)
+      return
+    }
+
+    const nonBreakPeriods = cachedGrid.periods.filter(p => !p.is_break)
+
+    // If we have a day AND a subject selected, strictly filter to matching slots only
+    if (dayOfWeek && selectedSubjectId) {
+      const subId = Number(selectedSubjectId)
+      const filtered = nonBreakPeriods.filter(p => {
+        const slot = p.days?.[dayOfWeek]
+        return slot && Number(slot.subject_id) === subId
+      })
+
+      // Strictly return only matching periods — empty list if subject not scheduled that day
+      const mapped = filtered.map(p => ({
+        id: p.period_id,
+        name: `${p.period_name} (${p.start_time ? p.start_time.substring(0, 5) : ''} - ${p.end_time ? p.end_time.substring(0, 5) : ''})`
+      }))
+      setPeriodsList(mapped)
+      if (mapped.length > 0) setSelectedPeriodId(mapped[0].id)
+      return
+    }
+
+    // No subject selected yet — show all non-break periods as placeholder
+    const allMapped = nonBreakPeriods.map(p => ({
+      id: p.period_id,
+      name: `${p.period_name} (${p.start_time ? p.start_time.substring(0, 5) : ''} - ${p.end_time ? p.end_time.substring(0, 5) : ''})`
+    }))
+    if (allMapped.length > 0) {
+      setPeriodsList(allMapped)
+      setSelectedPeriodId(allMapped[0].id)
+    } else {
+      setPeriodsList([])
+    }
+  }, [cachedGrid, selectedDate, selectedSubjectId])
 
   // Load School Overview Data
   const loadOverview = async (dateStr: string) => {
@@ -204,6 +263,8 @@ export default function ManageAttendance() {
   }
 
   // Load Detailed History for Class & Date
+  // Fetches ALL students of the class, then overlays existing attendance records.
+  // Students without attendance entries show as 'Not Marked' and are fully editable.
   const loadHistory = async (classId: number, dateStr: string) => {
     if (!classId || classId === 0) {
       alert('Please select a valid class first.')
@@ -212,26 +273,73 @@ export default function ManageAttendance() {
     setHistoryLoading(true)
     setHasLoadedRecord(true)
     try {
-      const history = await getAttendanceHistory(classId, dateStr)
-      setHistoryData(history)
+      // 1. Fetch all students enrolled in the class
+      const studentsRaw = await getStudentsByClass(classId)
+      const students: any[] = Array.isArray(studentsRaw) ? studentsRaw : []
+
+      // 2. Fetch existing attendance records for this class + date (may be empty)
+      let attendanceRecords: StudentAttendanceRecord[] = []
+      try {
+        const history = await getAttendanceHistory(classId, dateStr)
+        setHistoryData(history)
+        if (history.length > 0 && history[0].records) {
+          attendanceRecords = history[0].records
+        }
+      } catch {
+        setHistoryData([])
+      }
+
+      // 3. Build a lookup map: student_id → attendance record
+      const attendanceMap = new Map<number, StudentAttendanceRecord>()
+      attendanceRecords.forEach(r => attendanceMap.set(r.student_id, r))
+
+      // 4. Merge: every student gets a row; overlay attendance if it exists
+      const merged: StudentAttendanceRecord[] = students.map((s: any) => {
+        const sid = Number(s.id || s.student_id || s.user_id)
+        const existing = attendanceMap.get(sid)
+        const fullName = [s.first_name, s.last_name].filter(Boolean).join(' ')
+          || s.student_name || s.name || `Student ${sid}`
+        return {
+          student_id: sid,
+          student_attendance_id: existing?.student_attendance_id,
+          roll_no: s.roll_no || s.rollNo || s.roll_number || String(sid),
+          student_name: fullName,
+          status: existing?.status ?? 'Not Marked',
+          remarks: existing?.remarks ?? null
+        }
+      })
+
+      setAllStudentsList(merged)
     } catch (err: any) {
-      console.warn('Could not fetch attendance history:', err)
+      console.warn('Could not fetch attendance data:', err)
+      setAllStudentsList([])
     } finally {
       setHistoryLoading(false)
     }
   }
 
-  // Extract class overview breakdown
-  const classBreakdown: ClassOverviewItem[] = overviewData?.classes && overviewData.classes.length > 0
-    ? overviewData.classes
-    : classesList.map(c => ({
-        class_id: c.id,
-        class_name: c.name,
-        total_students: 0,
-        present_count: 0,
-        absent_count: 0,
-        attendance_percentage: 0
-      }))
+  // Extract class overview breakdown — use API response classes, but filter them
+  // to only the classes belonging to the selected academic year (classesList).
+  // If the API returns class data, intersect with classesList IDs for the chosen year.
+  const classBreakdown: ClassOverviewItem[] = (() => {
+    const apiClasses = overviewData?.classes && overviewData.classes.length > 0 ? overviewData.classes : null
+    if (apiClasses) {
+      // Filter API classes to only show those in the current academic year
+      const classIdSet = new Set(classesList.map(c => c.id))
+      const filtered = apiClasses.filter(c => classIdSet.has(c.class_id))
+      // If filtering removed all (e.g. mismatched IDs), show unfiltered API data
+      return filtered.length > 0 ? filtered : apiClasses
+    }
+    // No API data yet — show placeholder rows for classes in this academic year only
+    return classesList.map(c => ({
+      class_id: c.id,
+      class_name: c.name,
+      total_students: 0,
+      present_count: 0,
+      absent_count: 0,
+      attendance_percentage: 0
+    }))
+  })()
 
   const selectedClassName = classesList.find(c => c.id === selectedClassId)?.name || 'Class'
 
@@ -241,9 +349,8 @@ export default function ManageAttendance() {
   const totalSchoolAbsent = overviewData?.absent_today ?? (totalSchoolStudents - totalSchoolPresent)
   const schoolPercentage = totalSchoolStudents > 0 ? Math.round((totalSchoolPresent / totalSchoolStudents) * 100) : 0
 
-  const currentStudentsList: StudentAttendanceRecord[] = historyData.length > 0 && historyData[0].records
-    ? historyData[0].records
-    : []
+  // Use the merged full-roster list (all students + attendance status overlay)
+  const currentStudentsList: StudentAttendanceRecord[] = allStudentsList
 
   const currentClassTotal = currentStudentsList.length
   const currentClassPresent = currentStudentsList.filter(s => s.status === 'Present').length
@@ -418,6 +525,7 @@ export default function ManageAttendance() {
                   value={selectedAcademicYearId}
                   onChange={e => setSelectedAcademicYearId(e.target.value ? Number(e.target.value) : '')}
                 >
+                  <option value="">Select Academic Year</option>
                   {academicYearsList.map(ay => <option key={ay.id} value={ay.id}>{ay.title}</option>)}
                 </select>
               </div>
@@ -520,6 +628,7 @@ export default function ManageAttendance() {
                   value={selectedAcademicYearId}
                   onChange={e => setSelectedAcademicYearId(e.target.value ? Number(e.target.value) : '')}
                 >
+                  <option value="">Select Academic Year</option>
                   {academicYearsList.map(ay => <option key={ay.id} value={ay.id}>{ay.title}</option>)}
                 </select>
               </div>
@@ -532,6 +641,7 @@ export default function ManageAttendance() {
                 value={selectedClassId}
                 onChange={e => setSelectedClassId(Number(e.target.value))}
               >
+                <option value={0}>Select Class</option>
                 {classesList.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
@@ -544,6 +654,7 @@ export default function ManageAttendance() {
                   value={selectedSubjectId}
                   onChange={e => setSelectedSubjectId(e.target.value ? Number(e.target.value) : '')}
                 >
+                  <option value="">Select Subject</option>
                   {subjectsList.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
               </div>
@@ -562,11 +673,31 @@ export default function ManageAttendance() {
             <button 
               className="load-btn" 
               onClick={() => loadHistory(selectedClassId, selectedDate)}
-              style={{ background: '#5F3568', borderColor: '#5F3568', color: '#ffffff', fontWeight: 700 }}
+              disabled={periodsList.length === 0 && !!selectedSubjectId && !!selectedDate}
+              style={{
+                background: (periodsList.length === 0 && !!selectedSubjectId && !!selectedDate) ? '#94a3b8' : '#5F3568',
+                borderColor: (periodsList.length === 0 && !!selectedSubjectId && !!selectedDate) ? '#94a3b8' : '#5F3568',
+                color: '#ffffff',
+                fontWeight: 700,
+                cursor: (periodsList.length === 0 && !!selectedSubjectId && !!selectedDate) ? 'not-allowed' : 'pointer'
+              }}
             >
               Load Data
             </button>
           </div>
+
+          {/* Warning: subject not scheduled on selected day */}
+          {periodsList.length === 0 && !!selectedSubjectId && !!selectedDate && (
+            <div style={{
+              display: 'flex', alignItems: 'center', gap: '10px',
+              padding: '12px 18px', marginBottom: '16px',
+              background: '#fff7ed', border: '1px solid #fed7aa',
+              borderRadius: '10px', color: '#c2410c', fontSize: '13.5px', fontWeight: 500
+            }}>
+              <span style={{ fontSize: '18px' }}>⚠️</span>
+              No periods scheduled for the selected subject on this day. Please check the timetable or select a different date.
+            </div>
+          )}
 
           {!hasLoadedRecord ? (
             <div style={{ textAlign: 'center', padding: '56px 24px', background: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
@@ -684,7 +815,11 @@ export default function ManageAttendance() {
                                 </button>
                               </div>
                             ) : (
-                              <span className={`status-pill ${student.status === 'Present' ? 'present' : 'absent'}`}>
+                              <span className={`status-pill ${
+                                student.status === 'Present' ? 'present'
+                                : student.status === 'Absent' ? 'absent'
+                                : 'not-marked'
+                              }`}>
                                 {student.status || 'Present'}
                               </span>
                             )}

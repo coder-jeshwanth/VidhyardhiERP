@@ -40,6 +40,12 @@ public class AssignmentController {
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
 
+    @PutMapping("/id/{id}/toggle-accepting")
+    public ResponseEntity<ApiResponse> toggleAccepting(@PathVariable("id") Long id) {
+        ApiResponse response = assignmentService.toggleAccepting(id);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
     @DeleteMapping("/id/{id}")
     public ResponseEntity<ApiResponse> deleteAssignment(@PathVariable("id") Long id) {
         ApiResponse response = assignmentService.deleteAssignment(id);

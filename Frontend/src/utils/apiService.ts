@@ -53,6 +53,18 @@ export const clearAuth = (): void => {
   localStorage.removeItem(NAME_KEY);
 };
 
+export const logoutApi = async (): Promise<void> => {
+  try {
+    await authenticatedFetch('/api/v1/logout', {
+      method: 'POST'
+    });
+  } catch (e) {
+    console.warn('Backend logout failed:', e);
+  } finally {
+    clearAuth();
+  }
+};
+
 export const sendOtp = async (identifier: string): Promise<SendOtpResponse> => {
   const response = await fetch(`${API_CONFIG.BASE_URL}${API_CONFIG.ENDPOINTS.SEND_OTP}`, {
     method: 'POST',

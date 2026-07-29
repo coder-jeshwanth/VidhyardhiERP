@@ -42,10 +42,35 @@ public class MarksController {
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
 
+    @GetMapping("/fetch-students")
+    public ResponseEntity<ApiResponse> fetchStudentsWithMarksFilter(
+            @RequestParam(value = "academicYearId", required = false) Long academicYearId,
+            @RequestParam(value = "classId", required = false) Long classId,
+            @RequestParam(value = "subjectId", required = false) Long subjectId,
+            @RequestParam(value = "assessmentId", required = false) Long assessmentId) {
+        ApiResponse response = marksService.fetchStudentsWithMarksFilter(academicYearId, classId, subjectId, assessmentId);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
+    @GetMapping("/student-reports")
+    public ResponseEntity<ApiResponse> getStudentReportCards(
+            @RequestParam(value = "academicYearId", required = false) Long academicYearId,
+            @RequestParam(value = "classId", required = false) Long classId) {
+        ApiResponse response = marksService.getStudentReportCards(academicYearId, classId);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
     @PutMapping("/id/{id}")
     public ResponseEntity<ApiResponse> updateMark(@PathVariable Long id, @RequestBody MarksRequest request) {
         ApiResponse response = marksService.updateMark(id, request);
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
+
+    @DeleteMapping("/id/{id}")
+    public ResponseEntity<ApiResponse> deleteMark(@PathVariable Long id) {
+        ApiResponse response = marksService.deleteMark(id);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
 }
+
 

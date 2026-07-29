@@ -39,6 +39,9 @@ public class Assignment {
     @Column(name = "is_active", nullable = false)
     private Boolean isActive = true;
 
+    @Column(name = "is_accepting", nullable = false)
+    private Boolean isAccepting = true;
+
     public Assignment() {}
 
     public Assignment(String title, AcademicYear academicYear, SchoolClass schoolClass, Subject subject, Teacher teacher, LocalDate dueDate) {
@@ -50,6 +53,7 @@ public class Assignment {
         this.dueDate = dueDate;
         this.isDeleted = false;
         this.isActive = true;
+        this.isAccepting = true;
     }
 
     public Long getId() { return id; }
@@ -78,4 +82,7 @@ public class Assignment {
 
     public Boolean getIsActive() { return isActive != null ? isActive : true; }
     public void setIsActive(Boolean isActive) { this.isActive = isActive; }
+
+    public Boolean getIsAccepting() { return isAccepting != null ? isAccepting : true; }
+    public void setIsAccepting(Boolean isAccepting) { this.isAccepting = isAccepting; }
 }

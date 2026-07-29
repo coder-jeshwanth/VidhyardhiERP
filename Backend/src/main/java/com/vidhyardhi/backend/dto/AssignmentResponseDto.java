@@ -30,6 +30,18 @@ public class AssignmentResponseDto {
     @JsonProperty("submission_percentage")
     private double submissionPercentage;
 
+    @JsonProperty("school_class_id")
+    private Long schoolClassId;
+
+    @JsonProperty("subject_id")
+    private Long subjectId;
+
+    @JsonProperty("teacher_id")
+    private Long teacherId;
+
+    @JsonProperty("is_accepting")
+    private Boolean isAccepting = true;
+
     private String status;
 
     public AssignmentResponseDto() {}
@@ -45,6 +57,7 @@ public class AssignmentResponseDto {
         this.totalStudents = totalStudents;
         this.submissionPercentage = submissionPercentage;
         this.status = status;
+        this.isAccepting = true;
     }
 
     public Long getId() { return id; }
@@ -76,4 +89,16 @@ public class AssignmentResponseDto {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public Long getSchoolClassId() { return schoolClassId; }
+    public void setSchoolClassId(Long schoolClassId) { this.schoolClassId = schoolClassId; }
+
+    public Long getSubjectId() { return subjectId; }
+    public void setSubjectId(Long subjectId) { this.subjectId = subjectId; }
+
+    public Long getTeacherId() { return teacherId; }
+    public void setTeacherId(Long teacherId) { this.teacherId = teacherId; }
+
+    public Boolean getIsAccepting() { return isAccepting != null ? isAccepting : true; }
+    public void setIsAccepting(Boolean isAccepting) { this.isAccepting = isAccepting; }
 }

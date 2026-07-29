@@ -18,10 +18,11 @@ import {
   X,
   ShieldCheck,
   Mail,
-  BadgeCheck
+  BadgeCheck,
+  GraduationCap
 } from 'lucide-react'
 
-import { clearAuth, getUserName, getAdminProfile } from '../utils/apiService'
+import { logoutApi, getUserName, getAdminProfile } from '../utils/apiService'
 import '../styles/AdminLayout.css'
 
 interface AdminLayoutProps {
@@ -53,24 +54,20 @@ export default function AdminLayout({ children, username }: AdminLayoutProps) {
 
   const menuItems = [
     { label: 'Dashboard', path: '/admin/dashboard', icon: LayoutDashboard },
-    { label: 'Manage Student', path: '/admin/students', icon: Users },
-    { label: 'Manage Teacher', path: '/admin/teachers', icon: Users },
-    { label: 'Manage Admin', path: '/admin/admins', icon: Users },
     { label: 'Academic Year', path: '/admin/academic-year', icon: Calendar },
     { label: 'Classes/Subjects', path: '/admin/classes', icon: BookOpen },
-    { label: 'Assessments', path: '/admin/assessments', icon: FileEdit },
-    { label: 'Marks', path: '/admin/marks', icon: PenLine },
+    { label: 'Manage Teacher', path: '/admin/teachers', icon: GraduationCap },
+    { label: 'Manage Student', path: '/admin/students', icon: Users },
+    { label: 'Manage Admin', path: '/admin/admins', icon: ShieldCheck },
     { label: 'Timetable', path: '/admin/timetable', icon: CalendarDays },
     { label: 'Attendance', path: '/admin/attendance', icon: CalendarCheck },
+    { label: 'Assessments', path: '/admin/assessments', icon: FileEdit },
+    { label: 'Marks', path: '/admin/marks', icon: PenLine },
     { label: 'Assignments', path: '/admin/assignments', icon: ClipboardCheck },
-    // { label: 'Leave Approvals', path: '/admin/leave-approvals', icon: CalendarRange },
-    // { label: 'Events', path: '/admin/events', icon: PartyPopper },
-    // { label: 'Help & Queries', path: '/admin/help-queries', icon: HelpCircle },
-
   ]
 
-  const handleLogout = () => {
-    clearAuth()
+  const handleLogout = async () => {
+    await logoutApi()
     navigate('/login')
   }
 

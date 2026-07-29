@@ -34,4 +34,10 @@ public class AuthController {
         ApiResponse response = authService.verifyOtp(request);
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
+
+    @PostMapping("/logout")
+    public ResponseEntity<ApiResponse> logout(@RequestHeader(value = "Authorization", required = false) String authHeader) {
+        ApiResponse response = authService.logout(authHeader);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
 }

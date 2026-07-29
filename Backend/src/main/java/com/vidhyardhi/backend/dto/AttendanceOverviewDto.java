@@ -49,6 +49,9 @@ public class AttendanceOverviewDto {
         @JsonProperty("attendance_percentage")
         private double attendancePercentage;
 
+        @JsonProperty("is_recorded")
+        private Boolean isRecorded = false;
+
         public ClassOverview() {}
 
         public ClassOverview(Long classId, String className, int totalStudents, int presentCount, int absentCount, double attendancePercentage) {
@@ -59,6 +62,9 @@ public class AttendanceOverviewDto {
             this.absentCount = absentCount;
             this.attendancePercentage = attendancePercentage;
         }
+
+        public Boolean getIsRecorded() { return isRecorded; }
+        public void setIsRecorded(Boolean isRecorded) { this.isRecorded = isRecorded; }
 
         public Long getClassId() { return classId; }
         public void setClassId(Long classId) { this.classId = classId; }

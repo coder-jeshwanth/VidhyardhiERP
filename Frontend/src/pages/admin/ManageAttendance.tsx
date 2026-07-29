@@ -12,7 +12,7 @@ import {
 } from '../../utils/attendance'
 import { getAllClasses, getSubjectsByClassId } from '../../utils/classesAndSubjects'
 import { getStudentsByClass } from '../../utils/student'
-import { getAllAcademicYears } from '../../utils/academicYear'
+import { getAllAcademicYears, getCurrentAcademicYear } from '../../utils/academicYear'
 import { getTimetableGrid, type GridData } from '../../utils/timetable'
 import '../../styles/admin/Attendance.css'
 
@@ -95,7 +95,12 @@ export default function ManageAttendance() {
             title: formatAyTitle(ay)
           }))
           setAcademicYearsList(mapped)
-          // Do NOT auto-select — user must explicitly choose
+          const currentAy = getCurrentAcademicYear(ayData)
+          if (currentAy && currentAy.id) {
+            setSelectedAcademicYearId(Number(currentAy.id))
+          } else if (mapped.length > 0) {
+            setSelectedAcademicYearId(mapped[0].id)
+          }
         }
       } catch (e) {
         console.warn('Could not fetch academic years:', e)
@@ -129,10 +134,12 @@ export default function ManageAttendance() {
     const selAyTitle = selAyObj?.title || ''
 
     const filtered = allRawClasses.filter((c: any) => {
-      if (c.academic_year_id && String(c.academic_year_id) === String(selectedAcademicYearId)) return true
-      if (c.academic_year && String(c.academic_year) === String(selectedAcademicYearId)) return true
-      if (c.academic_year_title && c.academic_year_title === selAyTitle) return true
-      if (c.academic_year && c.academic_year === selAyTitle) return true
+      const cAyId = c.academic_year_id || c.academicYearId || (c.academicYear && c.academicYear.id) || (c.academic_year && typeof c.academic_year === 'object' && c.academic_year.id)
+      if (cAyId && String(cAyId) === String(selectedAcademicYearId)) return true
+
+      const cAyTitle = c.academic_year_title || c.academic_year_name || (c.academicYear && c.academicYear.title) || (typeof c.academic_year === 'string' ? c.academic_year : '')
+      if (selAyTitle && cAyTitle && cAyTitle === selAyTitle) return true
+
       return false
     })
 
@@ -252,7 +259,7 @@ export default function ManageAttendance() {
     setError(null)
     setHasLoadedOverview(true)
     try {
-      const data = await getAttendanceOverview(dateStr)
+      const data = await getAttendanceOverview(dateStr, selectedAcademicYearId)
       setOverviewData(data)
     } catch (err: any) {
       console.warn('Could not fetch attendance overview:', err)
@@ -552,7 +559,7 @@ export default function ManageAttendance() {
         <div className="stat-card success">
           <div className="stat-icon-wrapper"><UserCheck size={24} /></div>
           <div className="stat-info">
-            <span className="stat-label">Present Today</span>
+            <span className="stat-label">Present</span>
             <span className="stat-value">{kpiPresent}</span>
             <span className="stat-subtext" style={{ fontSize: '11.5px', color: '#16a34a', marginTop: '2px' }}>{kpiPercentage}% Attendance</span>
           </div>
@@ -560,7 +567,7 @@ export default function ManageAttendance() {
         <div className="stat-card danger">
           <div className="stat-icon-wrapper"><UserX size={24} /></div>
           <div className="stat-info">
-            <span className="stat-label">Absent Today</span>
+            <span className="stat-label">Absent</span>
             <span className="stat-value">{kpiAbsent}</span>
             <span className="stat-subtext" style={{ fontSize: '11.5px', color: '#dc2626', marginTop: '2px' }}>Requires Attention</span>
           </div>

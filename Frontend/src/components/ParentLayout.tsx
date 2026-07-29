@@ -16,7 +16,7 @@ import {
   X,
   PartyPopper
 } from 'lucide-react'
-import { clearAuth, getUserName } from '../utils/apiService'
+import { logoutApi, getUserName } from '../utils/apiService'
 import '../styles/ParentLayout.css'
 
 interface ParentLayoutProps {
@@ -150,8 +150,8 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
     { label: 'Events', path: '/parent/events', icon: PartyPopper },
   ]
 
-  const handleLogout = () => {
-    clearAuth()
+  const handleLogout = async () => {
+    await logoutApi()
     navigate('/login')
   }
 

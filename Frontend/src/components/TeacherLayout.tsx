@@ -17,7 +17,7 @@ import {
   Mail,
   BadgeCheck
 } from 'lucide-react'
-import { clearAuth, getUserName, getAdminProfile } from '../utils/apiService'
+import { logoutApi, getUserName, getAdminProfile } from '../utils/apiService'
 import '../styles/TeacherLayout.css'
 
 interface TeacherLayoutProps {
@@ -55,8 +55,8 @@ export default function TeacherLayout({ children, username }: TeacherLayoutProps
     { label: 'Leave Approval', path: '/teacher/leave-approval', icon: ClipboardCheck },
   ]
 
-  const handleLogout = () => {
-    clearAuth()
+  const handleLogout = async () => {
+    await logoutApi()
     navigate('/login')
   }
 

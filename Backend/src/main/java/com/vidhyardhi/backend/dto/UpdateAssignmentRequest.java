@@ -10,6 +10,12 @@ public class UpdateAssignmentRequest {
     @JsonProperty("due_date")
     private LocalDate dueDate;
 
+    @JsonProperty("teacher_id")
+    private Long teacherId;
+
+    @JsonProperty("is_accepting")
+    private Boolean isAccepting;
+
     public UpdateAssignmentRequest() {}
 
     public String getTitle() { return title; }
@@ -17,4 +23,10 @@ public class UpdateAssignmentRequest {
 
     public LocalDate getDueDate() { return dueDate; }
     public void setDueDate(LocalDate dueDate) { this.dueDate = dueDate; }
+
+    public Long getTeacherId() { return teacherId; }
+    public void setTeacherId(Long teacherId) { this.teacherId = teacherId; }
+
+    public Boolean getIsAccepting() { return isAccepting; }
+    public void setIsAccepting(Boolean isAccepting) { this.isAccepting = isAccepting; }
 }

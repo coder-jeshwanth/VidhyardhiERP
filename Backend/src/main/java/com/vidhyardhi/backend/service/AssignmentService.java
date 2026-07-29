@@ -239,7 +239,7 @@ public class AssignmentService {
                 teacherName = teacherName.trim();
             }
 
-            dtos.add(new AssignmentResponseDto(
+            AssignmentResponseDto dto = new AssignmentResponseDto(
                     a.getId(),
                     a.getTitle(),
                     a.getSchoolClass().getName(),
@@ -250,7 +250,13 @@ public class AssignmentService {
                     totalStudents,
                     percentage,
                     assignmentStatus
-            ));
+            );
+            dto.setTeacherId(a.getTeacher() != null ? a.getTeacher().getId() : null);
+            dto.setSchoolClassId(a.getSchoolClass() != null ? a.getSchoolClass().getId() : null);
+            dto.setSubjectId(a.getSubject() != null ? a.getSubject().getId() : null);
+            dto.setIsAccepting(a.getIsAccepting());
+
+            dtos.add(dto);
         }
 
         int totalAssignments = assignments.size();
@@ -287,9 +293,27 @@ public class AssignmentService {
         if (request.getDueDate() != null) {
             assignment.setDueDate(request.getDueDate());
         }
+        if (request.getTeacherId() != null) {
+            Teacher teacher = teacherRepository.findById(request.getTeacherId())
+                    .orElseThrow(() -> new AssessmentException(404, "Teacher not found"));
+            assignment.setTeacher(teacher);
+        }
+        if (request.getIsAccepting() != null) {
+            assignment.setIsAccepting(request.getIsAccepting());
+        }
 
         assignmentRepository.save(assignment);
         return new ApiResponse(200, "Assignment updated successfully");
+    }
+
+    @Transactional
+    public ApiResponse toggleAccepting(Long id) {
+        Assignment assignment = assignmentRepository.findById(id)
+                .orElseThrow(() -> new AssessmentException(404, "Assignment not found"));
+
+        assignment.setIsAccepting(!Boolean.TRUE.equals(assignment.getIsAccepting()));
+        assignmentRepository.save(assignment);
+        return new ApiResponse(200, "Assignment submission status toggled successfully");
     }
 
     @Transactional

@@ -286,12 +286,23 @@ public class AttendanceService {
         return new ApiResponse(200, dtos);
     }
 
-    public ApiResponse getOverview(LocalDate date) {
+    public ApiResponse getOverview(Long academicYearId, Long classId, LocalDate date) {
         if (date == null) {
             date = LocalDate.now();
         }
 
         List<SchoolClass> classes = schoolClassRepository.findAll();
+        if (academicYearId != null) {
+            classes = classes.stream()
+                    .filter(c -> c.getAcademicYear() != null && c.getAcademicYear().getId().equals(academicYearId))
+                    .collect(Collectors.toList());
+        }
+        if (classId != null) {
+            classes = classes.stream()
+                    .filter(c -> c.getId().equals(classId))
+                    .collect(Collectors.toList());
+        }
+
         List<Student> allStudents = studentRepository.findAllNonDeletedStudents();
 
         List<Attendance> dayHeaders = attendanceRepository.findByDate(date);
@@ -300,8 +311,14 @@ public class AttendanceService {
             dayDetails.addAll(studentAttendanceRepository.findByAttendanceId(h.getId()));
         }
 
+        // Map attendance headers by classId
+        Map<Long, List<Attendance>> headersByClass = dayHeaders.stream()
+                .filter(h -> h.getSchoolClass() != null)
+                .collect(Collectors.groupingBy(h -> h.getSchoolClass().getId()));
+
         // Map details by student
         Map<Long, List<StudentAttendance>> studentRecords = dayDetails.stream()
+                .filter(d -> d.getStudent() != null)
                 .collect(Collectors.groupingBy(d -> d.getStudent().getId()));
 
         List<AttendanceOverviewDto.ClassOverview> classOverviewList = new ArrayList<>();
@@ -318,42 +335,50 @@ public class AttendanceService {
             int classPresent = 0;
             int classAbsent = 0;
 
-            for (Student s : classStudents) {
-                List<StudentAttendance> records = studentRecords.getOrDefault(s.getId(), Collections.emptyList());
-                if (records.isEmpty()) {
-                    // Default to Present if no records taken yet for the day
-                    classPresent++;
-                } else {
-                    // If marked absent in any period, consider absent for the day overall
-                    boolean hasBeenAbsent = records.stream()
-                            .anyMatch(r -> Boolean.FALSE.equals(r.getStatus()));
-                    if (hasBeenAbsent) {
-                        classAbsent++;
+            List<Attendance> classHeaders = headersByClass.getOrDefault(sc.getId(), Collections.emptyList());
+            boolean isRecorded = !classHeaders.isEmpty();
+
+            if (isRecorded) {
+                for (Student s : classStudents) {
+                    List<StudentAttendance> records = studentRecords.getOrDefault(s.getId(), Collections.emptyList());
+                    if (!records.isEmpty()) {
+                        // If marked absent in any period for the day, consider absent overall
+                        boolean hasBeenAbsent = records.stream()
+                                .anyMatch(r -> Boolean.FALSE.equals(r.getStatus()));
+                        if (hasBeenAbsent) {
+                            classAbsent++;
+                        } else {
+                            classPresent++;
+                        }
                     } else {
-                        classPresent++;
+                        classAbsent++;
                     }
                 }
             }
 
-            double classPercentage = classTotal > 0 ? ((double) classPresent / classTotal) * 100 : 100.0;
-            // Round to nearest integer or double
+            double classPercentage = (isRecorded && classTotal > 0) ? ((double) classPresent / classTotal) * 100.0 : 0.0;
             classPercentage = Math.round(classPercentage * 10.0) / 10.0;
 
-            classOverviewList.add(new AttendanceOverviewDto.ClassOverview(
+            AttendanceOverviewDto.ClassOverview co = new AttendanceOverviewDto.ClassOverview(
                     sc.getId(),
                     sc.getName(),
                     classTotal,
                     classPresent,
                     classAbsent,
                     classPercentage
-            ));
+            );
+            co.setIsRecorded(isRecorded);
+            classOverviewList.add(co);
 
             totalSchoolStudents += classTotal;
-            totalSchoolPresent += classPresent;
-            totalSchoolAbsent += classAbsent;
+            if (isRecorded) {
+                totalSchoolPresent += classPresent;
+                totalSchoolAbsent += classAbsent;
+            }
         }
 
-        double schoolPercentage = totalSchoolStudents > 0 ? ((double) totalSchoolPresent / totalSchoolStudents) * 100 : 100.0;
+        int totalRecordedStudents = totalSchoolPresent + totalSchoolAbsent;
+        double schoolPercentage = totalRecordedStudents > 0 ? ((double) totalSchoolPresent / totalRecordedStudents) * 100.0 : 0.0;
         schoolPercentage = Math.round(schoolPercentage * 10.0) / 10.0;
 
         AttendanceOverviewDto overview = new AttendanceOverviewDto(

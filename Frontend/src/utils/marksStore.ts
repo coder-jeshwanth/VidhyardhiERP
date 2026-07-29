@@ -9,6 +9,7 @@ export interface StudentMarkEntry {
   rollNo: string
   name: string
   marks: string // numeric string, '' means not entered
+  maxMarks?: number
   grade?: string
 }
 

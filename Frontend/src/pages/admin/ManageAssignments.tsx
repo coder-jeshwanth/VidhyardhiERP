@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
-import { BookOpen, Clock, CheckCircle2, Filter, Calendar, Plus, X, FileText, Download, ArrowLeft, RefreshCw, Trash2, Search } from 'lucide-react'
+import { BookOpen, Clock, CheckCircle2, Filter, Calendar, Plus, X, FileText, Download, ArrowLeft, RefreshCw, Trash2, Search, Edit3 } from 'lucide-react'
 
-import { getAllAcademicYears } from '../../utils/academicYear'
+import { getAllAcademicYears, getCurrentAcademicYear } from '../../utils/academicYear'
 import { getAllClasses, getAllSubjects, getSubjectsByClassId } from '../../utils/classesAndSubjects'
 import { getAllTeachers } from '../../utils/teacher'
 import { getTimetableGrid, type GridData } from '../../utils/timetable'
@@ -10,6 +10,8 @@ import {
   getAssignments,
   createAssignment,
   deleteAssignment,
+  updateAssignmentApi,
+  toggleAssignmentAcceptingApi,
   type AssignmentItem,
   type StudentSubmissionItem
 } from '../../utils/assignment'
@@ -77,6 +79,17 @@ export default function ManageAssignments() {
   const [newDueDate, setNewDueDate] = useState('')
   const [creating, setCreating] = useState(false)
 
+  // Edit Modal State
+  const [showEditModal, setShowEditModal] = useState(false)
+  const [editingAssignment, setEditingAssignment] = useState<AssignmentItem | null>(null)
+  const [editTitle, setEditTitle] = useState('')
+  const [editDueDate, setEditDueDate] = useState('')
+  const [editTeacherId, setEditTeacherId] = useState<string | number>('')
+  const [editIsAccepting, setEditIsAccepting] = useState(true)
+  const [updating, setUpdating] = useState(false)
+  const [editModalTeachers, setEditModalTeachers] = useState<{ id: number; name: string }[]>([])
+  const [editTeachersLoading, setEditTeachersLoading] = useState(false)
+
   // Modal-scoped cascading dropdown state (separate from filter bar state)
   const [modalClasses, setModalClasses] = useState<{ id: number; name: string }[]>([])
   const [modalSubjects, setModalSubjects] = useState<{ id: number; name: string }[]>([])
@@ -85,6 +98,128 @@ export default function ManageAssignments() {
   const [_modalSelectedClassId, setModalSelectedClassId] = useState<number>(0)
   const [modalCachedGrid, setModalCachedGrid] = useState<GridData | null>(null)
   const [modalTeachersLoading, setModalTeachersLoading] = useState(false)
+
+  const handleOpenEditModal = async (assignment: AssignmentItem, e: React.MouseEvent) => {
+    e.stopPropagation()
+    setEditingAssignment(assignment)
+    setEditTitle(assignment.title)
+    setEditDueDate(assignment.dueDate)
+    setEditTeacherId(assignment.teacherId || '')
+    setEditIsAccepting(assignment.is_accepting !== false)
+    setShowEditModal(true)
+    setEditTeachersLoading(true)
+
+    // Resolve class ID
+    const targetClassObj = classes.find(c => c.name === assignment.class || Number(c.id) === Number(assignment.classId))
+    const classId = targetClassObj?.id || assignment.classId
+
+    const teacherMap = new Map<number, string>()
+
+    if (classId) {
+      try {
+        const rawSubjsRes = await getSubjectsByClassId(classId)
+        const rawSubjsData = rawSubjsRes.data || rawSubjsRes.message || (Array.isArray(rawSubjsRes) ? rawSubjsRes : [])
+        const subjectLower = (assignment.subject || '').toLowerCase()
+
+        if (Array.isArray(rawSubjsData)) {
+          rawSubjsData.forEach((s: any, idx: number) => {
+            const sName = (s.subject_name || s.name || '').toLowerCase()
+            if (sName === subjectLower && (s.teacher_name || s.teacherName)) {
+              const tName = (s.teacher_name || s.teacherName || '').trim()
+              const tId = s.teacher_id ? Number(s.teacher_id) : (idx + 1)
+              if (tName) teacherMap.set(tId, tName)
+            }
+          })
+        }
+
+        if (teacherMap.size === 0) {
+          const grid = await getTimetableGrid(classId)
+          grid.periods?.forEach(period => {
+            if (period.is_break) return
+            Object.values(period.days || {}).forEach((slot: any) => {
+              const slotSubjectName = (slot.subject_name || '').toLowerCase()
+              if (slotSubjectName === subjectLower && slot.teacher_id && slot.teacher_name) {
+                teacherMap.set(Number(slot.teacher_id), slot.teacher_name)
+              }
+            })
+          })
+        }
+      } catch (err) {
+        console.warn('Could not fetch subject/timetable teachers for edit modal:', err)
+      }
+    }
+
+    // Ensure the current assignment's teacher is included in options if known
+    if (assignment.teacher) {
+      let currentTeacherId = assignment.teacherId
+      if (!currentTeacherId) {
+        const foundTeacherObj = teachers.find(t => t.name === assignment.teacher)
+        if (foundTeacherObj) currentTeacherId = foundTeacherObj.id
+      }
+      const idToUse = currentTeacherId ? Number(currentTeacherId) : 999
+      if (!teacherMap.has(idToUse)) {
+        teacherMap.set(idToUse, assignment.teacher)
+      }
+    }
+
+    const resolvedTeachers = Array.from(teacherMap.entries()).map(([id, name]) => ({ id, name }))
+
+    if (resolvedTeachers.length > 0) {
+      setEditModalTeachers(resolvedTeachers)
+      const matched = resolvedTeachers.find(t => t.name === assignment.teacher || Number(t.id) === Number(assignment.teacherId))
+      if (matched) {
+        setEditTeacherId(matched.id)
+      }
+    } else {
+      setEditModalTeachers(teachers)
+    }
+    setEditTeachersLoading(false)
+  }
+
+  const handleEditAssignmentSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editingAssignment) return
+    setUpdating(true)
+    try {
+      await updateAssignmentApi(editingAssignment.id, {
+        title: editTitle,
+        due_date: editDueDate,
+        teacher_id: editTeacherId ? Number(editTeacherId) : undefined,
+        is_accepting: editIsAccepting
+      })
+      setShowEditModal(false)
+      setEditingAssignment(null)
+      await loadData()
+    } catch (err: any) {
+      alert(err.message || 'Failed to update assignment')
+    } finally {
+      setUpdating(false)
+    }
+  }
+
+  // Confirm Toggle Modal State
+  const [confirmToggleAssignment, setConfirmToggleAssignment] = useState<AssignmentItem | null>(null)
+  const [toggling, setToggling] = useState(false)
+
+  const handleToggleClick = (assignment: AssignmentItem, e: React.MouseEvent) => {
+    e.stopPropagation()
+    setConfirmToggleAssignment(assignment)
+  }
+
+  const handleConfirmToggleAccepting = async () => {
+    if (!confirmToggleAssignment) return
+    setToggling(true)
+    try {
+      const newAccepting = !(confirmToggleAssignment.is_accepting !== false)
+      await toggleAssignmentAcceptingApi(confirmToggleAssignment.id)
+      setAssignmentsList(prev => prev.map(a => a.id === confirmToggleAssignment.id ? { ...a, is_accepting: newAccepting } : a))
+      setConfirmToggleAssignment(null)
+    } catch (err: any) {
+      alert(err.message || 'Failed to toggle submission acceptance')
+    } finally {
+      setToggling(false)
+    }
+  }
 
   // Initial Load of Option Lists & Assignments from APIs
   const loadData = async () => {
@@ -95,12 +230,18 @@ export default function ManageAssignments() {
       try {
         const ayRes = await getAllAcademicYears()
         const ayData = ayRes.data || ayRes.message || (Array.isArray(ayRes) ? ayRes : [])
-        if (Array.isArray(ayData)) {
+        if (Array.isArray(ayData) && ayData.length > 0) {
           const mapped = ayData.map((ay: any) => ({
             id: Number(ay.id),
             title: formatAyTitle(ay)
           }))
           setAcademicYears(mapped)
+          const currentAy = getCurrentAcademicYear(ayData)
+          if (currentAy && currentAy.id) {
+            setSelectedAcademicYearId(Number(currentAy.id))
+          } else if (mapped.length > 0) {
+            setSelectedAcademicYearId(mapped[0].id)
+          }
         }
       } catch (e) {
         console.warn('Could not fetch academic years:', e)
@@ -207,6 +348,37 @@ export default function ManageAssignments() {
     loadData()
   }, [])
 
+  // Synchronize filtered classes whenever selectedAcademicYearId or allRawClasses changes
+  useEffect(() => {
+    if (!selectedAcademicYearId || selectedAcademicYearId === 'All' || allRawClasses.length === 0) {
+      const mapped = allRawClasses.map((c: any) => ({
+        id: Number(c.id),
+        name: c.class_name || c.name || `Class ${c.id}`
+      }))
+      setClasses(mapped)
+      return
+    }
+
+    const selAyObj = academicYears.find(a => String(a.id) === String(selectedAcademicYearId))
+    const selAyTitle = selAyObj?.title || ''
+
+    const filtered = allRawClasses.filter((c: any) => {
+      const cAyId = c.academic_year_id || c.academicYearId || (c.academicYear && c.academicYear.id) || (c.academic_year && typeof c.academic_year === 'object' && c.academic_year.id)
+      if (cAyId && String(cAyId) === String(selectedAcademicYearId)) return true
+
+      const cAyTitle = c.academic_year_title || c.academic_year_name || (c.academicYear && c.academicYear.title) || (typeof c.academic_year === 'string' ? c.academic_year : '')
+      if (selAyTitle && cAyTitle && cAyTitle === selAyTitle) return true
+
+      return false
+    })
+
+    const mapped = filtered.map((c: any) => ({
+      id: Number(c.id),
+      name: c.class_name || c.name || `Class ${c.id}`
+    }))
+    setClasses(mapped)
+  }, [selectedAcademicYearId, allRawClasses, academicYears])
+
   // Cascading Filter 1: Academic Year Change -> Filter Classes
   const handleAcademicYearFilterChange = (ayIdStr: string) => {
     setSelectedAcademicYearId(ayIdStr)
@@ -214,36 +386,6 @@ export default function ManageAssignments() {
     setSelectedSubjectId('All')
     setSelectedTeacherId('All')
     setShowTeacherFilter(false)
-
-    if (ayIdStr === 'All' || !ayIdStr) {
-      const mapped = allRawClasses.map((c: any) => ({
-        id: Number(c.id),
-        name: c.class_name || c.name || `Class ${c.id}`
-      }))
-      setClasses(mapped)
-      setSubjects(allSubjects)
-      setFilterTeachers([])
-      setFilterRawSubjects([])
-      return
-    }
-
-    const selAyObj = academicYears.find(a => String(a.id) === String(ayIdStr))
-    const selAyTitle = selAyObj?.title || ''
-
-    const filtered = allRawClasses.filter((c: any) => {
-      if (c.academic_year_id && String(c.academic_year_id) === String(ayIdStr)) return true
-      if (c.academic_year && String(c.academic_year) === String(ayIdStr)) return true
-      if (c.academic_year_title && c.academic_year_title === selAyTitle) return true
-      if (c.academic_year && c.academic_year === selAyTitle) return true
-      return false
-    })
-
-    const targetList = filtered.length > 0 ? filtered : allRawClasses
-    const mapped = targetList.map((c: any) => ({
-      id: Number(c.id),
-      name: c.class_name || c.name || `Class ${c.id}`
-    }))
-    setClasses(mapped)
     setSubjects(allSubjects)
     setFilterTeachers([])
     setFilterRawSubjects([])
@@ -736,14 +878,17 @@ export default function ManageAssignments() {
                 </div>
               )}
 
-              <button 
-                type="button"
-                className="assignments-create-btn"
-                onClick={handleLoadDataClick}
-                style={{ height: '42px', width: '100%', justifyContent: 'center', fontSize: '13.5px' }}
-              >
-                Load Data
-              </button>
+              <div className="assignments-filter-group">
+                <label className="assignments-filter-label" style={{ opacity: 0, userSelect: 'none' }}>Action</label>
+                <button 
+                  type="button"
+                  className="assignments-create-btn"
+                  onClick={handleLoadDataClick}
+                  style={{ height: '38px', width: '100%', justifyContent: 'center', fontSize: '13.5px', borderRadius: '8px' }}
+                >
+                  Load Data
+                </button>
+              </div>
             </div>
           </div>
 
@@ -887,14 +1032,57 @@ export default function ManageAssignments() {
                             </span>
                           </td>
                           <td style={{ textAlign: 'center' }} onClick={e => e.stopPropagation()}>
-                            <button
-                              type="button"
-                              onClick={(e) => handleDeleteAssignment(a.id, e)}
-                              style={{ background: 'transparent', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '6px', borderRadius: '6px' }}
-                              title="Delete Assignment"
-                            >
-                              <Trash2 size={16} />
-                            </button>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                              {/* Toggle switch for accepting submissions */}
+                              <button
+                                type="button"
+                                onClick={(e) => handleToggleClick(a, e)}
+                                style={{
+                                  padding: '4px 10px',
+                                  borderRadius: '16px',
+                                  fontSize: '11.5px',
+                                  fontWeight: 700,
+                                  border: 'none',
+                                  cursor: 'pointer',
+                                  background: a.is_accepting !== false ? '#dcfce7' : '#f1f5f9',
+                                  color: a.is_accepting !== false ? '#15803d' : '#64748b',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '5px',
+                                  transition: 'all 0.2s ease'
+                                }}
+                                title={a.is_accepting !== false ? 'Accepting Submissions (Click to Stop)' : 'Submissions Stopped (Click to Accept)'}
+                              >
+                                <span style={{
+                                  width: '7px',
+                                  height: '7px',
+                                  borderRadius: '50%',
+                                  background: a.is_accepting !== false ? '#22c55e' : '#94a3b8'
+                                }}></span>
+                                {a.is_accepting !== false ? 'ON' : 'OFF'}
+                              </button>
+
+                              {/* Edit Icon Button */}
+                              <button
+                                type="button"
+                                onClick={(e) => handleOpenEditModal(a, e)}
+                                style={{
+                                  background: 'rgba(95, 53, 104, 0.1)',
+                                  border: 'none',
+                                  color: '#5F3568',
+                                  cursor: 'pointer',
+                                  padding: '6px 8px',
+                                  borderRadius: '6px',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  transition: 'background 0.2s ease'
+                                }}
+                                title="Edit Assignment"
+                              >
+                                <Edit3 size={15} />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       )
@@ -1135,6 +1323,101 @@ export default function ManageAssignments() {
         </div>
       )}
 
+      {/* ===== EDIT ASSIGNMENT MODAL ===== */}
+      {showEditModal && editingAssignment && (
+        <div className="layout-modal-overlay" onClick={() => setShowEditModal(false)}>
+          <div className="layout-modal-card" style={{ maxWidth: '540px', borderRadius: '14px', overflow: 'hidden' }} onClick={e => e.stopPropagation()}>
+            <div className="layout-modal-header" style={{ background: '#5F3568', color: '#ffffff', padding: '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <Edit3 size={20} />
+                <h3 style={{ margin: 0, color: '#ffffff', fontSize: '17px', fontWeight: 600 }}>Edit Assignment</h3>
+              </div>
+              <button 
+                type="button" 
+                className="layout-modal-close" 
+                onClick={() => setShowEditModal(false)}
+                style={{ background: 'rgba(255, 255, 255, 0.2)', color: '#ffffff', border: 'none', borderRadius: '50%', width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleEditAssignmentSubmit}>
+              <div className="layout-modal-body" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div className="assignments-filter-group">
+                  <label className="assignments-filter-label">Assignment Title *</label>
+                  <input 
+                    type="text" 
+                    className="assignments-modal-input"
+                    value={editTitle}
+                    onChange={e => setEditTitle(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <div className="assignments-filter-group">
+                  <label className="assignments-filter-label">Due Date *</label>
+                  <input 
+                    type="date" 
+                    className="assignments-filter-select"
+                    value={editDueDate}
+                    onChange={e => setEditDueDate(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <div className="assignments-filter-group">
+                  <label className="assignments-filter-label">Teacher *</label>
+                  <select 
+                    className="assignments-filter-select" 
+                    value={editTeacherId} 
+                    onChange={e => setEditTeacherId(e.target.value)}
+                    required
+                  >
+                    <option value="">
+                      {editTeachersLoading ? 'Loading mapped teachers...' : editModalTeachers.length === 0 ? 'No mapped teachers found' : 'Select Teacher'}
+                    </option>
+                    {editModalTeachers.map(t => (
+                      <option key={t.id} value={t.id}>{t.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="assignments-filter-group" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', background: '#f8fafc', padding: '12px 16px', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
+                  <div>
+                    <span style={{ fontSize: '13.5px', fontWeight: 600, color: '#1e293b', display: 'block' }}>Accepting Submissions</span>
+                    <span style={{ fontSize: '12px', color: '#64748b' }}>If turned off, students will not be able to submit this assignment.</span>
+                  </div>
+                  <input 
+                    type="checkbox"
+                    checked={editIsAccepting}
+                    onChange={e => setEditIsAccepting(e.target.checked)}
+                    style={{ width: '18px', height: '18px', cursor: 'pointer', accentColor: '#5F3568' }}
+                  />
+                </div>
+              </div>
+
+              <div className="layout-modal-footer" style={{ padding: '14px 24px', background: '#f8fafc', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
+                <button 
+                  type="button"
+                  onClick={() => setShowEditModal(false)}
+                  style={{ padding: '8px 18px', borderRadius: '8px', fontSize: '13.5px', fontWeight: 600, border: '1px solid #cbd5e1', background: '#ffffff', color: '#475569', cursor: 'pointer' }}
+                >
+                  Cancel
+                </button>
+                <button 
+                  type="submit"
+                  disabled={updating}
+                  style={{ padding: '8px 18px', borderRadius: '8px', fontSize: '13.5px', fontWeight: 600, border: 'none', background: '#5F3568', color: '#ffffff', cursor: 'pointer' }}
+                >
+                  {updating ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* ===== VIEW SUBMITTED PDF / DOCUMENT MODAL ===== */}
       {viewingPdfStudent && selectedAssignment && (
         <div className="layout-modal-overlay" style={{ zIndex: 1100 }} onClick={() => setViewingPdfStudent(null)}>
@@ -1185,6 +1468,57 @@ export default function ManageAssignments() {
                 style={{ padding: '8px 20px', borderRadius: '8px', fontSize: '13.5px', fontWeight: 600, border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', cursor: 'pointer' }}
               >
                 Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===== CONFIRM TOGGLE SUBMISSION ACCEPTANCE MODAL ===== */}
+      {confirmToggleAssignment && (
+        <div className="layout-modal-overlay" style={{ zIndex: 1150 }} onClick={() => setConfirmToggleAssignment(null)}>
+          <div className="layout-modal-card" style={{ maxWidth: '440px', borderRadius: '14px', overflow: 'hidden' }} onClick={e => e.stopPropagation()}>
+            <div className="layout-modal-header" style={{ background: '#5F3568', color: '#ffffff', padding: '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <Clock size={20} />
+                <h3 style={{ margin: 0, color: '#ffffff', fontSize: '16px', fontWeight: 600 }}>Confirm Submission Status Change</h3>
+              </div>
+              <button 
+                type="button" 
+                className="layout-modal-close" 
+                onClick={() => setConfirmToggleAssignment(null)}
+                style={{ background: 'rgba(255, 255, 255, 0.2)', color: '#ffffff', border: 'none', borderRadius: '50%', width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="layout-modal-body" style={{ padding: '24px', textAlign: 'center' }}>
+              <p style={{ fontSize: '15px', color: '#1e293b', margin: '0 0 8px 0', fontWeight: 600 }}>
+                Are you sure you want to turn {confirmToggleAssignment.is_accepting !== false ? 'OFF' : 'ON'} submission acceptance for "{confirmToggleAssignment.title}"?
+              </p>
+              <p style={{ fontSize: '13px', color: '#64748b', margin: 0 }}>
+                {confirmToggleAssignment.is_accepting !== false 
+                  ? 'Students will no longer be able to upload or submit work for this assignment.'
+                  : 'Students will now be able to submit their work for this assignment.'}
+              </p>
+            </div>
+
+            <div className="layout-modal-footer" style={{ padding: '14px 24px', background: '#f8fafc', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
+              <button 
+                type="button"
+                onClick={() => setConfirmToggleAssignment(null)}
+                style={{ padding: '8px 18px', borderRadius: '8px', fontSize: '13.5px', fontWeight: 600, border: '1px solid #cbd5e1', background: '#ffffff', color: '#475569', cursor: 'pointer' }}
+              >
+                No
+              </button>
+              <button 
+                type="button"
+                onClick={handleConfirmToggleAccepting}
+                disabled={toggling}
+                style={{ padding: '8px 20px', borderRadius: '8px', fontSize: '13.5px', fontWeight: 600, border: 'none', background: confirmToggleAssignment.is_accepting !== false ? '#dc2626' : '#16a34a', color: '#ffffff', cursor: 'pointer' }}
+              >
+                {toggling ? 'Updating...' : `Yes, Turn ${confirmToggleAssignment.is_accepting !== false ? 'OFF' : 'ON'}`}
               </button>
             </div>
           </div>

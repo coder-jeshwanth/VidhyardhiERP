@@ -33,8 +33,14 @@ public class MarksResponseDto {
     @JsonProperty("subject_name")
     private String subjectName;
 
+    @JsonProperty("class_section_subject_id")
+    private Long classSectionSubjectId;
+
     @JsonProperty("obtained_marks")
     private Double obtainedMarks;
+
+    @JsonProperty("max_marks")
+    private Integer maxMarks;
 
     @JsonProperty("grade")
     private String grade;
@@ -54,6 +60,11 @@ public class MarksResponseDto {
         this.subjectName = subjectName;
         this.obtainedMarks = obtainedMarks;
         this.grade = grade;
+    }
+
+    public MarksResponseDto(Long id, Long assessmentId, String assessmentName, Long studentId, String rollNo, String studentName, Long classId, String className, Long subjectId, String subjectName, Double obtainedMarks, Integer maxMarks, String grade) {
+        this(id, assessmentId, assessmentName, studentId, rollNo, studentName, classId, className, subjectId, subjectName, obtainedMarks, grade);
+        this.maxMarks = maxMarks;
     }
 
     public Long getId() { return id; }
@@ -86,11 +97,18 @@ public class MarksResponseDto {
     public String getSubjectName() { return subjectName; }
     public void setSubjectName(String subjectName) { this.subjectName = subjectName; }
 
+    public Long getClassSectionSubjectId() { return classSectionSubjectId; }
+    public void setClassSectionSubjectId(Long classSectionSubjectId) { this.classSectionSubjectId = classSectionSubjectId; }
+
     public Double getObtainedMarks() { return obtainedMarks; }
     public void setObtainedMarks(Double obtainedMarks) { this.obtainedMarks = obtainedMarks; }
+
+    public Integer getMaxMarks() { return maxMarks; }
+    public void setMaxMarks(Integer maxMarks) { this.maxMarks = maxMarks; }
 
     public String getGrade() { return grade; }
     public void setGrade(String grade) { this.grade = grade; }
 }
+
 
 

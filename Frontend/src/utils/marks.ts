@@ -11,6 +11,7 @@ export interface MarkItem {
   class_name: string;
   subject_id: number;
   subject_name: string;
+  class_section_subject_id?: number;
   obtained_marks: number;
   max_marks?: number;
   grade?: string;
@@ -22,6 +23,7 @@ export interface CreateMarkPayload {
   student_id: number;
   class_id: number;
   subject_id: number;
+  class_section_subject_id?: number;
   obtained_marks: number;
 }
 

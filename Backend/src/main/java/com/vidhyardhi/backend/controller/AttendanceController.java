@@ -41,8 +41,10 @@ public class AttendanceController {
 
     @GetMapping("/overview")
     public ResponseEntity<ApiResponse> getOverview(
+            @RequestParam(value = "academicYearId", required = false) Long academicYearId,
+            @RequestParam(value = "classId", required = false) Long classId,
             @RequestParam(value = "date", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        ApiResponse response = attendanceService.getOverview(date);
+        ApiResponse response = attendanceService.getOverview(academicYearId, classId, date);
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
 

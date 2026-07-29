@@ -16,6 +16,9 @@ public class MarksRequest {
     @JsonProperty("subject_id")
     private Long subjectId;
 
+    @JsonProperty("class_section_subject_id")
+    private Long classSectionSubjectId;
+
     @JsonProperty("obtained_marks")
     private Double obtainedMarks;
 
@@ -30,8 +33,11 @@ public class MarksRequest {
     public Long getClassId() { return classId; }
     public void setClassId(Long classId) { this.classId = classId; }
 
-    public Long getSubjectId() { return subjectId; }
+    public Long getSubjectId() { return subjectId != null ? subjectId : classSectionSubjectId; }
     public void setSubjectId(Long subjectId) { this.subjectId = subjectId; }
+
+    public Long getClassSectionSubjectId() { return classSectionSubjectId != null ? classSectionSubjectId : subjectId; }
+    public void setClassSectionSubjectId(Long classSectionSubjectId) { this.classSectionSubjectId = classSectionSubjectId; }
 
     public Double getObtainedMarks() { return obtainedMarks; }
     public void setObtainedMarks(Double obtainedMarks) { this.obtainedMarks = obtainedMarks; }

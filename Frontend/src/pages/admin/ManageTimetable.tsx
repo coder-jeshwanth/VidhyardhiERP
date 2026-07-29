@@ -493,11 +493,22 @@ export default function ManageTimetable() {
   }
 
 
+  // Helper to parse time string (HH:mm) to total minutes from midnight for robust sorting
+  const timeToMinutes = (timeStr: string | null | undefined): number => {
+    if (!timeStr) return 0
+    const parts = String(timeStr).split(':')
+    const hours = parseInt(parts[0] || '0', 10)
+    const minutes = parseInt(parts[1] || '0', 10)
+    return hours * 60 + minutes
+  }
+
   // Active periods list from gridData sorted chronologically by start_time
   const displayPeriods: PeriodItem[] = (gridData?.periods && Array.isArray(gridData.periods))
     ? [...gridData.periods].sort((a, b) => {
-        if (a.start_time && b.start_time) {
-          return a.start_time.localeCompare(b.start_time)
+        const minsA = timeToMinutes(a.start_time)
+        const minsB = timeToMinutes(b.start_time)
+        if (minsA !== minsB) {
+          return minsA - minsB
         }
         return (a.sequence_order || a.period_id || 0) - (b.sequence_order || b.period_id || 0)
       })

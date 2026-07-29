@@ -22,6 +22,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     @Autowired
     private JwtUtil jwtUtil;
 
+    @Autowired
+    private com.vidhyardhi.backend.repository.TokenRepository tokenRepository;
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
@@ -36,6 +39,23 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 username = jwtUtil.extractUsername(jwt);
             } catch (Exception e) {
                 logger.error("Error extracting username from JWT", e);
+            }
+        }
+
+        if (jwt != null) {
+            // Strictly check token existence and active status in DB
+            java.util.Optional<com.vidhyardhi.backend.entity.Token> tokenOpt = tokenRepository.findByAccessToken(jwt);
+            if (tokenOpt.isEmpty()) {
+                // Token is NOT present in database -> reject request
+                filterChain.doFilter(request, response);
+                return;
+            }
+
+            com.vidhyardhi.backend.entity.Token tokenEntity = tokenOpt.get();
+            if (Boolean.TRUE.equals(tokenEntity.getLoggedOut())) {
+                // Token has been logged out in database -> reject request
+                filterChain.doFilter(request, response);
+                return;
             }
         }
 

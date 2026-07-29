@@ -185,10 +185,18 @@ export default function ManageMarks() {
       const subRes = await getSubjectsByClassId(classId)
       const subData = Array.isArray(subRes) ? subRes : (subRes.data || subRes.message || [])
       if (Array.isArray(subData)) {
-        const mappedSubs = subData.map((s: any) => ({
-          id: String(s.class_section_subject_id || s.id || s.subject_id),
-          name: s.subject_name || s.name || `Subject ${s.id}`
-        }))
+        const mappedSubs: { id: string; name: string }[] = []
+        const seenSubjectIds = new Set<string>()
+        for (const s of subData) {
+          const subId = String(s.class_section_subject_id || s.id || s.subject_id)
+          if (subId && subId !== 'undefined' && !seenSubjectIds.has(subId)) {
+            seenSubjectIds.add(subId)
+            mappedSubs.push({
+              id: subId,
+              name: s.subject_name || s.name || `Subject ${subId}`
+            })
+          }
+        }
         setSubjectsList(mappedSubs)
       }
     } catch (err) {
@@ -381,14 +389,18 @@ export default function ManageMarks() {
         ? Number(markItems[0].max_marks)
         : (selectedAssessmentObj?.max_marks ? Number(selectedAssessmentObj.max_marks) : 100)
 
-      const studentEntries: StudentMarkEntry[] = markItems.map((m, idx) => ({
-        id: Number(m.student_id),
-        markId: m.id || undefined,
-        rollNo: m.roll_no ? String(m.roll_no).padStart(3, '0') : String(idx + 1).padStart(3, '0'),
-        name: m.student_name || `Student ${m.student_id}`,
-        marks: m.obtained_marks !== null && m.obtained_marks !== undefined ? String(m.obtained_marks) : '',
-        grade: m.grade || (m.obtained_marks !== null && m.obtained_marks !== undefined ? calcGradeFromRules(String(m.obtained_marks), gradeDetails, maxMarksVal) : '')
-      }))
+      const studentEntries: StudentMarkEntry[] = markItems.map((m, idx) => {
+        const itemMax = m.max_marks !== undefined && m.max_marks !== null ? Number(m.max_marks) : maxMarksVal
+        return {
+          id: Number(m.student_id),
+          markId: m.id || undefined,
+          rollNo: m.roll_no ? String(m.roll_no).padStart(3, '0') : String(idx + 1).padStart(3, '0'),
+          name: m.student_name || `Student ${m.student_id}`,
+          marks: m.obtained_marks !== null && m.obtained_marks !== undefined ? String(m.obtained_marks) : '',
+          maxMarks: itemMax,
+          grade: m.grade || (m.obtained_marks !== null && m.obtained_marks !== undefined ? calcGradeFromRules(String(m.obtained_marks), gradeDetails, itemMax) : '')
+        }
+      })
 
       const newBatch: MarksBatch = {
         batchKey: `${filterClass}-${filterSubject}-${filterAssessment}`,
@@ -447,7 +459,7 @@ export default function ManageMarks() {
       if (s.id === studentId) {
         const cleanedVal = val.replace(/[^0-9.]/g, '')
         const numVal = Number(cleanedVal)
-        const max = selectedBatch?.maxMarks || 100
+        const max = s.maxMarks ?? selectedBatch?.maxMarks ?? 100
         const finalVal = numVal > max ? String(max) : cleanedVal
         return {
           ...s,
@@ -482,6 +494,7 @@ export default function ManageMarks() {
             assessment_id: Number(assessmentIdVal),
             class_id: Number(classIdVal),
             subject_id: Number(subjectIdVal),
+            class_section_subject_id: Number(subjectIdVal),
             obtained_marks: numMarks
           }
           await createMark(payload)
@@ -757,8 +770,9 @@ export default function ManageMarks() {
                     <tbody>
                       {detailCurrent.map((student) => {
                         const hasMarks = student.marks !== ''
-                        const pct = hasMarks ? Math.min(100, (Number(student.marks) / selectedBatch.maxMarks) * 100) : 0
-                        const grade = student.grade || (hasMarks ? calcGrade(student.marks, selectedBatch.maxMarks) : '—')
+                        const rowMaxMarks = student.maxMarks ?? selectedBatch.maxMarks
+                        const pct = hasMarks ? Math.min(100, (Number(student.marks) / rowMaxMarks) * 100) : 0
+                        const grade = student.grade || (hasMarks ? calcGrade(student.marks, rowMaxMarks) : '—')
                         const isRowEditing = isEditAll || editingStudentId === student.id
 
                         return (
@@ -792,7 +806,7 @@ export default function ManageMarks() {
                                 </span>
                               )}
                             </td>
-                            <td className="marks-max">{selectedBatch.maxMarks}</td>
+                            <td className="marks-max">{rowMaxMarks}</td>
                             <td>
                               <span className={`marks-grade-pill grade-${grade.replace('+', 'plus').replace('—', 'empty')}`}>
                                 {grade}

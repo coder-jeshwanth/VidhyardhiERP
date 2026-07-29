@@ -23,19 +23,19 @@ public class MapAssessmentMarks {
     private Student student;
 
     @ManyToOne
-    @JoinColumn(name = "subject_id", foreignKey = @ForeignKey(name = "fk_marks_subject"))
-    private Subject subject;
+    @JoinColumn(name = "class_section_subject_id", foreignKey = @ForeignKey(name = "fk_marks_class_section_subject"))
+    private ClassSectionSubject classSectionSubject;
 
     @Column(name = "obtained_marks")
     private Double obtainedMarks;
 
     public MapAssessmentMarks() {}
 
-    public MapAssessmentMarks(Assessment assessment, SchoolClass schoolClass, Student student, Subject subject, Double obtainedMarks) {
+    public MapAssessmentMarks(Assessment assessment, SchoolClass schoolClass, Student student, ClassSectionSubject classSectionSubject, Double obtainedMarks) {
         this.assessment = assessment;
         this.schoolClass = schoolClass;
         this.student = student;
-        this.subject = subject;
+        this.classSectionSubject = classSectionSubject;
         this.obtainedMarks = obtainedMarks;
     }
 
@@ -51,9 +51,14 @@ public class MapAssessmentMarks {
     public Student getStudent() { return student; }
     public void setStudent(Student student) { this.student = student; }
 
-    public Subject getSubject() { return subject; }
-    public void setSubject(Subject subject) { this.subject = subject; }
+    public ClassSectionSubject getClassSectionSubject() { return classSectionSubject; }
+    public void setClassSectionSubject(ClassSectionSubject classSectionSubject) { this.classSectionSubject = classSectionSubject; }
+
+    public Subject getSubject() {
+        return classSectionSubject != null ? classSectionSubject.getSubject() : null;
+    }
 
     public Double getObtainedMarks() { return obtainedMarks; }
     public void setObtainedMarks(Double obtainedMarks) { this.obtainedMarks = obtainedMarks; }
 }
+

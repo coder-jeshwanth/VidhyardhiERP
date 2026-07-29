@@ -159,4 +159,18 @@ public class AuthService {
 
         return new ApiResponse(200, "otp has been verified", user.getRole().name(), jwtToken, user.getFirstName(), user.getLastName());
     }
+
+    @Transactional
+    public ApiResponse logout(String authHeader) {
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            String jwtToken = authHeader.substring(7).trim();
+            Optional<com.vidhyardhi.backend.entity.Token> tokenOpt = tokenRepository.findByAccessToken(jwtToken);
+            if (tokenOpt.isPresent()) {
+                com.vidhyardhi.backend.entity.Token token = tokenOpt.get();
+                token.setLoggedOut(true);
+                tokenRepository.save(token);
+            }
+        }
+        return new ApiResponse(200, "Logged out successfully");
+    }
 }

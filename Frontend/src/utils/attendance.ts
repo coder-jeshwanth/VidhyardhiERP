@@ -73,8 +73,17 @@ export const getAttendanceHistory = async (classId: number | string, date: strin
   return data.data || (Array.isArray(data) ? data : []);
 };
 
-export const getAttendanceOverview = async (date: string): Promise<AttendanceOverviewData> => {
-  const response = await authenticatedFetch(`/api/v1/attendance/overview?date=${date}`);
+export const getAttendanceOverview = async (
+  date: string,
+  academicYearId?: number | string,
+  classId?: number | string
+): Promise<AttendanceOverviewData> => {
+  const queryParams = new URLSearchParams();
+  if (date) queryParams.append('date', date);
+  if (academicYearId) queryParams.append('academicYearId', String(academicYearId));
+  if (classId) queryParams.append('classId', String(classId));
+
+  const response = await authenticatedFetch(`/api/v1/attendance/overview?${queryParams.toString()}`);
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.message || 'Failed to fetch attendance overview');

@@ -1781,7 +1781,7 @@ export default function ManageStudents() {
                         onChange={() => setFormData({ ...formData, parent_option: 'father' })}
                         style={{ accentColor: '#5F3568', width: '16px', height: '16px' }}
                       />
-                      <span>Single Parent — Father Only</span>
+                      <span>Enter Father Details Only</span>
                     </label>
 
                     <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', color: '#1e293b', fontWeight: 600, fontSize: '13.5px' }}>
@@ -1793,7 +1793,7 @@ export default function ManageStudents() {
                         onChange={() => setFormData({ ...formData, parent_option: 'mother' })}
                         style={{ accentColor: '#5F3568', width: '16px', height: '16px' }}
                       />
-                      <span>Single Parent — Mother Only</span>
+                      <span>Enter Mother Details Only</span>
                     </label>
 
                     <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', color: '#1e293b', fontWeight: 600, fontSize: '13.5px' }}>
@@ -1805,7 +1805,7 @@ export default function ManageStudents() {
                         onChange={() => setFormData({ ...formData, parent_option: 'guardian' })}
                         style={{ accentColor: '#5F3568', width: '16px', height: '16px' }}
                       />
-                      <span>Guardian Only</span>
+                      <span>Enter Guardian DetailsOnly</span>
                     </label>
 
                     <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', color: '#1e293b', fontWeight: 600, fontSize: '13.5px' }}>
@@ -1817,7 +1817,7 @@ export default function ManageStudents() {
                         onChange={() => setFormData({ ...formData, parent_option: 'both' })}
                         style={{ accentColor: '#5F3568', width: '16px', height: '16px' }}
                       />
-                      <span>Both Parents — Father & Mother</span>
+                      <span>Enter Both Parents Details — Father & Mother</span>
                     </label>
                   </div>
                 </div>

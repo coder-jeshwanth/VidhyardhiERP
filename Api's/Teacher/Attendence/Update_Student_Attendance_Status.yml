@@ -1,0 +1,26 @@
+info:
+  name: Update Student Attendance Status
+  type: http
+  seq: 6
+
+http:
+  method: PUT
+  url: http://localhost:8081/api/v1/teacher/console/attendance/student-status
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJrcmlzaG5hQGdtYWlsLmNvbSIsInJvbGUiOiJUZWFjaGVyIiwiaWF0IjoxNzg1MTU0OTQ5LCJleHAiOjIxMDA1MTQ5NDl9.jTIeRZ9h2W8pHQz9sj7DRXzNu66u20cvbQlJf0rCVOJoC3VHiTjsgOfcJ9u78DHsZD0yMb6GCOLtX78KbiRrjg
+
+body:
+  json: |
+    {
+      "student_id": 2,
+      "attendance_id": 1,
+      "status": true,
+      "remarks": "Status updated via single student API"
+    }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.*;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.stream.Collectors;
 
 @Service
@@ -46,6 +47,18 @@ public class TeacherConsoleService {
 
     @Autowired
     private MapTimetableAssessmentRepository mapTimetableAssessmentRepository;
+
+    @Autowired
+    private MapAssessmentMarksRepository mapAssessmentMarksRepository;
+
+    @Autowired
+    private LogMapAssessmentMarksRepository logMapAssessmentMarksRepository;
+
+    @Autowired
+    private AssessmentRepository assessmentRepository;
+
+    @Autowired
+    private GradeRepository gradeRepository;
 
     public User verifyTeacherAndGetUser(String authHeader) {
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
@@ -818,5 +831,207 @@ public class TeacherConsoleService {
             return fromDate.toString();
         }
         return fromDate.toString() + " to " + toDate.toString();
+    }
+
+    public ApiResponse getMarks(String authHeader, Long academicYearId, Long classId, Long subjectId, Long assessmentId) {
+        try {
+            User user = verifyTeacherAndGetUser(authHeader);
+            List<Teacher> teachers = teacherRepository.findAllByUserIdOrId(user.getId()).stream()
+                    .filter(t -> t.getUser() != null && t.getUser().getId().equals(user.getId()))
+                    .collect(Collectors.toList());
+            List<Long> teacherIds = teachers.stream().map(Teacher::getId).collect(Collectors.toList());
+
+            SchoolClass schoolClass = schoolClassRepository.findById(classId)
+                    .orElseThrow(() -> new TeacherConsoleException(404, "School class not found"));
+
+            Assessment assessment = assessmentRepository.findById(assessmentId)
+                    .orElseThrow(() -> new TeacherConsoleException(404, "Assessment not found"));
+
+            // Get active mappings for this subject and class
+            List<ClassSectionSubject> cssList = getActiveSubjectsForClass(classId).stream()
+                    .filter(css -> css.getSubject() != null && css.getSubject().getId().equals(subjectId))
+                    .collect(Collectors.toList());
+            if (cssList.isEmpty()) {
+                throw new TeacherConsoleException(400, "The specified class is not mapped to the specified subject.");
+            }
+
+            boolean isClassTeacher = schoolClass.getClassTeacher() != null && teacherIds.contains(schoolClass.getClassTeacher().getId());
+            boolean isSubjectTeacher = false;
+            ClassSectionSubject css = cssList.get(0);
+            for (ClassSectionSubject c : cssList) {
+                if (isTeacherAssignedToCss(teacherIds, c)) {
+                    isSubjectTeacher = true;
+                    css = c;
+                    break;
+                }
+            }
+
+            // Verify Authorization: must be class teacher or subject teacher of this class/subject
+            if (!isClassTeacher && !isSubjectTeacher) {
+                throw new TeacherConsoleException(403, "Access Denied: You are not authorized to view the marks for this class and subject.");
+            }
+
+            boolean isEditable = isSubjectTeacher || user.getRole() == Role.Admin;
+
+            List<Student> students = studentRepository.findAllBySchoolClassId(classId);
+            int totalStudents = students.size();
+
+            // Load existing marks
+            List<MapAssessmentMarks> existingMarks = mapAssessmentMarksRepository.findByFilters(null, assessmentId, classId, subjectId);
+            Map<Long, MapAssessmentMarks> marksMap = new HashMap<>();
+            for (MapAssessmentMarks m : existingMarks) {
+                if (m.getStudent() != null) {
+                    marksMap.put(m.getStudent().getId(), m);
+                }
+            }
+
+            // Load grades
+            List<Grade> grades = gradeRepository.findByAssessmentId(assessmentId);
+
+            List<StudentMarkRowDto> rowDtos = new ArrayList<>();
+            int evaluatedCount = 0;
+            double totalObtained = 0.0;
+            int maxMarks = assessment.getMaxMarks() != null ? assessment.getMaxMarks() : 100;
+
+            for (Student s : students) {
+                User sUser = s.getUser();
+                String name = sUser != null ? ((sUser.getFirstName() != null ? sUser.getFirstName() : "") + " " + 
+                                               (sUser.getLastName() != null ? sUser.getLastName() : "")).trim() : "None";
+                
+                MapAssessmentMarks m = marksMap.get(s.getId());
+                Double obtained = m != null ? m.getObtainedMarks() : null;
+                String gradeName = "-";
+
+                if (obtained != null) {
+                    evaluatedCount++;
+                    totalObtained += obtained;
+
+                    // Calculate grade dynamically
+                    double percentage = (obtained / maxMarks) * 100.0;
+                    for (Grade g : grades) {
+                        if (g.getFromNum() != null && g.getToNum() != null &&
+                            percentage >= g.getFromNum() && percentage <= g.getToNum()) {
+                            gradeName = g.getGradeName();
+                            break;
+                        }
+                    }
+                }
+
+                rowDtos.add(new StudentMarkRowDto(
+                        s.getId(),
+                        s.getRollNo(),
+                        name,
+                        obtained,
+                        gradeName
+                ));
+            }
+
+            String averageScore = "N/A";
+            if (evaluatedCount > 0) {
+                double avgPct = (totalObtained / (evaluatedCount * maxMarks)) * 100.0;
+                averageScore = Math.round(avgPct) + "%";
+            }
+            String evaluatedStr = evaluatedCount + " / " + totalStudents;
+
+            TeacherConsoleMarksResponseDto responseDto = new TeacherConsoleMarksResponseDto(
+                    totalStudents,
+                    evaluatedStr,
+                    averageScore,
+                    maxMarks,
+                    isEditable,
+                    rowDtos
+            );
+
+            return new ApiResponse(200, responseDto);
+        } catch (TeacherConsoleException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new TeacherConsoleException(500, "Error fetching student marks: " + ex.getMessage());
+        }
+    }
+
+    @org.springframework.transaction.annotation.Transactional
+    public ApiResponse saveMarks(String authHeader, TeacherConsoleSaveMarksRequest request) {
+        try {
+            User user = verifyTeacherAndGetUser(authHeader);
+            List<Teacher> teachers = teacherRepository.findAllByUserIdOrId(user.getId()).stream()
+                    .filter(t -> t.getUser() != null && t.getUser().getId().equals(user.getId()))
+                    .collect(Collectors.toList());
+            List<Long> teacherIds = teachers.stream().map(Teacher::getId).collect(Collectors.toList());
+
+            SchoolClass schoolClass = schoolClassRepository.findById(request.getClassId())
+                    .orElseThrow(() -> new TeacherConsoleException(404, "School class not found"));
+
+            Assessment assessment = assessmentRepository.findById(request.getAssessmentId())
+                    .orElseThrow(() -> new TeacherConsoleException(404, "Assessment not found"));
+
+            // Get active mappings for this subject and class
+            List<ClassSectionSubject> cssList = getActiveSubjectsForClass(request.getClassId()).stream()
+                    .filter(css -> css.getSubject() != null && css.getSubject().getId().equals(request.getSubjectId()))
+                    .collect(Collectors.toList());
+            if (cssList.isEmpty()) {
+                throw new TeacherConsoleException(400, "The specified class is not mapped to the specified subject.");
+            }
+
+            boolean isSubjectTeacher = false;
+            ClassSectionSubject css = cssList.get(0);
+            for (ClassSectionSubject c : cssList) {
+                if (isTeacherAssignedToCss(teacherIds, c)) {
+                    isSubjectTeacher = true;
+                    css = c;
+                    break;
+                }
+            }
+
+            // Write access is strictly restricted to Subject Teacher (or Admin)
+            if (!isSubjectTeacher && user.getRole() != Role.Admin) {
+                throw new TeacherConsoleException(403, "Access Denied: You are not the assigned Subject Teacher for this class and subject. You cannot record or modify marks.");
+            }
+
+            if (request.getRecords() != null) {
+                for (TeacherConsoleSaveMarksRequest.Record rec : request.getRecords()) {
+                    Student student = studentRepository.findById(rec.getStudentId())
+                            .orElseThrow(() -> new TeacherConsoleException(404, "Student not found" ));
+
+                    // Verify student belongs to class
+                    if (student.getSchoolClass() == null || !student.getSchoolClass().getId().equals(request.getClassId())) {
+                        throw new TeacherConsoleException(400, "Student with ID " + student.getId() + " does not belong to the class");
+                    }
+
+                    Optional<MapAssessmentMarks> optMark = mapAssessmentMarksRepository
+                            .findByAssessmentIdAndSchoolClassIdAndStudentIdAndClassSectionSubjectId(
+                                    request.getAssessmentId(),
+                                    request.getClassId(),
+                                    student.getId(),
+                                    css.getId()
+                            );
+
+                    MapAssessmentMarks mark;
+                    if (optMark.isPresent()) {
+                        mark = optMark.get();
+                        mark.setObtainedMarks(rec.getObtainedMarks());
+                    } else {
+                        mark = new MapAssessmentMarks(
+                                assessment,
+                                schoolClass,
+                                student,
+                                css,
+                                rec.getObtainedMarks()
+                        );
+                    }
+                    mark = mapAssessmentMarksRepository.save(mark);
+
+                    // Log the update
+                    LogMapAssessmentMarks log = new LogMapAssessmentMarks(mark, user, LocalDateTime.now());
+                    logMapAssessmentMarksRepository.save(log);
+                }
+            }
+
+            return new ApiResponse(200, "Marks saved successfully");
+        } catch (TeacherConsoleException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new TeacherConsoleException(500, "Error saving student marks: " + ex.getMessage());
+        }
     }
 }

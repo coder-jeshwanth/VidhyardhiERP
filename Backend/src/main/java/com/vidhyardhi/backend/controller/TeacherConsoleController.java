@@ -194,4 +194,22 @@ public class TeacherConsoleController {
         ApiResponse response = teacherConsoleService.deleteAssignment(authHeader, assignmentId);
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
+
+    @GetMapping("/timetable")
+    public ResponseEntity<ApiResponse> getTimetable(
+            @RequestHeader(value = "Authorization", required = true) String authHeader,
+            @RequestParam("academicYearId") Long academicYearId,
+            @RequestParam("mode") String mode) {
+        ApiResponse response = teacherConsoleService.getTimetable(authHeader, academicYearId, mode);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
+    @GetMapping("/assessments/timetable")
+    public ResponseEntity<ApiResponse> getAssessmentTimetable(
+            @RequestHeader(value = "Authorization", required = true) String authHeader,
+            @RequestParam("assessmentId") Long assessmentId,
+            @RequestParam("classId") Long classId) {
+        ApiResponse response = teacherConsoleService.getAssessmentTimetable(authHeader, assessmentId, classId);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
 }

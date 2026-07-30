@@ -72,6 +72,12 @@ public class TeacherConsoleService {
     @Autowired
     private SubjectRepository subjectRepository;
 
+    @Autowired
+    private TimetableSlotRepository timetableSlotRepository;
+
+    @Autowired
+    private TimePeriodRepository timePeriodRepository;
+
     public User verifyTeacherAndGetUser(String authHeader) {
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             throw new TeacherConsoleException(401, "Access Denied: Missing or invalid Authorization header");
@@ -1405,6 +1411,293 @@ public class TeacherConsoleService {
             throw ex;
         } catch (Exception ex) {
             throw new TeacherConsoleException(500, "Error deleting assignment: " + ex.getMessage());
+        }
+    }
+
+    public ApiResponse getTimetable(String authHeader, Long academicYearId, String mode) {
+        try {
+            if (academicYearId == null) {
+                throw new TeacherConsoleException(400, "Academic year ID is compulsory.");
+            }
+            if (mode == null || (!mode.equalsIgnoreCase("teacher") && !mode.equalsIgnoreCase("class"))) {
+                throw new TeacherConsoleException(400, "Mode is compulsory and must be 'teacher' or 'class'.");
+            }
+
+            User user = verifyTeacherAndGetUser(authHeader);
+            List<Teacher> teachers = teacherRepository.findAllByUserIdOrId(user.getId()).stream()
+                    .filter(t -> t.getUser() != null && t.getUser().getId().equals(user.getId()))
+                    .collect(Collectors.toList());
+            List<Long> teacherIds = teachers.stream().map(Teacher::getId).collect(Collectors.toList());
+
+            // Check if teacher is class teacher of any class
+            SchoolClass classTeacherClass = schoolClassRepository.findAll().stream()
+                    .filter(sc -> sc.getAcademicYear() != null && sc.getAcademicYear().getId().equals(academicYearId))
+                    .filter(sc -> sc.getClassTeacher() != null && teacherIds.contains(sc.getClassTeacher().getId()))
+                    .findFirst().orElse(null);
+
+            String classTeacherRole = classTeacherClass != null ? classTeacherClass.getName() : "None";
+            boolean hasClassTimetable = classTeacherClass != null;
+
+            if (mode.equalsIgnoreCase("class") && !hasClassTimetable) {
+                throw new TeacherConsoleException(403, "Access Denied: You are not a Class Teacher in this academic year. Whole class timetable is restricted to class teachers only.");
+            }
+
+            // Determine targetClassId to fetch TimePeriods
+            Long targetClassId = null;
+            if (mode.equalsIgnoreCase("class")) {
+                targetClassId = classTeacherClass.getId();
+            } else {
+                // Find first class they teach in
+                List<TimetableSlot> slots = timetableSlotRepository.findAll().stream()
+                        .filter(s -> s.getTeacher() != null && teacherIds.contains(s.getTeacher().getId()))
+                        .filter(s -> s.getSchoolClass() != null && s.getSchoolClass().getAcademicYear() != null && s.getSchoolClass().getAcademicYear().getId().equals(academicYearId))
+                        .collect(Collectors.toList());
+                if (!slots.isEmpty()) {
+                    targetClassId = slots.get(0).getSchoolClass().getId();
+                } else if (classTeacherClass != null) {
+                    targetClassId = classTeacherClass.getId();
+                }
+            }
+
+            List<TimePeriod> timePeriods = new ArrayList<>();
+            if (targetClassId != null) {
+                timePeriods = timePeriodRepository.findBySchoolClassIdAndAcademicYearIdOrderBySequenceOrderAsc(targetClassId, academicYearId);
+            }
+            if (timePeriods.isEmpty()) {
+                // Fallback: load any active periods for this academic year
+                timePeriods = timePeriodRepository.findAll().stream()
+                        .filter(p -> p.getAcademicYear() != null && p.getAcademicYear().getId().equals(academicYearId))
+                        .sorted(Comparator.comparing(TimePeriod::getSequenceOrder))
+                        .collect(Collectors.toList());
+            }
+
+            // Fetch timetable slots
+            List<TimetableSlot> allSlots = timetableSlotRepository.findAll().stream()
+                    .filter(s -> s.getSchoolClass() != null && s.getSchoolClass().getAcademicYear() != null && s.getSchoolClass().getAcademicYear().getId().equals(academicYearId))
+                    .collect(Collectors.toList());
+
+            List<TimetablePeriodRowDto> periodRows = new ArrayList<>();
+            int totalWorkload = 0;
+            int todayWorkload = 0;
+
+            // Today's day of week
+            java.time.DayOfWeek todayDay = LocalDate.now().getDayOfWeek();
+
+            // We filter slots relevant to the current mode
+            List<TimetableSlot> filteredSlots;
+            if (mode.equalsIgnoreCase("class")) {
+                filteredSlots = allSlots.stream()
+                        .filter(s -> s.getSchoolClass().getId().equals(classTeacherClass.getId()))
+                        .collect(Collectors.toList());
+            } else {
+                filteredSlots = allSlots.stream()
+                        .filter(s -> s.getTeacher() != null && teacherIds.contains(s.getTeacher().getId()))
+                        .collect(Collectors.toList());
+            }
+
+            // Calculate workload metrics
+            totalWorkload = filteredSlots.size();
+            for (TimetableSlot slot : filteredSlots) {
+                if (slot.getDayOfWeek() == todayDay) {
+                    todayWorkload++;
+                }
+            }
+
+            // Map slots for fast lookup: DayOfWeek + "_" + TimePeriodId
+            Map<String, TimetableSlot> slotLookup = new HashMap<>();
+            for (TimetableSlot slot : filteredSlots) {
+                if (slot.getDayOfWeek() != null && slot.getTimePeriod() != null) {
+                    slotLookup.put(slot.getDayOfWeek().name() + "_" + slot.getTimePeriod().getId(), slot);
+                }
+            }
+
+            String[] daysOfWeekKeys = {"MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"};
+            String[] daysOfWeekDisplay = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+
+            for (TimePeriod tp : timePeriods) {
+                Map<String, TimetableDayCellDto> cellMap = new HashMap<>();
+
+                if (Boolean.TRUE.equals(tp.getIsBreak())) {
+                    // Populate break cells
+                    String label = tp.getPeriodName() != null ? tp.getPeriodName().toUpperCase() : "BREAK";
+                    for (String dayDisplay : daysOfWeekDisplay) {
+                        cellMap.put(dayDisplay, new TimetableDayCellDto(true, label));
+                    }
+                } else {
+                    for (int i = 0; i < daysOfWeekKeys.length; i++) {
+                        String dayKey = daysOfWeekKeys[i];
+                        String dayDisplay = daysOfWeekDisplay[i];
+
+                        TimetableSlot slot = slotLookup.get(dayKey + "_" + tp.getId());
+                        if (slot != null) {
+                            String className = slot.getSchoolClass().getName();
+                            String subjectName = slot.getClassSectionSubject() != null && slot.getClassSectionSubject().getSubject() != null ?
+                                    slot.getClassSectionSubject().getSubject().getSubjectName() : "N/A";
+                            String teacherName = "N/A";
+                            if (slot.getTeacher() != null && slot.getTeacher().getUser() != null) {
+                                User tu = slot.getTeacher().getUser();
+                                teacherName = ((tu.getFirstName() != null ? tu.getFirstName() : "") + " " + 
+                                               (tu.getLastName() != null ? tu.getLastName() : "")).trim();
+                            }
+
+                            // Class teacher role check
+                            boolean isCtr = classTeacherClass != null && slot.getSchoolClass().getId().equals(classTeacherClass.getId());
+
+                            cellMap.put(dayDisplay, new TimetableDayCellDto(className, subjectName, teacherName, isCtr));
+                        } else {
+                            cellMap.put(dayDisplay, null);
+                        }
+                    }
+                }
+
+                // Format time label (e.g. "09:15 - 09:55 AM")
+                String timeLabel = "";
+                if (tp.getStartTime() != null && tp.getEndTime() != null) {
+                    java.time.format.DateTimeFormatter timeFormatter = java.time.format.DateTimeFormatter.ofPattern("hh:mm a");
+                    timeLabel = tp.getStartTime().format(timeFormatter) + " - " + tp.getEndTime().format(timeFormatter);
+                }
+
+                periodRows.add(new TimetablePeriodRowDto(
+                        tp.getId(),
+                        tp.getPeriodName(),
+                        timeLabel,
+                        Boolean.TRUE.equals(tp.getIsBreak()),
+                        cellMap
+                ));
+            }
+
+            TeacherConsoleTimetableResponseDto responseDto = new TeacherConsoleTimetableResponseDto(
+                    totalWorkload + " Periods",
+                    todayWorkload + " Periods",
+                    classTeacherRole,
+                    hasClassTimetable,
+                    periodRows
+            );
+
+            return new ApiResponse(200, responseDto);
+        } catch (TeacherConsoleException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new TeacherConsoleException(500, "Error fetching timetable: " + ex.getMessage());
+        }
+    }
+
+    public ApiResponse getAssessmentTimetable(String authHeader, Long assessmentId, Long classId) {
+        try {
+            if (assessmentId == null) {
+                throw new TeacherConsoleException(400, "Assessment ID is compulsory.");
+            }
+            if (classId == null) {
+                throw new TeacherConsoleException(400, "Class ID is compulsory.");
+            }
+
+            User user = verifyTeacherAndGetUser(authHeader);
+            List<Teacher> teachers = teacherRepository.findAllByUserIdOrId(user.getId()).stream()
+                    .filter(t -> t.getUser() != null && t.getUser().getId().equals(user.getId()))
+                    .collect(Collectors.toList());
+            List<Long> teacherIds = teachers.stream().map(Teacher::getId).collect(Collectors.toList());
+
+            Assessment assessment = assessmentRepository.findById(assessmentId)
+                    .orElseThrow(() -> new TeacherConsoleException(404, "Assessment not found"));
+
+            SchoolClass schoolClass = schoolClassRepository.findById(classId)
+                    .orElseThrow(() -> new TeacherConsoleException(404, "School class not found"));
+
+            // Verification check: must be Class Teacher of this class OR teach any subject in this class
+            boolean isClassTeacher = schoolClass.getClassTeacher() != null && teacherIds.contains(schoolClass.getClassTeacher().getId());
+            boolean isSubjectTeacher = false;
+            List<ClassSectionSubject> cssList = getActiveSubjectsForClass(classId);
+            for (ClassSectionSubject css : cssList) {
+                if (isTeacherAssignedToCss(teacherIds, css)) {
+                    isSubjectTeacher = true;
+                    break;
+                }
+            }
+
+            if (!isClassTeacher && !isSubjectTeacher && user.getRole() != Role.Admin) {
+                throw new TeacherConsoleException(403, "Access Denied: You are not authorized to view the timetable schedule for this class.");
+            }
+
+            // Fetch timetable assessment mappings matching assessment and class
+            List<MapTimetableAssessment> timetableList = mapTimetableAssessmentRepository.findByAssessmentIdAndIsDeletedFalse(assessmentId).stream()
+                    .filter(mta -> mta.getSchoolClass() != null && mta.getSchoolClass().getId().equals(classId))
+                    .collect(Collectors.toList());
+
+            List<AssessmentTimetableSlotDto> scheduleSlots = new ArrayList<>();
+            java.time.format.DateTimeFormatter dateFormatter = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd");
+            java.time.format.DateTimeFormatter timeFormatter = java.time.format.DateTimeFormatter.ofPattern("hh:mm a");
+
+            for (MapTimetableAssessment mta : timetableList) {
+                String dateStr = "";
+                String dayStr = "";
+                String timeSlotStr = "";
+
+                if (mta.getFromTimestamp() != null) {
+                    java.time.Instant instant = java.time.Instant.ofEpochMilli(mta.getFromTimestamp());
+                    java.time.ZonedDateTime zdt = instant.atZone(java.time.ZoneId.systemDefault());
+                    dateStr = zdt.toLocalDate().format(dateFormatter);
+                    dayStr = zdt.getDayOfWeek().name();
+                    if (dayStr.length() > 0) {
+                        dayStr = dayStr.substring(0, 1).toUpperCase() + dayStr.substring(1).toLowerCase();
+                    }
+
+                    if (mta.getToTimestamp() != null) {
+                        java.time.ZonedDateTime zdtTo = java.time.Instant.ofEpochMilli(mta.getToTimestamp()).atZone(java.time.ZoneId.systemDefault());
+                        timeSlotStr = zdt.toLocalTime().format(timeFormatter) + " - " + zdtTo.toLocalTime().format(timeFormatter);
+                    }
+                }
+
+                String subjectName = mta.getClassSectionSubject() != null && mta.getClassSectionSubject().getSubject() != null ?
+                        mta.getClassSectionSubject().getSubject().getSubjectName() : "N/A";
+
+                scheduleSlots.add(new AssessmentTimetableSlotDto(
+                        dateStr,
+                        dayStr,
+                        subjectName,
+                        timeSlotStr,
+                        assessment.getMaxMarks()
+                ));
+            }
+
+            // Deduce Type
+            String title = assessment.getAssessmentName();
+            String type = "Formative Exam";
+            if (title != null) {
+                String lower = title.toLowerCase();
+                if (lower.contains("mid") || lower.contains("final") || lower.contains("annual") || lower.contains("summative")) {
+                    type = "Summative Exam";
+                } else if (lower.contains("unit test")) {
+                    type = "Unit Test";
+                } else if (lower.contains("formative") || lower.contains("quiz")) {
+                    type = "Quiz";
+                }
+            }
+
+            // Deduce Status
+            long now = System.currentTimeMillis();
+            String status = "Active";
+            if (assessment.getStartDate() != null && java.time.LocalDate.now().isBefore(assessment.getStartDate())) {
+                status = "Upcoming";
+            } else if (assessment.getEndDate() != null && java.time.LocalDate.now().isAfter(assessment.getEndDate())) {
+                status = "Completed";
+            }
+
+            String ayName = formatAcademicYear(assessment.getAcademicYear());
+
+            TeacherConsoleAssessmentTimetableResponseDto responseDto = new TeacherConsoleAssessmentTimetableResponseDto(
+                    title,
+                    schoolClass.getName(),
+                    ayName,
+                    type,
+                    status,
+                    scheduleSlots
+            );
+
+            return new ApiResponse(200, responseDto);
+        } catch (TeacherConsoleException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new TeacherConsoleException(500, "Error fetching assessment timetable: " + ex.getMessage());
         }
     }
 }

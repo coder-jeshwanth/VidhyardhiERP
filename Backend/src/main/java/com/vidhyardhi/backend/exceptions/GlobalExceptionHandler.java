@@ -31,6 +31,12 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(response, HttpStatus.valueOf(ex.getStatusCode()));
     }
 
+    @ExceptionHandler(TeacherConsoleException.class)
+    public ResponseEntity<ApiResponse> handleTeacherConsoleException(TeacherConsoleException ex) {
+        ApiResponse response = new ApiResponse(ex.getStatusCode(), ex.getMessage());
+        return new ResponseEntity<>(response, HttpStatus.valueOf(ex.getStatusCode()));
+    }
+
     @ExceptionHandler(org.springframework.web.bind.MissingServletRequestParameterException.class)
     public ResponseEntity<ApiResponse> handleMissingParams(org.springframework.web.bind.MissingServletRequestParameterException ex) {
         String errorMessage = "Required parameter '" + ex.getParameterName() + "' is missing";

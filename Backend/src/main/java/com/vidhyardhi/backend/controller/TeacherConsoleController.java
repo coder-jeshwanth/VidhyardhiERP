@@ -1,16 +1,27 @@
 package com.vidhyardhi.backend.controller;
 
-import com.vidhyardhi.backend.dto.ApiResponse;
-import com.vidhyardhi.backend.dto.AttendanceRequest;
-import com.vidhyardhi.backend.dto.UpdateStudentAttendanceRequest;
-import com.vidhyardhi.backend.service.TeacherConsoleService;
-import com.vidhyardhi.backend.service.AttendanceService;
+import java.time.LocalDate;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
-import java.time.LocalDate;
+import com.vidhyardhi.backend.dto.ApiResponse;
+import com.vidhyardhi.backend.dto.AttendanceRequest;
+import com.vidhyardhi.backend.dto.TeacherConsoleSaveMarksRequest;
+import com.vidhyardhi.backend.dto.UpdateStudentAttendanceRequest;
+import com.vidhyardhi.backend.service.AttendanceService;
+import com.vidhyardhi.backend.service.TeacherConsoleService;
 
 @RestController
 @RequestMapping("/api/v1/teacher/console")
@@ -69,7 +80,7 @@ public class TeacherConsoleController {
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
 
-    // --- Teacher Console Attendance Endpoints ---
+    // --- Teacher  Attendance Endpoints ---
 
     @PostMapping("/attendance/new")
     public ResponseEntity<ApiResponse> recordAttendance(@RequestBody AttendanceRequest request) {
@@ -116,6 +127,7 @@ public class TeacherConsoleController {
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
 
+//    -----------------------ASSESSMENT-------------------------
     @GetMapping("/assessments")
     public ResponseEntity<ApiResponse> getScheduledAssessments(
             @RequestHeader(value = "Authorization", required = true) String authHeader,
@@ -123,6 +135,63 @@ public class TeacherConsoleController {
             @RequestParam(value = "classId", required = false) Long classId,
             @RequestParam(value = "subjectId", required = false) Long subjectId) {
         ApiResponse response = teacherConsoleService.getAssessments(authHeader, academicYearId, classId, subjectId);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
+//    -------------------------MARKS-----------------------------
+    @GetMapping("/marks")
+    public ResponseEntity<ApiResponse> getStudentMarks(
+            @RequestHeader(value = "Authorization", required = true) String authHeader,
+            @RequestParam("academicYearId") Long academicYearId,
+            @RequestParam("classId") Long classId,
+            @RequestParam("subjectId") Long subjectId,
+            @RequestParam("assessmentId") Long assessmentId) {
+        ApiResponse response = teacherConsoleService.getMarks(authHeader, academicYearId, classId, subjectId, assessmentId);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
+    @PostMapping("/marks/save")
+    public ResponseEntity<ApiResponse> saveStudentMarks(
+            @RequestHeader(value = "Authorization", required = true) String authHeader,
+            @RequestBody TeacherConsoleSaveMarksRequest request) {
+        ApiResponse response = teacherConsoleService.saveMarks(authHeader, request);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
+    // ------------------------ASSIGNMENTS------------------------
+    @GetMapping("/assignments")
+    public ResponseEntity<ApiResponse> getTeacherAssignments(
+            @RequestHeader(value = "Authorization", required = true) String authHeader,
+            @RequestParam("academicYearId") Long academicYearId,
+            @RequestParam(value = "classId", required = false) Long classId,
+            @RequestParam(value = "subjectId", required = false) Long subjectId,
+            @RequestParam(value = "status", required = false) String status) {
+        ApiResponse response = teacherConsoleService.getAssignments(authHeader, academicYearId, classId, subjectId, status);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
+    @PostMapping("/assignments/new")
+    public ResponseEntity<ApiResponse> createTeacherAssignment(
+            @RequestHeader(value = "Authorization", required = true) String authHeader,
+            @RequestBody com.vidhyardhi.backend.dto.AssignmentRequest request) {
+        ApiResponse response = teacherConsoleService.createAssignment(authHeader, request);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
+    @PutMapping("/assignments/id/{id}")
+    public ResponseEntity<ApiResponse> updateTeacherAssignment(
+            @RequestHeader(value = "Authorization", required = true) String authHeader,
+            @PathVariable("id") Long assignmentId,
+            @RequestBody com.vidhyardhi.backend.dto.UpdateAssignmentRequest request) {
+        ApiResponse response = teacherConsoleService.updateAssignment(authHeader, assignmentId, request);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
+    @DeleteMapping("/assignments/id/{id}")
+    public ResponseEntity<ApiResponse> deleteTeacherAssignment(
+            @RequestHeader(value = "Authorization", required = true) String authHeader,
+            @PathVariable("id") Long assignmentId) {
+        ApiResponse response = teacherConsoleService.deleteAssignment(authHeader, assignmentId);
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
 }

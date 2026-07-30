@@ -17,4 +17,8 @@ public interface StudentAssignmentRepository extends JpaRepository<StudentAssign
     long countByAssignmentIdAndStatus(Long assignmentId, String status);
 
     Optional<StudentAssignment> findByAssignmentIdAndStudentId(Long assignmentId, Long studentId);
+
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.data.jpa.repository.Query("DELETE FROM StudentAssignment sa WHERE sa.assignment.id = :assignmentId")
+    void deleteByAssignmentId(@org.springframework.data.repository.query.Param("assignmentId") Long assignmentId);
 }

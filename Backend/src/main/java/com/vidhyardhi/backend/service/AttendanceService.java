@@ -163,7 +163,7 @@ public class AttendanceService {
         if (request.getRecords() != null) {
             for (AttendanceRequest.StudentAttendanceRecord record : request.getRecords()) {
                 Student student = studentRepository.findById(record.getStudentId())
-                        .orElseThrow(() -> new AttendanceException(404, "Student not found with ID: " + record.getStudentId()));
+                        .orElseThrow(() -> new AttendanceException(404, "Student not found "));
 
                 // Validate student belongs to class
                 if (student.getSchoolClass() == null || !student.getSchoolClass().getId().equals(schoolClass.getId())) {

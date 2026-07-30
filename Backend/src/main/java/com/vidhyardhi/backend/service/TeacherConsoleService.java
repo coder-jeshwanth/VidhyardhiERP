@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.*;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.stream.Collectors;
 
 @Service
@@ -46,6 +47,30 @@ public class TeacherConsoleService {
 
     @Autowired
     private MapTimetableAssessmentRepository mapTimetableAssessmentRepository;
+
+    @Autowired
+    private MapAssessmentMarksRepository mapAssessmentMarksRepository;
+
+    @Autowired
+    private LogMapAssessmentMarksRepository logMapAssessmentMarksRepository;
+
+    @Autowired
+    private AssessmentRepository assessmentRepository;
+
+    @Autowired
+    private GradeRepository gradeRepository;
+
+    @Autowired
+    private AssignmentRepository assignmentRepository;
+
+    @Autowired
+    private StudentAssignmentRepository studentAssignmentRepository;
+
+    @Autowired
+    private AcademicYearRepository academicYearRepository;
+
+    @Autowired
+    private SubjectRepository subjectRepository;
 
     public User verifyTeacherAndGetUser(String authHeader) {
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
@@ -818,5 +843,568 @@ public class TeacherConsoleService {
             return fromDate.toString();
         }
         return fromDate.toString() + " to " + toDate.toString();
+    }
+
+    public ApiResponse getMarks(String authHeader, Long academicYearId, Long classId, Long subjectId, Long assessmentId) {
+        try {
+            User user = verifyTeacherAndGetUser(authHeader);
+            List<Teacher> teachers = teacherRepository.findAllByUserIdOrId(user.getId()).stream()
+                    .filter(t -> t.getUser() != null && t.getUser().getId().equals(user.getId()))
+                    .collect(Collectors.toList());
+            List<Long> teacherIds = teachers.stream().map(Teacher::getId).collect(Collectors.toList());
+
+            SchoolClass schoolClass = schoolClassRepository.findById(classId)
+                    .orElseThrow(() -> new TeacherConsoleException(404, "School class not found"));
+
+            Assessment assessment = assessmentRepository.findById(assessmentId)
+                    .orElseThrow(() -> new TeacherConsoleException(404, "Assessment not found"));
+
+            // Get active mappings for this subject and class
+            List<ClassSectionSubject> cssList = getActiveSubjectsForClass(classId).stream()
+                    .filter(css -> css.getSubject() != null && css.getSubject().getId().equals(subjectId))
+                    .collect(Collectors.toList());
+            if (cssList.isEmpty()) {
+                throw new TeacherConsoleException(400, "The specified class is not mapped to the specified subject.");
+            }
+
+            boolean isClassTeacher = schoolClass.getClassTeacher() != null && teacherIds.contains(schoolClass.getClassTeacher().getId());
+            boolean isSubjectTeacher = false;
+            ClassSectionSubject css = cssList.get(0);
+            for (ClassSectionSubject c : cssList) {
+                if (isTeacherAssignedToCss(teacherIds, c)) {
+                    isSubjectTeacher = true;
+                    css = c;
+                    break;
+                }
+            }
+
+            // Verify Authorization: must be class teacher or subject teacher of this class/subject
+            if (!isClassTeacher && !isSubjectTeacher) {
+                throw new TeacherConsoleException(403, "Access Denied: You are not authorized to view the marks for this class and subject.");
+            }
+
+            boolean isEditable = isSubjectTeacher || user.getRole() == Role.Admin;
+
+            List<Student> students = studentRepository.findAllBySchoolClassId(classId);
+            int totalStudents = students.size();
+
+            // Load existing marks
+            List<MapAssessmentMarks> existingMarks = mapAssessmentMarksRepository.findByFilters(null, assessmentId, classId, subjectId);
+            Map<Long, MapAssessmentMarks> marksMap = new HashMap<>();
+            for (MapAssessmentMarks m : existingMarks) {
+                if (m.getStudent() != null) {
+                    marksMap.put(m.getStudent().getId(), m);
+                }
+            }
+
+            // Load grades
+            List<Grade> grades = gradeRepository.findByAssessmentId(assessmentId);
+
+            List<StudentMarkRowDto> rowDtos = new ArrayList<>();
+            int evaluatedCount = 0;
+            double totalObtained = 0.0;
+            int maxMarks = assessment.getMaxMarks() != null ? assessment.getMaxMarks() : 100;
+
+            for (Student s : students) {
+                User sUser = s.getUser();
+                String name = sUser != null ? ((sUser.getFirstName() != null ? sUser.getFirstName() : "") + " " + 
+                                               (sUser.getLastName() != null ? sUser.getLastName() : "")).trim() : "None";
+                
+                MapAssessmentMarks m = marksMap.get(s.getId());
+                Double obtained = m != null ? m.getObtainedMarks() : null;
+                String gradeName = "-";
+
+                if (obtained != null) {
+                    evaluatedCount++;
+                    totalObtained += obtained;
+
+                    // Calculate grade dynamically
+                    double percentage = (obtained / maxMarks) * 100.0;
+                    for (Grade g : grades) {
+                        if (g.getFromNum() != null && g.getToNum() != null &&
+                            percentage >= g.getFromNum() && percentage <= g.getToNum()) {
+                            gradeName = g.getGradeName();
+                            break;
+                        }
+                    }
+                }
+
+                rowDtos.add(new StudentMarkRowDto(
+                        s.getId(),
+                        s.getRollNo(),
+                        name,
+                        obtained,
+                        gradeName
+                ));
+            }
+
+            String averageScore = "N/A";
+            if (evaluatedCount > 0) {
+                double avgPct = (totalObtained / (evaluatedCount * maxMarks)) * 100.0;
+                averageScore = Math.round(avgPct) + "%";
+            }
+            String evaluatedStr = evaluatedCount + " / " + totalStudents;
+
+            TeacherConsoleMarksResponseDto responseDto = new TeacherConsoleMarksResponseDto(
+                    totalStudents,
+                    evaluatedStr,
+                    averageScore,
+                    maxMarks,
+                    isEditable,
+                    rowDtos
+            );
+
+            return new ApiResponse(200, responseDto);
+        } catch (TeacherConsoleException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new TeacherConsoleException(500, "Error fetching student marks: " + ex.getMessage());
+        }
+    }
+
+    @org.springframework.transaction.annotation.Transactional
+    public ApiResponse saveMarks(String authHeader, TeacherConsoleSaveMarksRequest request) {
+        try {
+            User user = verifyTeacherAndGetUser(authHeader);
+            List<Teacher> teachers = teacherRepository.findAllByUserIdOrId(user.getId()).stream()
+                    .filter(t -> t.getUser() != null && t.getUser().getId().equals(user.getId()))
+                    .collect(Collectors.toList());
+            List<Long> teacherIds = teachers.stream().map(Teacher::getId).collect(Collectors.toList());
+
+            SchoolClass schoolClass = schoolClassRepository.findById(request.getClassId())
+                    .orElseThrow(() -> new TeacherConsoleException(404, "School class not found"));
+
+            Assessment assessment = assessmentRepository.findById(request.getAssessmentId())
+                    .orElseThrow(() -> new TeacherConsoleException(404, "Assessment not found"));
+
+            // Get active mappings for this subject and class
+            List<ClassSectionSubject> cssList = getActiveSubjectsForClass(request.getClassId()).stream()
+                    .filter(css -> css.getSubject() != null && css.getSubject().getId().equals(request.getSubjectId()))
+                    .collect(Collectors.toList());
+            if (cssList.isEmpty()) {
+                throw new TeacherConsoleException(400, "The specified class is not mapped to the specified subject.");
+            }
+
+            boolean isSubjectTeacher = false;
+            ClassSectionSubject css = cssList.get(0);
+            for (ClassSectionSubject c : cssList) {
+                if (isTeacherAssignedToCss(teacherIds, c)) {
+                    isSubjectTeacher = true;
+                    css = c;
+                    break;
+                }
+            }
+
+            // Write access is strictly restricted to Subject Teacher (or Admin)
+            if (!isSubjectTeacher && user.getRole() != Role.Admin) {
+                throw new TeacherConsoleException(403, "Access Denied: You are not the assigned Subject Teacher for this class and subject. You cannot record or modify marks.");
+            }
+
+            if (request.getRecords() != null) {
+                for (TeacherConsoleSaveMarksRequest.Record rec : request.getRecords()) {
+                    Student student = studentRepository.findById(rec.getStudentId())
+                            .orElseThrow(() -> new TeacherConsoleException(404, "Student not found" ));
+
+                    // Verify student belongs to class
+                    if (student.getSchoolClass() == null || !student.getSchoolClass().getId().equals(request.getClassId())) {
+                        throw new TeacherConsoleException(400, "Student with ID " + student.getId() + " does not belong to the class");
+                    }
+
+                    Optional<MapAssessmentMarks> optMark = mapAssessmentMarksRepository
+                            .findByAssessmentIdAndSchoolClassIdAndStudentIdAndClassSectionSubjectId(
+                                    request.getAssessmentId(),
+                                    request.getClassId(),
+                                    student.getId(),
+                                    css.getId()
+                            );
+
+                    MapAssessmentMarks mark;
+                    if (optMark.isPresent()) {
+                        mark = optMark.get();
+                        mark.setObtainedMarks(rec.getObtainedMarks());
+                    } else {
+                        mark = new MapAssessmentMarks(
+                                assessment,
+                                schoolClass,
+                                student,
+                                css,
+                                rec.getObtainedMarks()
+                        );
+                    }
+                    mark = mapAssessmentMarksRepository.save(mark);
+
+                    // Log the update
+                    LogMapAssessmentMarks log = new LogMapAssessmentMarks(mark, user, LocalDateTime.now());
+                    logMapAssessmentMarksRepository.save(log);
+                }
+            }
+
+            return new ApiResponse(200, "Marks saved successfully");
+        } catch (TeacherConsoleException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new TeacherConsoleException(500, "Error saving student marks: " + ex.getMessage());
+        }
+    }
+
+    public ApiResponse getAssignments(String authHeader, Long academicYearId, Long classId, Long subjectId, String status) {
+        try {
+            if (academicYearId == null) {
+                throw new TeacherConsoleException(400, "Academic year ID is compulsory.");
+            }
+
+            User user = verifyTeacherAndGetUser(authHeader);
+            List<AssignmentResponseDto> dtos = new ArrayList<>();
+            int activeCount = 0;
+            int completedCount = 0;
+            LocalDate today = LocalDate.now();
+
+            if (user.getRole() == Role.Admin) {
+                List<Assignment> assignments = assignmentRepository.findByFilters(academicYearId, classId, subjectId, null);
+                for (Assignment a : assignments) {
+                    SchoolClass sc = a.getSchoolClass();
+                    Subject subject = a.getSubject();
+                    if (sc == null || subject == null) continue;
+
+                    long totalStudents = studentRepository.findAllBySchoolClassId(sc.getId()).size();
+                    long submittedCount = studentAssignmentRepository.countByAssignmentIdAndStatus(a.getId(), "Submitted");
+                    double percentage = totalStudents > 0 ? ((double) submittedCount / totalStudents) * 100 : 0.0;
+                    percentage = Math.round(percentage * 10.0) / 10.0;
+
+                    String assignmentStatus = "Active";
+                    if (totalStudents > 0 && submittedCount == totalStudents) {
+                        assignmentStatus = "Completed";
+                    } else if (today.isAfter(a.getDueDate())) {
+                        assignmentStatus = "Overdue";
+                    }
+
+                    if ("Completed".equals(assignmentStatus)) {
+                        completedCount++;
+                    } else if ("Active".equals(assignmentStatus)) {
+                        activeCount++;
+                    }
+
+                    if (status != null && !status.isEmpty() && !"All Status".equalsIgnoreCase(status)) {
+                        if (!assignmentStatus.equalsIgnoreCase(status)) {
+                            continue;
+                        }
+                    }
+
+                    String creatorName = "";
+                    if (a.getTeacher() != null && a.getTeacher().getUser() != null) {
+                        User u = a.getTeacher().getUser();
+                        creatorName = ((u.getFirstName() != null ? u.getFirstName() : "") + " " + (u.getLastName() != null ? u.getLastName() : "")).trim();
+                    }
+
+                    AssignmentResponseDto dto = new AssignmentResponseDto(
+                            a.getId(),
+                            a.getTitle(),
+                            sc.getName(),
+                            subject.getSubjectName(),
+                            creatorName,
+                            a.getDueDate(),
+                            submittedCount,
+                            totalStudents,
+                            percentage,
+                            assignmentStatus
+                    );
+                    dto.setTeacherId(a.getTeacher() != null ? a.getTeacher().getId() : null);
+                    dto.setSchoolClassId(sc.getId());
+                    dto.setSubjectId(subject.getId());
+                    dto.setIsAccepting(a.getIsAccepting());
+                    dto.setIsEditable(true);
+
+                    dtos.add(dto);
+                }
+            } else {
+                List<Teacher> teachers = teacherRepository.findAllByUserIdOrId(user.getId()).stream()
+                        .filter(t -> t.getUser() != null && t.getUser().getId().equals(user.getId()))
+                        .collect(Collectors.toList());
+                List<Long> teacherIds = teachers.stream().map(Teacher::getId).collect(Collectors.toList());
+
+                List<Assignment> assignments = assignmentRepository.findByFilters(academicYearId, classId, subjectId, null);
+
+                for (Assignment a : assignments) {
+                    SchoolClass sc = a.getSchoolClass();
+                    Subject subject = a.getSubject();
+                    if (sc == null || subject == null) continue;
+
+                    // Authorization check: must be Class Teacher of the class, OR teach this subject in this class, OR be the creator
+                    boolean isClassTeacher = sc.getClassTeacher() != null && teacherIds.contains(sc.getClassTeacher().getId());
+
+                    // Check if teacher teaches this subject in this class
+                    List<ClassSectionSubject> cssList = getActiveSubjectsForClass(sc.getId()).stream()
+                            .filter(css -> css.getSubject() != null && css.getSubject().getId().equals(subject.getId()))
+                            .collect(Collectors.toList());
+                    boolean isSubjectTeacher = false;
+                    for (ClassSectionSubject css : cssList) {
+                        if (isTeacherAssignedToCss(teacherIds, css)) {
+                            isSubjectTeacher = true;
+                            break;
+                        }
+                    }
+
+                    boolean isCreator = a.getTeacher() != null && teacherIds.contains(a.getTeacher().getId());
+
+                    if (!isClassTeacher && !isSubjectTeacher && !isCreator) {
+                        continue; // Not authorized to view
+                    }
+
+                    long totalStudents = studentRepository.findAllBySchoolClassId(sc.getId()).size();
+                    long submittedCount = studentAssignmentRepository.countByAssignmentIdAndStatus(a.getId(), "Submitted");
+                    double percentage = totalStudents > 0 ? ((double) submittedCount / totalStudents) * 100 : 0.0;
+                    percentage = Math.round(percentage * 10.0) / 10.0;
+
+                    String assignmentStatus = "Active";
+                    if (totalStudents > 0 && submittedCount == totalStudents) {
+                        assignmentStatus = "Completed";
+                    } else if (today.isAfter(a.getDueDate())) {
+                        assignmentStatus = "Overdue";
+                    }
+
+                    if ("Completed".equals(assignmentStatus)) {
+                        completedCount++;
+                    } else if ("Active".equals(assignmentStatus)) {
+                        activeCount++;
+                    }
+
+                    if (status != null && !status.isEmpty() && !"All Status".equalsIgnoreCase(status)) {
+                        if (!assignmentStatus.equalsIgnoreCase(status)) {
+                            continue;
+                        }
+                    }
+
+                    String creatorName = "";
+                    if (a.getTeacher() != null && a.getTeacher().getUser() != null) {
+                        User u = a.getTeacher().getUser();
+                        creatorName = ((u.getFirstName() != null ? u.getFirstName() : "") + " " + (u.getLastName() != null ? u.getLastName() : "")).trim();
+                    }
+
+                    // Edit/delete permission check: creator or assigned subject teacher of this subject in this class
+                    boolean isEditable = isSubjectTeacher || isCreator;
+
+                    AssignmentResponseDto dto = new AssignmentResponseDto(
+                            a.getId(),
+                            a.getTitle(),
+                            sc.getName(),
+                            subject.getSubjectName(),
+                            creatorName,
+                            a.getDueDate(),
+                            submittedCount,
+                            totalStudents,
+                            percentage,
+                            assignmentStatus
+                    );
+                    dto.setTeacherId(a.getTeacher() != null ? a.getTeacher().getId() : null);
+                    dto.setSchoolClassId(sc.getId());
+                    dto.setSubjectId(subject.getId());
+                    dto.setIsAccepting(a.getIsAccepting());
+                    dto.setIsEditable(isEditable);
+
+                    dtos.add(dto);
+                }
+            }
+
+            AssignmentOverviewDto overview = new AssignmentOverviewDto(
+                    dtos.size(),
+                    activeCount,
+                    completedCount,
+                    dtos
+            );
+            return new ApiResponse(200, overview);
+        } catch (TeacherConsoleException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new TeacherConsoleException(500, "Error fetching assignments: " + ex.getMessage());
+        }
+    }
+
+    @org.springframework.transaction.annotation.Transactional
+    public ApiResponse createAssignment(String authHeader, AssignmentRequest request) {
+        try {
+            if (request.getTitle() == null || request.getTitle().trim().isEmpty()) {
+                throw new TeacherConsoleException(400, "Assignment title is required");
+            }
+            if (request.getAcademicYearId() == null) {
+                throw new TeacherConsoleException(400, "Academic year ID is compulsory.");
+            }
+            if (request.getClassSectionsSubjectsId() == null) {
+                throw new TeacherConsoleException(400, "Class Sections Subjects ID is required");
+            }
+            if (request.getDueDate() == null) {
+                throw new TeacherConsoleException(400, "Due date is required");
+            }
+
+            User user = verifyTeacherAndGetUser(authHeader);
+
+            ClassSectionSubject css = classSectionSubjectRepository.findById(request.getClassSectionsSubjectsId())
+                    .orElseThrow(() -> new TeacherConsoleException(404, "Class Section Subject mapping not found"));
+
+            SchoolClass schoolClass = css.getSchoolClass();
+            Subject subject = css.getSubject();
+            if (schoolClass == null || subject == null) {
+                throw new TeacherConsoleException(404, "Class or subject association not found");
+            }
+
+            Teacher creator = null;
+
+            if (user.getRole() == Role.Admin) {
+                creator = css.getTeacher();
+                if (creator == null) {
+                    List<TeacherSubjectMapping> mappings = teacherSubjectMappingRepository.findAll().stream()
+                            .filter(m -> m.getClassSectionSubject() != null && m.getClassSectionSubject().getId().equals(css.getId()))
+                            .collect(Collectors.toList());
+                    if (!mappings.isEmpty()) {
+                        creator = mappings.get(0).getTeacher();
+                    }
+                }
+                if (creator == null) {
+                    throw new TeacherConsoleException(400, "No teacher is assigned to this Class Section Subject. Admin cannot create the assignment without a mapped teacher.");
+                }
+            } else {
+                List<Teacher> teachers = teacherRepository.findAllByUserIdOrId(user.getId()).stream()
+                        .filter(t -> t.getUser() != null && t.getUser().getId().equals(user.getId()))
+                        .collect(Collectors.toList());
+                List<Long> teacherIds = teachers.stream().map(Teacher::getId).collect(Collectors.toList());
+
+                // Must teach the subject in this class
+                if (!isTeacherAssignedToCss(teacherIds, css)) {
+                    throw new TeacherConsoleException(403, "Access Denied: You are not assigned to teach this class and subject. You cannot create assignments.");
+                }
+
+                for (Teacher t : teachers) {
+                    if (css.getTeacher() != null && css.getTeacher().getId().equals(t.getId())) {
+                        creator = css.getTeacher();
+                        break;
+                    }
+                }
+                if (creator == null) {
+                    creator = teachers.get(0);
+                }
+            }
+
+            AcademicYear academicYear = academicYearRepository.findById(request.getAcademicYearId())
+                    .orElseThrow(() -> new TeacherConsoleException(404, "Academic year not found"));
+
+            Assignment assignment = new Assignment(
+                    request.getTitle().trim(),
+                    academicYear,
+                    schoolClass,
+                    subject,
+                    creator,
+                    request.getDueDate()
+            );
+
+            assignment = assignmentRepository.save(assignment);
+
+            // Fetch all active students in the class
+            List<Student> classStudents = studentRepository.findAllBySchoolClassId(schoolClass.getId());
+
+            for (Student student : classStudents) {
+                StudentAssignment studentAssignment = new StudentAssignment(
+                        assignment,
+                        student,
+                        "Pending"
+                );
+                studentAssignmentRepository.save(studentAssignment);
+            }
+
+            return new ApiResponse(200, "Assignment created successfully");
+        } catch (TeacherConsoleException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new TeacherConsoleException(500, "Error creating assignment: " + ex.getMessage());
+        }
+    }
+
+    @org.springframework.transaction.annotation.Transactional
+    public ApiResponse updateAssignment(String authHeader, Long assignmentId, UpdateAssignmentRequest request) {
+        try {
+            User user = verifyTeacherAndGetUser(authHeader);
+            Assignment assignment = assignmentRepository.findById(assignmentId)
+                    .orElseThrow(() -> new TeacherConsoleException(404, "Assignment not found"));
+
+            if (user.getRole() != Role.Admin) {
+                List<Teacher> teachers = teacherRepository.findAllByUserIdOrId(user.getId()).stream()
+                        .filter(t -> t.getUser() != null && t.getUser().getId().equals(user.getId()))
+                        .collect(Collectors.toList());
+                List<Long> teacherIds = teachers.stream().map(Teacher::getId).collect(Collectors.toList());
+
+                List<ClassSectionSubject> cssList = getActiveSubjectsForClass(assignment.getSchoolClass().getId()).stream()
+                        .filter(css -> css.getSubject() != null && css.getSubject().getId().equals(assignment.getSubject().getId()))
+                        .collect(Collectors.toList());
+                boolean isSubjectTeacher = false;
+                for (ClassSectionSubject css : cssList) {
+                    if (isTeacherAssignedToCss(teacherIds, css)) {
+                        isSubjectTeacher = true;
+                        break;
+                    }
+                }
+                boolean isCreator = assignment.getTeacher() != null && teacherIds.contains(assignment.getTeacher().getId());
+
+                if (!isSubjectTeacher && !isCreator) {
+                    throw new TeacherConsoleException(403, "Access Denied: You cannot update assignments for a subject you do not teach.");
+                }
+            }
+
+            if (request.getTitle() != null && !request.getTitle().trim().isEmpty()) {
+                assignment.setTitle(request.getTitle().trim());
+            }
+            if (request.getDueDate() != null) {
+                assignment.setDueDate(request.getDueDate());
+            }
+            if (request.getIsAccepting() != null) {
+                assignment.setIsAccepting(request.getIsAccepting());
+            }
+
+            assignmentRepository.save(assignment);
+            return new ApiResponse(200, "Assignment updated successfully");
+        } catch (TeacherConsoleException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new TeacherConsoleException(500, "Error updating assignment: " + ex.getMessage());
+        }
+    }
+
+    @org.springframework.transaction.annotation.Transactional
+    public ApiResponse deleteAssignment(String authHeader, Long assignmentId) {
+        try {
+            User user = verifyTeacherAndGetUser(authHeader);
+            Assignment assignment = assignmentRepository.findById(assignmentId)
+                    .orElseThrow(() -> new TeacherConsoleException(404, "Assignment not found"));
+
+            if (user.getRole() != Role.Admin) {
+                List<Teacher> teachers = teacherRepository.findAllByUserIdOrId(user.getId()).stream()
+                        .filter(t -> t.getUser() != null && t.getUser().getId().equals(user.getId()))
+                        .collect(Collectors.toList());
+                List<Long> teacherIds = teachers.stream().map(Teacher::getId).collect(Collectors.toList());
+
+                List<ClassSectionSubject> cssList = getActiveSubjectsForClass(assignment.getSchoolClass().getId()).stream()
+                        .filter(css -> css.getSubject() != null && css.getSubject().getId().equals(assignment.getSubject().getId()))
+                        .collect(Collectors.toList());
+                boolean isSubjectTeacher = false;
+                for (ClassSectionSubject css : cssList) {
+                    if (isTeacherAssignedToCss(teacherIds, css)) {
+                        isSubjectTeacher = true;
+                        break;
+                    }
+                }
+                boolean isCreator = assignment.getTeacher() != null && teacherIds.contains(assignment.getTeacher().getId());
+
+                if (!isSubjectTeacher && !isCreator) {
+                    throw new TeacherConsoleException(403, "Access Denied: You cannot delete assignments for a subject you do not teach.");
+                }
+            }
+
+            // Hard Delete in database
+            studentAssignmentRepository.deleteByAssignmentId(assignment.getId());
+            assignmentRepository.delete(assignment);
+
+            return new ApiResponse(200, "Assignment deleted successfully");
+        } catch (TeacherConsoleException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new TeacherConsoleException(500, "Error deleting assignment: " + ex.getMessage());
+        }
     }
 }

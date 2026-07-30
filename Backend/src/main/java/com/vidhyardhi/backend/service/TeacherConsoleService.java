@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
+import java.time.LocalDate;
 import java.util.stream.Collectors;
 
 @Service
@@ -42,6 +43,9 @@ public class TeacherConsoleService {
 
     @Autowired
     private ParentRepository parentRepository;
+
+    @Autowired
+    private MapTimetableAssessmentRepository mapTimetableAssessmentRepository;
 
     public User verifyTeacherAndGetUser(String authHeader) {
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
@@ -699,5 +703,120 @@ public class TeacherConsoleService {
         } catch (Exception ex) {
             throw new TeacherConsoleException(500, "Error fetching student details: " + ex.getMessage());
         }
+    }
+
+    public ApiResponse getAssessments(String authHeader, Long academicYearId, Long classId, Long subjectId) {
+        try {
+            User user = verifyTeacherAndGetUser(authHeader);
+            List<Teacher> teachers = teacherRepository.findAllByUserIdOrId(user.getId()).stream()
+                    .filter(t -> t.getUser() != null && t.getUser().getId().equals(user.getId()))
+                    .collect(Collectors.toList());
+            List<Long> teacherIds = teachers.stream().map(Teacher::getId).collect(Collectors.toList());
+
+            List<MapTimetableAssessment> allTimetableAssessments = mapTimetableAssessmentRepository.findAll();
+            List<AssessmentRowDto> rows = new ArrayList<>();
+
+            int totalScheduled = 0;
+            int upcomingExams = 0;
+            int completedAssessments = 0;
+
+            for (MapTimetableAssessment mta : allTimetableAssessments) {
+                // 1. Skip deleted
+                if (Boolean.TRUE.equals(mta.getIsDeleted())) continue;
+                if (mta.getAssessment() == null || Boolean.TRUE.equals(mta.getAssessment().getIsDeleted())) continue;
+
+                SchoolClass sc = mta.getSchoolClass();
+                ClassSectionSubject css = mta.getClassSectionSubject();
+                if (sc == null || css == null) continue;
+
+                // 2. Filter by academicYearId
+                if (academicYearId != null) {
+                    if (mta.getAssessment().getAcademicYear() == null || !mta.getAssessment().getAcademicYear().getId().equals(academicYearId)) {
+                        continue;
+                    }
+                }
+
+                // 3. Filter by classId
+                if (classId != null) {
+                    if (!sc.getId().equals(classId)) {
+                        continue;
+                    }
+                }
+
+                // 4. Filter by subjectId
+                if (subjectId != null) {
+                    if (css.getSubject() == null || !css.getSubject().getId().equals(subjectId)) {
+                        continue;
+                    }
+                }
+
+                // 5. Authorization Check: must be Class Teacher of the class OR assigned Subject Teacher of the subject
+                boolean isClassTeacher = sc.getClassTeacher() != null && teacherIds.contains(sc.getClassTeacher().getId());
+                boolean isSubjectTeacher = isTeacherAssignedToCss(teacherIds, css);
+
+                if (!isClassTeacher && !isSubjectTeacher) {
+                    continue;
+                }
+
+                // Calculate Status
+                long now = System.currentTimeMillis();
+                String status = "Active";
+                if (mta.getFromTimestamp() != null && now < mta.getFromTimestamp()) {
+                    status = "Upcoming";
+                    upcomingExams++;
+                } else if (mta.getToTimestamp() != null && now > mta.getToTimestamp()) {
+                    status = "Completed";
+                    completedAssessments++;
+                } else {
+                    status = "Active";
+                }
+                totalScheduled++;
+
+                String title = mta.getAssessment().getAssessmentName();
+                String ayName = formatAcademicYear(mta.getAssessment().getAcademicYear());
+                String className = sc.getName();
+                String subjectName = css.getSubject() != null ? css.getSubject().getSubjectName() : "N/A";
+                String scheduleDate = formatTimestampRange(mta.getFromTimestamp(), mta.getToTimestamp());
+                Integer maxMarks = mta.getAssessment().getMaxMarks();
+
+                rows.add(new AssessmentRowDto(
+                        mta.getId(),
+                        title,
+                        ayName,
+                        className,
+                        subjectName,
+                        scheduleDate,
+                        maxMarks,
+                        status
+                ));
+            }
+
+            // Return response DTO
+            TeacherConsoleAssessmentListResponseDto responseDto = new TeacherConsoleAssessmentListResponseDto(
+                    totalScheduled,
+                    upcomingExams,
+                    completedAssessments,
+                    rows
+            );
+
+            return new ApiResponse(200, responseDto);
+        } catch (TeacherConsoleException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new TeacherConsoleException(500, "Error fetching scheduled assessments: " + ex.getMessage());
+        }
+    }
+
+    private String formatTimestampRange(Long fromMs, Long toMs) {
+        if (fromMs == null) return "N/A";
+        LocalDate fromDate = java.time.Instant.ofEpochMilli(fromMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate();
+        if (toMs == null) {
+            return fromDate.toString();
+        }
+        LocalDate toDate = java.time.Instant.ofEpochMilli(toMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate();
+        if (fromDate.equals(toDate)) {
+            return fromDate.toString();
+        }
+        return fromDate.toString() + " to " + toDate.toString();
     }
 }

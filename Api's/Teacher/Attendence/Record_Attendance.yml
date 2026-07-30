@@ -1,0 +1,44 @@
+info:
+  name: Record Attendance
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: http://localhost:8081/api/v1/teacher/console/attendance/new
+  body:
+    type: json
+    data: |-
+      {
+        "date": "2026-07-30",
+        "school_class_id": 1,
+      //   "class_section_id": 2,
+        "time_period_id": 1,
+        "class_section_subject_id": 2,
+        "records": [
+          {
+            "student_id": 101,
+            "status": true,
+            "remarks": "Present"
+          },
+          {
+            "student_id": 103,
+            "status": "PRESENT",
+            "remarks": ""
+          },
+          {
+            "student_id": 104,
+            "status": "A",
+            "remarks": "Late"
+          }
+        ]
+      }
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJrcmlzaG5hQGdtYWlsLmNvbSIsInJvbGUiOiJUZWFjaGVyIiwiaWF0IjoxNzg1MTU0OTQ5LCJleHAiOjIxMDA1MTQ5NDl9.jTIeRZ9h2W8pHQz9sj7DRXzNu66u20cvbQlJf0rCVOJoC3VHiTjsgOfcJ9u78DHsZD0yMb6GCOLtX78KbiRrjg
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -1,0 +1,26 @@
+info:
+  name: Update Assignment
+  type: http
+  seq: 3
+
+http:
+  method: PUT
+  url: http://localhost:8081/api/v1/teacher/console/assignments/id/6
+  body:
+    type: json
+    data: |-
+      {
+        "title":"book of science write 1 time",
+        "teacher_id":1,
+        "is_accepting":true,
+        "due_date":"2026-08-20"
+      }
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJrcmlzaG5hQGdtYWlsLmNvbSIsInJvbGUiOiJUZWFjaGVyIiwiaWF0IjoxNzg1MTU0OTQ5LCJleHAiOjIxMDA1MTQ5NDl9.jTIeRZ9h2W8pHQz9sj7DRXzNu66u20cvbQlJf0rCVOJoC3VHiTjsgOfcJ9u78DHsZD0yMb6GCOLtX78KbiRrjg
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

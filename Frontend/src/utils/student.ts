@@ -60,4 +60,33 @@ export const deleteStudent = async (id: number | string): Promise<any> => {
   return data;
 };
 
+export const getTeacherStudentsOverview = async (academicYearId?: number | string): Promise<any> => {
+  const query = academicYearId && academicYearId !== 'All' ? `?academicYearId=${academicYearId}` : '';
+  const response = await authenticatedFetch(`/api/v1/teacher/console/students/overview${query}`);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch teacher students overview');
+  }
+  return data.data || data;
+};
+
+export const getTeacherClassRoster = async (classId: number | string): Promise<any> => {
+  const response = await authenticatedFetch(`/api/v1/teacher/console/students/class/${classId}/roster`);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch class roster');
+  }
+  return data.data || data;
+};
+
+export const getTeacherStudentDetails = async (studentId: number | string): Promise<any> => {
+  const response = await authenticatedFetch(`/api/v1/teacher/console/students/${studentId}/details`);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch student details');
+  }
+  return data.data || data;
+};
+
+
 

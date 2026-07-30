@@ -15,7 +15,8 @@ import {
   ArrowLeft,
   Layers,
   TrendingUp,
-  ChevronDown
+  ChevronDown,
+  ShieldCheck
 } from 'lucide-react'
 import { getAllStudents, createStudent, updateStudent, deleteStudent } from '../../utils/student'
 import { getAllClasses, getClassSummaryByAcademicYear } from '../../utils/classesAndSubjects'
@@ -1616,11 +1617,16 @@ export default function ManageStudents() {
                   {(() => {
                     const father = viewingStudent.parent_details?.father || viewingStudent.parents?.find(p => p.relation === 'father')
                     const mother = viewingStudent.parent_details?.mother || viewingStudent.parents?.find(p => p.relation === 'mother')
-                    
+                    const guardian = viewingStudent.parent_details?.guardian || viewingStudent.parents?.find(p => p.relation === 'guardian' || p.relation === 'other')
+
+                    const hasFather = father && father.name && father.name !== 'N/A'
+                    const hasMother = mother && mother.name && mother.name !== 'N/A'
+                    const hasGuardian = guardian && guardian.name && guardian.name !== 'N/A'
+
                     return (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                         {/* Father Info Card */}
-                        {father && father.name ? (
+                        {hasFather ? (
                           <div style={{ background: '#ffffff', padding: '14px', borderRadius: '8px', border: '1px solid #cbd5e1', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
                             <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '14px', marginBottom: '8px' }}>
                               Father: {father.name}
@@ -1633,7 +1639,7 @@ export default function ManageStudents() {
                         ) : null}
 
                         {/* Mother Info Card */}
-                        {mother && mother.name ? (
+                        {hasMother ? (
                           <div style={{ background: '#ffffff', padding: '14px', borderRadius: '8px', border: '1px solid #cbd5e1', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
                             <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '14px', marginBottom: '8px' }}>
                               Mother: {mother.name}
@@ -1645,9 +1651,22 @@ export default function ManageStudents() {
                           </div>
                         ) : null}
 
-                        {(!father || !father.name) && (!mother || !mother.name) && (
+                        {/* Guardian Info Card */}
+                        {hasGuardian ? (
+                          <div style={{ background: '#ffffff', padding: '14px', borderRadius: '8px', border: '1px solid #cbd5e1', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
+                            <div style={{ fontWeight: 700, color: '#5F3568', fontSize: '14px', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                              <ShieldCheck size={16} /> Guardian: {guardian.name}
+                            </div>
+                            <div style={{ fontSize: '13px', color: '#475569', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                              <div><strong>Phone:</strong> {guardian.phone_number || 'N/A'}</div>
+                              <div><strong>Email:</strong> {guardian.email || 'N/A'}</div>
+                            </div>
+                          </div>
+                        ) : null}
+
+                        {!hasFather && !hasMother && !hasGuardian && (
                           <div style={{ padding: '24px', textAlign: 'center', background: '#f8fafc', borderRadius: '8px', color: '#94a3b8', fontSize: '13.5px' }}>
-                            No parent details recorded for this student.
+                            No parent or guardian details recorded for this student.
                           </div>
                         )}
                       </div>

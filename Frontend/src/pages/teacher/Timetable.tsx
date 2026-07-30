@@ -1,247 +1,514 @@
-import { useState } from 'react'
-import { Clock, MapPin, ChevronRight } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { 
+  Clock, 
+  MapPin, 
+  Crown, 
+  Filter, 
+  BookOpen, 
+  Layers,
+  UserCheck,
+  CalendarDays,
+  Loader2,
+  AlertCircle
+} from 'lucide-react'
+
+import { getTeacherAcademicYears } from '../../utils/classesAndSubjects'
+import { 
+  getTeacherConsoleTimetable, 
+  type TeacherConsoleTimetableResponse,
+  type TeacherTimetablePeriod,
+  type TeacherTimetableCell
+} from '../../utils/timetable'
+
+import '../../styles/admin/ManageUsers.css'
 import '../../styles/teacher/Timetable.css'
 
-const classColors: Record<string, string> = {
-  '6-A': 'theme-6a',
-  '7-B': 'theme-7b',
-  '8-A': 'theme-8a',
-  '9-C': 'theme-9c',
-}
-
-const periods = [
-  { id: 'p1', time: '9:00-9:45 AM', name: 'Period 1' },
-  { id: 'p2', time: '9:45-10:30 AM', name: 'Period 2' },
-  { id: 'break1', time: '10:30-10:45 AM', name: 'Break', isBreak: true },
-  { id: 'p3', time: '10:45-11:30 AM', name: 'Period 3' },
-  { id: 'p4', time: '11:30-12:15 PM', name: 'Period 4' },
-  { id: 'lunch', time: '12:15-1:00 PM', name: 'Lunch', isBreak: true },
-  { id: 'p5', time: '1:00-1:45 PM', name: 'Period 5' },
-  { id: 'p6', time: '1:45-2:30 PM', name: 'Period 6' },
-  { id: 'p7', time: '2:30-3:15 PM', name: 'Period 7' }
+const dayColumns = [
+  { key: 'Mon', full: 'Monday' },
+  { key: 'Tue', full: 'Tuesday' },
+  { key: 'Wed', full: 'Wednesday' },
+  { key: 'Thu', full: 'Thursday' },
+  { key: 'Fri', full: 'Friday' },
+  { key: 'Sat', full: 'Saturday' }
 ]
 
-const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-
-// Replicating the exact schedule from the image
-const scheduleData: Record<string, Record<string, { class: string, subject: string, room: string } | null>> = {
-  'Monday': {
-    'p1': { class: '6-A', subject: 'Mathematics', room: 'Room 101' },
-    'p2': { class: '7-B', subject: 'Mathematics', room: 'Room 104' },
-    'p3': { class: '8-A', subject: 'Mathematics', room: 'Room 205' },
-    'p4': null,
-    'p5': { class: '9-C', subject: 'Mathematics', room: 'Room 302' },
-    'p6': null,
-    'p7': null
-  },
-  'Tuesday': {
-    'p1': { class: '8-A', subject: 'Mathematics', room: 'Room 205' },
-    'p2': { class: '9-C', subject: 'Mathematics', room: 'Room 302' },
-    'p3': { class: '6-A', subject: 'Mathematics', room: 'Room 101' },
-    'p4': null,
-    'p5': { class: '7-B', subject: 'Mathematics', room: 'Room 104' },
-    'p6': null,
-    'p7': null
-  },
-  'Wednesday': {
-    'p1': null,
-    'p2': { class: '6-A', subject: 'Mathematics', room: 'Room 101' },
-    'p3': { class: '7-B', subject: 'Mathematics', room: 'Room 104' },
-    'p4': null,
-    'p5': { class: '8-A', subject: 'Mathematics', room: 'Room 205' },
-    'p6': { class: '9-C', subject: 'Mathematics', room: 'Room 302' },
-    'p7': null
-  },
-  'Thursday': {
-    'p1': { class: '7-B', subject: 'Mathematics', room: 'Room 104' },
-    'p2': null,
-    'p3': { class: '9-C', subject: 'Mathematics', room: 'Room 302' },
-    'p4': { class: '8-A', subject: 'Mathematics', room: 'Room 205' },
-    'p5': null,
-    'p6': { class: '6-A', subject: 'Mathematics', room: 'Room 101' },
-    'p7': null
-  },
-  'Friday': {
-    'p1': { class: '9-C', subject: 'Mathematics', room: 'Room 302' },
-    'p2': { class: '6-A', subject: 'Mathematics', room: 'Room 101' },
-    'p3': null,
-    'p4': null,
-    'p5': { class: '7-B', subject: 'Mathematics', room: 'Room 104' },
-    'p6': { class: '8-A', subject: 'Mathematics', room: 'Room 205' },
-    'p7': null
-  },
-  'Saturday': {
-    'p1': { class: '6-A', subject: 'Mathematics', room: 'Room 101' },
-    'p2': { class: '8-A', subject: 'Mathematics', room: 'Room 205' },
-    'p3': null,
-    'p4': null,
-    'p5': null,
-    'p6': null,
-    'p7': null
-  }
+// Theme styling for class badges
+const classThemeMap: Record<string, string> = {
+  'Money Heist 1': 'theme-mh1',
+  'Money Heist 2': 'theme-mh2',
+  'Class 6': 'theme-c6',
+  'Class 7': 'theme-c7'
 }
 
 export default function Timetable() {
+  // Mode Selector: 'teacher' (My Teacher Schedule) vs 'class' (Class Timetable)
+  const [scheduleType, setScheduleType] = useState<'teacher' | 'class'>('teacher')
   const [activeTab, setActiveTab] = useState<'weekly' | 'daily'>('weekly')
 
-  const currentDay = new Date().toLocaleDateString('en-US', { weekday: 'long' })
-  // Force Wednesday if the user is looking at the screenshot's exact state, else use today. 
-  // Let's use today dynamically but fallback to Wednesday if Sunday.
-  const validDay = days.includes(currentDay) ? currentDay : 'Wednesday'
-  const todaySchedule = scheduleData[validDay]
+  const [academicYears, setAcademicYears] = useState<{ id: string | number; title: string }[]>([])
+  const [selectedAcademicYearId, setSelectedAcademicYearId] = useState<string | number>('1')
+
+  const [timetableData, setTimetableData] = useState<TeacherConsoleTimetableResponse | null>(null)
+  const [loading, setLoading] = useState<boolean>(true)
+  const [error, setError] = useState<string | null>(null)
+
+  // Calculate current day short key (Mon, Tue, etc.)
+  const todayDayName = new Date().toLocaleDateString('en-US', { weekday: 'short' }) // e.g. "Mon"
+  const currentDayKey = dayColumns.some(d => d.key === todayDayName) ? todayDayName : 'Wed'
+  const currentDayFull = dayColumns.find(d => d.key === currentDayKey)?.full || 'Wednesday'
+
+  // 1. Initial Load: Fetch Academic Years
+  useEffect(() => {
+    const fetchAYs = async () => {
+      try {
+        const ayRes = await getTeacherAcademicYears()
+        const ayList = Array.isArray(ayRes) ? ayRes : (ayRes.data || [])
+        if (Array.isArray(ayList) && ayList.length > 0) {
+          const mapped = ayList.map((ay: any) => ({
+            id: ay.id,
+            title: ay.academic_year || ay.title || ay.name || `Year ${ay.id}`
+          }))
+          setAcademicYears(mapped)
+          // Default to active year ID
+          if (mapped.length > 0) {
+            setSelectedAcademicYearId(mapped[0].id)
+          }
+        } else {
+          setAcademicYears([{ id: '1', title: '2025 - 2026' }])
+        }
+      } catch (e) {
+        console.warn('Could not fetch academic years for timetable:', e)
+        setAcademicYears([{ id: '1', title: '2025 - 2026' }])
+      }
+    }
+    fetchAYs()
+  }, [])
+
+  // 2. Fetch Timetable Data from Backend whenever academicYearId or scheduleType changes
+  const loadTimetable = async () => {
+    if (!selectedAcademicYearId) return
+    setLoading(true)
+    setError(null)
+    try {
+      const res = await getTeacherConsoleTimetable(selectedAcademicYearId, scheduleType)
+      setTimetableData(res)
+    } catch (err: any) {
+      console.error('Error fetching teacher console timetable:', err)
+      setError(err.message || 'Failed to fetch timetable schedule.')
+      setTimetableData(null)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadTimetable()
+  }, [selectedAcademicYearId, scheduleType])
+
+  const weeklyWorkload = timetableData?.weekly_workload || timetableData?.weeklyWorkload || '0 Periods'
+  const todayPeriods = timetableData?.today_periods || timetableData?.todayPeriods || '0 Periods'
+  const classTeacherRole = timetableData?.class_teacher_role || timetableData?.classTeacherRole || 'Subject Teacher'
+  const periodsList: TeacherTimetablePeriod[] = timetableData?.periods || []
 
   return (
-    <div className="teacher-timetable-container">
-      {/* Legend & Tabs */}
-      <div className="timetable-top-bar">
-        <div className="timetable-legend">
-          <div className="legend-item"><span className="legend-dot dot-6a"></span>Class 6-A</div>
-          <div className="legend-item"><span className="legend-dot dot-7b"></span>Class 7-B</div>
-          <div className="legend-item"><span className="legend-dot dot-8a"></span>Class 8-A</div>
-          <div className="legend-item"><span className="legend-dot dot-9c"></span>Class 9-C</div>
+    <div className="manage-users-container teacher-timetable-page">
+      {/* SECTION SELECTOR MODE TABS: My Teacher Timetable vs Class Timetable */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
+        <button
+          type="button"
+          onClick={() => setScheduleType('teacher')}
+          style={{
+            padding: '10px 20px',
+            borderRadius: '10px',
+            border: scheduleType === 'teacher' ? 'none' : '1px solid #cbd5e1',
+            background: scheduleType === 'teacher' ? '#5F3568' : '#ffffff',
+            color: scheduleType === 'teacher' ? '#ffffff' : '#475569',
+            fontWeight: 700,
+            fontSize: '13.5px',
+            cursor: 'pointer',
+            boxShadow: scheduleType === 'teacher' ? '0 4px 12px rgba(95, 53, 104, 0.2)' : 'none',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            transition: 'all 0.2s ease'
+          }}
+        >
+          <UserCheck size={17} />
+          <span>My Teacher Timetable</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setScheduleType('class')}
+          style={{
+            padding: '10px 20px',
+            borderRadius: '10px',
+            border: scheduleType === 'class' ? 'none' : '1px solid #cbd5e1',
+            background: scheduleType === 'class' ? '#5F3568' : '#ffffff',
+            color: scheduleType === 'class' ? '#ffffff' : '#475569',
+            fontWeight: 700,
+            fontSize: '13.5px',
+            cursor: 'pointer',
+            boxShadow: scheduleType === 'class' ? '0 4px 12px rgba(95, 53, 104, 0.2)' : 'none',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            transition: 'all 0.2s ease'
+          }}
+        >
+          <Crown size={17} />
+          <span>Class Timetable (Class Teacher Mode)</span>
+        </button>
+      </div>
+
+      {/* ERROR ALERT BOX */}
+      {error && (
+        <div style={{ 
+          padding: '12px 16px', 
+          borderRadius: '10px', 
+          marginBottom: '16px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '10px',
+          fontSize: '13.5px',
+          fontWeight: 600,
+          background: '#fee2e2',
+          color: '#b91c1c',
+          border: '1px solid #fca5a5'
+        }}>
+          <AlertCircle size={18} />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* 3 TOP KPI SUMMARY CARDS */}
+      <div className="stats-cards-container" style={{ marginBottom: '14px' }}>
+        <div className="stat-card" style={{ background: '#ffffff', padding: '18px 22px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 2px 4px rgba(0,0,0,0.02)', display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(95, 53, 104, 0.1)', color: '#5F3568', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <Layers size={22} />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            <span style={{ fontSize: '13px', color: '#64748b', fontWeight: 500, lineHeight: 1.2 }}>
+              {scheduleType === 'teacher' ? 'Weekly Workload' : 'Weekly Class Periods'}
+            </span>
+            <span style={{ fontSize: '24px', fontWeight: 700, color: '#1e293b', lineHeight: 1.1 }}>
+              {weeklyWorkload}
+            </span>
+          </div>
         </div>
 
-        <div className="modern-tabs-bg">
-          <button 
-            className={`modern-tab ${activeTab === 'weekly' ? 'active' : ''}`}
-            onClick={() => setActiveTab('weekly')}
-          >
-            Weekly View
-          </button>
-          <button 
-            className={`modern-tab ${activeTab === 'daily' ? 'active' : ''}`}
-            onClick={() => setActiveTab('daily')}
-          >
-            Daily View
-          </button>
+        <div className="stat-card" style={{ background: '#ffffff', padding: '18px 22px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 2px 4px rgba(0,0,0,0.02)', display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(16, 185, 129, 0.1)', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <BookOpen size={22} />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            <span style={{ fontSize: '13px', color: '#64748b', fontWeight: 500, lineHeight: 1.2 }}>
+              Scheduled Today ({currentDayFull})
+            </span>
+            <span style={{ fontSize: '24px', fontWeight: 700, color: '#10b981', lineHeight: 1.1 }}>
+              {todayPeriods}
+            </span>
+          </div>
+        </div>
+
+        <div className="stat-card" style={{ background: '#ffffff', padding: '18px 22px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 2px 4px rgba(0,0,0,0.02)', display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <Crown size={22} />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            <span style={{ fontSize: '13px', color: '#64748b', fontWeight: 500, lineHeight: 1.2 }}>
+              Class Teacher Assignment
+            </span>
+            <span style={{ fontSize: '20px', fontWeight: 700, color: '#5F3568', lineHeight: 1.1 }}>
+              {classTeacherRole}
+            </span>
+          </div>
         </div>
       </div>
 
-      {activeTab === 'weekly' ? (
-        <div className="timetable-wrapper">
-          <table className="image-table">
+      {/* SINGLE ROW TOOLBAR & CONTROLS */}
+      <div className="manage-users-header" style={{ margin: '0 0 14px' }}>
+        {scheduleType === 'teacher' ? (
+          <div className="manage-users-actions" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', flexWrap: 'nowrap', gap: '16px' }}>
+            <div className="modern-tabs-bg" style={{ background: '#f1f5f9', padding: '4px', borderRadius: '10px', display: 'flex', gap: '4px' }}>
+              <button 
+                type="button"
+                className={`modern-tab ${activeTab === 'weekly' ? 'active' : ''}`}
+                onClick={() => setActiveTab('weekly')}
+                style={{
+                  padding: '8px 18px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  background: activeTab === 'weekly' ? '#5F3568' : 'transparent',
+                  color: activeTab === 'weekly' ? '#ffffff' : '#64748b',
+                  fontWeight: 600,
+                  fontSize: '13.5px',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease'
+                }}
+              >
+                Weekly Schedule View
+              </button>
+              <button 
+                type="button"
+                className={`modern-tab ${activeTab === 'daily' ? 'active' : ''}`}
+                onClick={() => setActiveTab('daily')}
+                style={{
+                  padding: '8px 18px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  background: activeTab === 'daily' ? '#5F3568' : 'transparent',
+                  color: activeTab === 'daily' ? '#ffffff' : '#64748b',
+                  fontWeight: 600,
+                  fontSize: '13.5px',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease'
+                }}
+              >
+                Daily Timeline View
+              </button>
+            </div>
+
+            <div className="academic-filter-wrapper" style={{ marginLeft: 'auto' }}>
+              <Filter size={16} className="filter-icon" />
+              <select 
+                value={selectedAcademicYearId}
+                onChange={(e) => setSelectedAcademicYearId(e.target.value)}
+                className="academic-filter-select"
+              >
+                {academicYears.map(ay => (
+                  <option key={ay.id} value={ay.id}>{ay.title}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+        ) : (
+          <div className="manage-users-actions" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', flexWrap: 'nowrap', gap: '16px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: 'rgba(95,53,104,0.1)', color: '#5F3568', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <CalendarDays size={18} />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: '#1e293b' }}>
+                  {classTeacherRole} — Weekly Timetable
+                </h3>
+                <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 500 }}>
+                  Showing complete class timetable schedule
+                </span>
+              </div>
+            </div>
+
+            <div className="academic-filter-wrapper" style={{ marginLeft: 'auto' }}>
+              <Filter size={16} className="filter-icon" />
+              <select 
+                value={selectedAcademicYearId}
+                onChange={(e) => setSelectedAcademicYearId(e.target.value)}
+                className="academic-filter-select"
+              >
+                {academicYears.map(ay => (
+                  <option key={ay.id} value={ay.id}>{ay.title}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* RENDER VIEW: Weekly Table Grid vs Daily Timeline */}
+      {loading ? (
+        <div style={{ textAlign: 'center', padding: '64px', background: '#fff', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
+          <Loader2 size={36} style={{ animation: 'spin 1s linear infinite', color: '#5F3568', marginBottom: '14px' }} />
+          <p style={{ margin: 0, color: '#64748b', fontSize: '14px', fontWeight: 500 }}>Loading live timetable schedule from database...</p>
+        </div>
+      ) : (scheduleType === 'class' || activeTab === 'weekly') ? (
+        <div className="timetable-wrapper" style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', overflowX: 'auto', marginTop: '0px' }}>
+          <table className="image-table" style={{ width: '100%', minWidth: '950px', borderCollapse: 'collapse' }}>
             <thead>
-              <tr>
-                <th className="th-time">Period / Time</th>
-                {days.map(day => {
-                  const shortDay = day.substring(0, 3)
-                  const isActive = day === validDay
+              <tr style={{ background: '#5F3568', color: '#ffffff' }}>
+                <th className="th-time" style={{ textAlign: 'left', padding: '14px 18px', fontSize: '13.5px', fontWeight: 700, width: '180px' }}>
+                  Period / Time
+                </th>
+                {dayColumns.map(col => {
+                  const isActive = col.key === currentDayKey
                   return (
-                    <th key={day} className={isActive ? 'active-day-header' : ''}>
-                      {shortDay} {isActive && <span className="active-dot"></span>}
+                    <th key={col.key} style={{ padding: '14px 12px', textAlign: 'center', fontSize: '13.5px', fontWeight: isActive ? 700 : 600, background: isActive ? 'rgba(255,255,255,0.15)' : 'transparent' }}>
+                      {col.key} {isActive && <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#f472b6', display: 'inline-block', marginLeft: '4px' }} />}
                     </th>
                   )
                 })}
               </tr>
             </thead>
             <tbody>
-              {periods.map(period => (
-                <tr key={period.id}>
-                  <td className="time-col">
-                    <div className="period-title">{period.name}</div>
-                    <div className="period-time">{period.time}</div>
-                  </td>
-                  
-                  {period.isBreak ? (
-                    days.map(d => (
-                      <td key={`${d}-break`} className="break-cell">
-                        <span className="break-text">{period.name.split(' ')[0]}</span>
+              {periodsList.length > 0 ? (
+                periodsList.map((period, pIdx) => {
+                  const isBreakPeriod = Boolean(period.is_break || period.isBreak)
+                  const pName = period.period_name || period.periodName || `Period ${pIdx + 1}`
+                  const pTime = period.time_label || period.timeLabel || 'Scheduled Time'
+
+                  return (
+                    <tr key={period.period_id || period.periodId || pIdx} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                      <td className="time-col" style={{ padding: '12px 18px', textAlign: 'left', background: '#f8fafc', borderRight: '1px solid #e2e8f0' }}>
+                        <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '13.5px' }}>{pName}</div>
+                        <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>{pTime}</div>
                       </td>
-                    ))
-                  ) : (
-                    days.map(day => {
-                      const session = scheduleData[day][period.id]
-                      if (!session) {
-                        return <td key={`${day}-${period.id}`} className="empty-cell">—</td>
-                      }
-                      
-                      const themeClass = classColors[session.class]
-                      return (
-                        <td key={`${day}-${period.id}`} className="session-td">
-                          <div className={`session-block ${themeClass}`}>
-                            <div className="session-class">{session.class}</div>
-                            <div className="session-subj">{session.subject}</div>
-                          </div>
-                        </td>
-                      )
-                    })
-                  )}
+
+                      {isBreakPeriod ? (
+                        dayColumns.map(col => (
+                          <td key={`${col.key}-break`} style={{ padding: '8px', background: '#f5f3ff', textAlign: 'center', borderRight: '1px solid #e2e8f0' }}>
+                            <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#8c6a9e', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                              {pName}
+                            </span>
+                          </td>
+                        ))
+                      ) : (
+                        dayColumns.map(col => {
+                          const cell: TeacherTimetableCell | null | undefined = period.days ? period.days[col.key] : null
+                          if (!cell) {
+                            return <td key={`${col.key}-${pIdx}`} style={{ padding: '8px', textAlign: 'center', color: '#cbd5e1', borderRight: '1px solid #f1f5f9', fontSize: '13px' }}>—</td>
+                          }
+
+                          if (cell.is_break || cell.isBreak) {
+                            return (
+                              <td key={`${col.key}-${pIdx}`} style={{ padding: '8px', background: '#f5f3ff', textAlign: 'center', borderRight: '1px solid #e2e8f0' }}>
+                                <span style={{ fontSize: '12px', fontWeight: 600, color: '#8c6a9e', textTransform: 'uppercase' }}>
+                                  {cell.label || 'BREAK'}
+                                </span>
+                              </td>
+                            )
+                          }
+
+                          const clsName = cell.class_name || cell.className || 'Class'
+                          const subName = cell.subject_name || cell.subjectName || 'Subject'
+                          const tchName = cell.teacher_name || cell.teacherName || ''
+                          const isCtr = Boolean(cell.is_class_teacher_role || cell.isClassTeacherRole)
+                          const themeClass = classThemeMap[clsName] || 'theme-mh1'
+
+                          return (
+                            <td key={`${col.key}-${pIdx}`} style={{ padding: '6px', borderRight: '1px solid #f1f5f9', verticalAlign: 'middle' }}>
+                              <div className={`session-block ${themeClass}`} style={{
+                                padding: '10px 8px',
+                                borderRadius: '8px',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: '4px',
+                                minHeight: '60px',
+                                position: 'relative'
+                              }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 700, fontSize: '13px' }}>
+                                  {scheduleType === 'teacher' ? clsName : subName}
+                                  {isCtr && (
+                                    <span title="Class Teacher Role" style={{ background: '#5F3568', color: '#fff', padding: '1px 5px', borderRadius: '6px', fontSize: '10px', display: 'inline-flex', alignItems: 'center' }}>
+                                      <Crown size={10} />
+                                    </span>
+                                  )}
+                                </div>
+                                <div style={{ fontSize: '11.5px', fontWeight: 500, opacity: 0.9 }}>
+                                  {scheduleType === 'teacher' ? subName : (tchName || subName)}
+                                </div>
+                              </div>
+                            </td>
+                          )
+                        })
+                      )}
+                    </tr>
+                  )
+                })
+              ) : (
+                <tr>
+                  <td colSpan={7} style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>
+                    No timetable periods configured for this academic year.
+                  </td>
                 </tr>
-              ))}
+              )}
             </tbody>
           </table>
         </div>
       ) : (
-        /* Daily Timeline View (Kept Premium style but simplified) */
-        <div className="premium-daily-container">
-          <div className="daily-overview-banner">
-            <div className="banner-content">
-              <div className="date-badge">
-                <span className="day-name">{validDay}</span>
-                <span className="date-number">{new Date().getDate()}</span>
-              </div>
-              <div className="banner-text">
-                <h2>Your Schedule for Today</h2>
-                <p>You have {Object.values(todaySchedule).filter(Boolean).length} classes scheduled.</p>
-              </div>
+        /* TAB 2: DAILY TIMELINE VIEW (Teacher Timetable mode only) */
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginTop: '0px' }}>
+          {/* Banner */}
+          <div className="daily-overview-banner" style={{ background: 'linear-gradient(135deg, #5F3568, #3b1b42)', borderRadius: '16px', padding: '24px 32px', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div>
+              <h2 style={{ margin: '0 0 4px', fontSize: '20px', fontWeight: 700, color: '#ffffff' }}>
+                Your Daily Schedule ({currentDayFull})
+              </h2>
+              <p style={{ margin: 0, fontSize: '13.5px', opacity: 0.85, color: '#ffffff' }}>
+                You have {todayPeriods} assigned for today in the selected Academic Year.
+              </p>
+            </div>
+            <div style={{ background: 'rgba(255,255,255,0.15)', padding: '10px 18px', borderRadius: '12px', textAlign: 'center' }}>
+              <span style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '1px', fontWeight: 700 }}>Today</span>
+              <div style={{ fontSize: '22px', fontWeight: 800 }}>{currentDayKey}</div>
             </div>
           </div>
-          
-          <div className="premium-timeline">
-            {periods.map((period, index) => {
-              if (period.isBreak) {
+
+          {/* Timeline Events */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {periodsList.map((period, pIdx) => {
+              const isBreakPeriod = Boolean(period.is_break || period.isBreak)
+              const pName = period.period_name || period.periodName || `Period ${pIdx + 1}`
+              const pTime = period.time_label || period.timeLabel || ''
+              const cell: TeacherTimetableCell | null | undefined = period.days ? period.days[currentDayKey] : null
+
+              if (isBreakPeriod || (cell && (cell.is_break || cell.isBreak))) {
                 return (
-                  <div key={period.id} className="timeline-event break-event">
-                    <div className="timeline-time-block">
-                      <span className="time-primary">{period.time.split('-')[0]}</span>
-                    </div>
-                    <div className="timeline-node-wrapper">
-                      <div className="node-line top-line"></div>
-                      <div className="node-circle break-circle"></div>
-                      <div className="node-line bottom-line"></div>
-                    </div>
-                    <div className="timeline-content-block break-content-block">
-                      <span>{period.name}</span>
-                    </div>
+                  <div key={period.period_id || period.periodId || pIdx} style={{ display: 'flex', alignItems: 'center', gap: '16px', background: '#f5f3ff', padding: '12px 18px', borderRadius: '10px', border: '1px dashed #d8b4fe' }}>
+                    <Clock size={16} style={{ color: '#8c6a9e' }} />
+                    <span style={{ fontWeight: 700, color: '#8c6a9e', fontSize: '13.5px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                      {cell?.label || pName} ({pTime})
+                    </span>
                   </div>
                 )
               }
 
-              const session = todaySchedule[period.id]
-              const themeClass = session ? classColors[session.class] : 'theme-free'
-              
+              const clsName = cell?.class_name || cell?.className
+              const subName = cell?.subject_name || cell?.subjectName
+              const tchName = cell?.teacher_name || cell?.teacherName
+              const isCtr = Boolean(cell?.is_class_teacher_role || cell?.isClassTeacherRole)
+              const themeClass = clsName ? (classThemeMap[clsName] || 'theme-mh1') : 'theme-free'
+
               return (
-                <div key={period.id} className="timeline-event">
-                  <div className="timeline-time-block">
-                    <span className="time-primary">{period.time.split('-')[0]}</span>
-                    <span className="time-secondary">{period.time.split('-')[1]}</span>
+                <div key={period.period_id || period.periodId || pIdx} style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                  {/* Time Block */}
+                  <div style={{ width: '160px', background: '#ffffff', padding: '14px', borderRadius: '10px', border: '1px solid #e2e8f0', textAlign: 'center', flexShrink: 0 }}>
+                    <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '13.5px' }}>{pName}</div>
+                    <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>{pTime}</div>
                   </div>
-                  <div className="timeline-node-wrapper">
-                    <div className={`node-line top-line ${index === 0 ? 'hidden' : ''}`}></div>
-                    <div className={`node-circle ${themeClass} ${!session ? 'empty-circle' : ''}`}></div>
-                    <div className={`node-line bottom-line ${index === periods.length - 1 ? 'hidden' : ''}`}></div>
-                  </div>
-                  <div className="timeline-content-block">
-                    {session ? (
-                      <div className={`timeline-class-card ${themeClass}`}>
-                        <div className="card-main-info">
-                          <span className="class-pill">{session.class}</span>
-                          <h3 className="subject-name">{session.subject}</h3>
+
+                  {/* Card Block */}
+                  <div style={{ flex: 1 }}>
+                    {cell ? (
+                      <div className={`timeline-class-card ${themeClass}`} style={{
+                        padding: '14px 20px',
+                        borderRadius: '10px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        border: isCtr ? '2px solid #5F3568' : '1px solid #e2e8f0'
+                      }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                          <span style={{ fontWeight: 700, fontSize: '14.5px' }}>{clsName}</span>
+                          {isCtr && (
+                            <span style={{ background: '#5F3568', color: '#fff', fontSize: '11px', fontWeight: 600, padding: '2px 8px', borderRadius: '10px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                              <Crown size={12} /> Class Teacher
+                            </span>
+                          )}
+                          <span style={{ fontSize: '14px', fontWeight: 600, color: '#334155' }}>
+                            — {subName} {tchName ? `(${tchName})` : ''}
+                          </span>
                         </div>
-                        <div className="card-meta">
-                          <div className="meta-item">
-                            <Clock size={14} /> {period.time}
-                          </div>
-                          <div className="meta-item">
-                            <MapPin size={14} /> {session.room}
-                          </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', fontSize: '13px', color: '#475569' }}>
+                          <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                            <MapPin size={14} style={{ color: '#5F3568' }} /> Classroom
+                          </span>
                         </div>
-                        <ChevronRight className="card-arrow" size={20} />
                       </div>
                     ) : (
-                      <div className="timeline-free-card">
-                        <div className="free-text">Free Period</div>
-                        <div className="free-subtext">No classes assigned</div>
+                      <div style={{ padding: '14px 20px', background: '#f8fafc', borderRadius: '10px', border: '1px dashed #cbd5e1', color: '#94a3b8', fontSize: '13px', fontWeight: 500 }}>
+                        Free Period — No class scheduled
                       </div>
                     )}
                   </div>

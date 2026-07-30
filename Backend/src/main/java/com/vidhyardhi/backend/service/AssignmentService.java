@@ -48,6 +48,9 @@ public class AssignmentService {
     private ClassSectionSubjectRepository classSectionSubjectRepository;
 
     @Autowired
+    private ClassSectionRepository classSectionRepository;
+
+    @Autowired
     private TeacherSubjectMappingRepository teacherSubjectMappingRepository;
 
     private User getLoggedInUser() {
@@ -86,10 +89,22 @@ public class AssignmentService {
         // 5. Verify mapping exists
         validateMapping(schoolClassId, subjectId, teacherId);
     }
-
     private void validateMapping(Long schoolClassId, Long subjectId, Long teacherId) {
-        // 1. Fetch class section subjects for this class (null-safe on isActive)
-        List<ClassSectionSubject> cssList = classSectionSubjectRepository.findBySchoolClassId(schoolClassId);
+        // 1. Fetch class section subjects for this class (both class-wide and section-specific)
+        List<ClassSectionSubject> cssList = new ArrayList<>();
+        List<ClassSectionSubject> classGeneralCss = classSectionSubjectRepository.findBySchoolClassId(schoolClassId);
+        if (classGeneralCss != null) {
+            cssList.addAll(classGeneralCss);
+        }
+        
+        List<ClassSection> sections = classSectionRepository.findBySchoolClassId(schoolClassId);
+        if (sections != null && !sections.isEmpty()) {
+            List<ClassSectionSubject> sectionSpecificCss = classSectionSubjectRepository.findByClassSectionIn(sections);
+            if (sectionSpecificCss != null) {
+                cssList.addAll(sectionSpecificCss);
+            }
+        }
+
         List<ClassSectionSubject> matchingCss = cssList.stream()
                 .filter(css -> css.getSubject() != null && css.getSubject().getId().equals(subjectId))
                 .filter(css -> css.getIsActive() == null || css.getIsActive())

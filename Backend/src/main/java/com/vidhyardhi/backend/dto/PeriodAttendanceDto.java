@@ -24,17 +24,21 @@ public class PeriodAttendanceDto {
     @JsonProperty("is_recorded")
     private boolean isRecorded;
 
+    @JsonProperty("is_editable")
+    private boolean isEditable;
+
     private List<StudentAttendanceInfoDto> students;
 
     public PeriodAttendanceDto() {}
 
-    public PeriodAttendanceDto(Long periodId, String periodName, LocalTime startTime, LocalTime endTime, Long attendanceId, boolean isRecorded, List<StudentAttendanceInfoDto> students) {
+    public PeriodAttendanceDto(Long periodId, String periodName, LocalTime startTime, LocalTime endTime, Long attendanceId, boolean isRecorded, boolean isEditable, List<StudentAttendanceInfoDto> students) {
         this.periodId = periodId;
         this.periodName = periodName;
         this.startTime = startTime;
         this.endTime = endTime;
         this.attendanceId = attendanceId;
         this.isRecorded = isRecorded;
+        this.isEditable = isEditable;
         this.students = students;
     }
 
@@ -55,6 +59,9 @@ public class PeriodAttendanceDto {
 
     public boolean getIsRecorded() { return isRecorded; }
     public void setIsRecorded(boolean isRecorded) { this.isRecorded = isRecorded; }
+
+    public boolean getIsEditable() { return isEditable; }
+    public void setIsEditable(boolean isEditable) { this.isEditable = isEditable; }
 
     public List<StudentAttendanceInfoDto> getStudents() { return students; }
     public void setStudents(List<StudentAttendanceInfoDto> students) { this.students = students; }

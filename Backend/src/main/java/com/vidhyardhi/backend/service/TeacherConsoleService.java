@@ -3,6 +3,7 @@ package com.vidhyardhi.backend.service;
 import com.vidhyardhi.backend.dto.*;
 import com.vidhyardhi.backend.entity.*;
 import com.vidhyardhi.backend.enums.Role;
+import com.vidhyardhi.backend.enums.ParentType;
 import com.vidhyardhi.backend.exceptions.TeacherConsoleException;
 import com.vidhyardhi.backend.repository.*;
 import com.vidhyardhi.backend.util.JwtUtil;
@@ -38,6 +39,9 @@ public class TeacherConsoleService {
 
     @Autowired
     private StudentRepository studentRepository;
+
+    @Autowired
+    private ParentRepository parentRepository;
 
     public User verifyTeacherAndGetUser(String authHeader) {
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
@@ -427,5 +431,269 @@ public class TeacherConsoleService {
         int fromYear = ay.getFromTimestamp() != null ? ay.getFromTimestamp().getYear() : 0;
         int toYear = ay.getToTimestamp() != null ? ay.getToTimestamp().getYear() : 0;
         return fromYear + " - " + toYear;
+    }
+
+    public ApiResponse getStudentsOverview(String authHeader, Long academicYearId) {
+        try {
+            User user = verifyTeacherAndGetUser(authHeader);
+            List<Teacher> teachers = teacherRepository.findAllByUserIdOrId(user.getId()).stream()
+                    .filter(t -> t.getUser() != null && t.getUser().getId().equals(user.getId()))
+                    .collect(Collectors.toList());
+
+            List<SchoolClass> schoolClasses = getTeacherWorkedClasses(teachers, academicYearId);
+
+            List<TeacherConsoleStudentClassSummaryDto> classDtos = new ArrayList<>();
+            Set<Long> processedStudentIds = new HashSet<>();
+            int totalActive = 0;
+            int totalInactive = 0;
+
+            for (SchoolClass sc : schoolClasses) {
+                List<Student> students = studentRepository.findAllBySchoolClassId(sc.getId());
+                int activeCount = 0;
+                int inactiveCount = 0;
+
+                for (Student s : students) {
+                    if (s.getUser() != null) {
+                        boolean isActive = Boolean.TRUE.equals(s.getUser().getIsActive());
+                        if (isActive) {
+                            activeCount++;
+                            if (processedStudentIds.add(s.getId())) {
+                                totalActive++;
+                            }
+                        } else {
+                            inactiveCount++;
+                            if (processedStudentIds.add(s.getId())) {
+                                totalInactive++;
+                            }
+                        }
+                    }
+                }
+
+                String ayName = formatAcademicYear(sc.getAcademicYear());
+
+                classDtos.add(new TeacherConsoleStudentClassSummaryDto(
+                        sc.getId(),
+                        sc.getName(),
+                        ayName,
+                        students.size(),
+                        activeCount,
+                        inactiveCount
+                ));
+            }
+
+            TeacherConsoleStudentOverviewResponseDto responseDto = new TeacherConsoleStudentOverviewResponseDto(
+                    processedStudentIds.size(),
+                    totalActive,
+                    totalInactive,
+                    classDtos
+            );
+
+            return new ApiResponse(200, responseDto);
+        } catch (TeacherConsoleException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new TeacherConsoleException(500, "Error fetching student overview: " + ex.getMessage());
+        }
+    }
+
+    public ApiResponse getClassStudentRoster(String authHeader, Long classId) {
+        try {
+            User user = verifyTeacherAndGetUser(authHeader);
+
+            Optional<SchoolClass> schoolClassOpt = schoolClassRepository.findById(classId);
+            if (schoolClassOpt.isEmpty()) {
+                throw new TeacherConsoleException(404, "School class not found");
+            }
+            SchoolClass schoolClass = schoolClassOpt.get();
+
+            // Verify authorization: current teacher must be either the class teacher or a subject teacher for this class
+            if (!isTeacherAuthorizedForClass(user, schoolClass)) {
+                throw new TeacherConsoleException(403, "Access Denied: You are not authorized to view this class student roster.");
+            }
+
+            List<Teacher> teachers = teacherRepository.findAllByUserIdOrId(user.getId()).stream()
+                    .filter(t -> t.getUser() != null && t.getUser().getId().equals(user.getId()))
+                    .collect(Collectors.toList());
+            List<Long> teacherIds = teachers.stream().map(Teacher::getId).collect(Collectors.toList());
+
+            boolean isClassTeacher = schoolClass.getClassTeacher() != null && teacherIds.contains(schoolClass.getClassTeacher().getId());
+
+            List<Student> students = new ArrayList<>();
+            if (isClassTeacher) {
+                students = studentRepository.findAllBySchoolClassId(classId);
+            } else {
+                // Find all ClassSectionSubject where this teacher teaches in this class
+                List<ClassSectionSubject> cssList = new ArrayList<>();
+                for (Long teacherId : teacherIds) {
+                    List<ClassSectionSubject> direct = classSectionSubjectRepository.findByTeacherId(teacherId);
+                    for (ClassSectionSubject css : direct) {
+                        if (css.getSchoolClass() != null && css.getSchoolClass().getId().equals(classId)) {
+                            cssList.add(css);
+                        } else if (css.getClassSection() != null && css.getClassSection().getSchoolClass() != null && css.getClassSection().getSchoolClass().getId().equals(classId)) {
+                            cssList.add(css);
+                        }
+                    }
+                    List<TeacherSubjectMapping> mappings = teacherSubjectMappingRepository.findByTeacherId(teacherId);
+                    for (TeacherSubjectMapping m : mappings) {
+                        if (m.getClassSectionSubject() != null && (m.getIsActive() == null || m.getIsActive())) {
+                            ClassSectionSubject css = m.getClassSectionSubject();
+                            if (css.getSchoolClass() != null && css.getSchoolClass().getId().equals(classId)) {
+                                cssList.add(css);
+                            } else if (css.getClassSection() != null && css.getClassSection().getSchoolClass() != null && css.getClassSection().getSchoolClass().getId().equals(classId)) {
+                                cssList.add(css);
+                            }
+                        }
+                    }
+                }
+
+                Set<Long> studentIds = new HashSet<>();
+                for (ClassSectionSubject css : cssList) {
+                    if (css.getClassSection() == null) {
+                        List<Student> classStudents = studentRepository.findAllBySchoolClassId(classId);
+                        for (Student s : classStudents) {
+                            if (s != null && !studentIds.contains(s.getId())) {
+                                studentIds.add(s.getId());
+                                students.add(s);
+                            }
+                        }
+                    } else {
+                        List<Student> sectionStudents = studentRepository.findAllBySchoolClassIdAndClassSectionId(classId, css.getClassSection().getId());
+                        for (Student s : sectionStudents) {
+                            if (s != null && !studentIds.contains(s.getId())) {
+                                studentIds.add(s.getId());
+                                students.add(s);
+                            }
+                        }
+                    }
+                }
+            }
+
+            List<TeacherConsoleStudentRowDto> studentDtos = new ArrayList<>();
+            for (Student s : students) {
+                User sUser = s.getUser();
+                String name = sUser != null ? ((sUser.getFirstName() != null ? sUser.getFirstName() : "") + " " + 
+                                               (sUser.getLastName() != null ? sUser.getLastName() : "")).trim() : "None";
+                String gender = sUser != null && sUser.getGender() != null ? sUser.getGender().name() : "None";
+                String dob = sUser != null && sUser.getDateOfBirth() != null ? sUser.getDateOfBirth().toString() : "None";
+                String status = sUser != null && Boolean.TRUE.equals(sUser.getIsActive()) ? "Active" : "Inactive";
+
+                // Get single parent contact details
+                List<Parent> parents = parentRepository.findByStudentId(s.getId());
+                String parentName = "N/A";
+                String parentPhone = "N/A";
+                for (Parent p : parents) {
+                    if (ParentType.father == p.getParentType() || p.getParentType() == null) {
+                        parentName = p.getParentName() != null ? p.getParentName() : "N/A";
+                        parentPhone = p.getPhoneNumber() != null ? p.getPhoneNumber() : "N/A";
+                        break;
+                    } else if (ParentType.mother == p.getParentType()) {
+                        parentName = p.getParentName() != null ? p.getParentName() : "N/A";
+                        parentPhone = p.getPhoneNumber() != null ? p.getPhoneNumber() : "N/A";
+                    }
+                }
+
+                studentDtos.add(new TeacherConsoleStudentRowDto(
+                        s.getId(),
+                        name,
+                        s.getRollNo(),
+                        gender,
+                        dob,
+                        parentName,
+                        parentPhone,
+                        status
+                ));
+            }
+
+            TeacherConsoleStudentRosterResponseDto responseDto = new TeacherConsoleStudentRosterResponseDto(
+                    schoolClass.getId(),
+                    schoolClass.getName(),
+                    formatAcademicYear(schoolClass.getAcademicYear()),
+                    students.size(),
+                    studentDtos
+            );
+
+            return new ApiResponse(200, responseDto);
+        } catch (TeacherConsoleException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new TeacherConsoleException(500, "Error fetching student roster: " + ex.getMessage());
+        }
+    }
+
+    public ApiResponse getStudentDetails(String authHeader, Long studentId) {
+        try {
+            User user = verifyTeacherAndGetUser(authHeader);
+
+            Optional<Student> studentOpt = studentRepository.findById(studentId);
+            if (studentOpt.isEmpty()) {
+                throw new TeacherConsoleException(404, "Student not found");
+            }
+            Student student = studentOpt.get();
+            SchoolClass schoolClass = student.getSchoolClass();
+            if (schoolClass == null) {
+                throw new TeacherConsoleException(404, "Student class not found");
+            }
+
+            // Verify authorization: current teacher MUST be the class teacher of the student's class
+            List<Teacher> teachers = teacherRepository.findAllByUserIdOrId(user.getId()).stream()
+                    .filter(t -> t.getUser() != null && t.getUser().getId().equals(user.getId()))
+                    .collect(Collectors.toList());
+            List<Long> teacherIds = teachers.stream().map(Teacher::getId).collect(Collectors.toList());
+
+            Teacher classTeacher = schoolClass.getClassTeacher();
+            if (classTeacher == null || !teacherIds.contains(classTeacher.getId())) {
+                throw new TeacherConsoleException(403, "Access Denied: You are not a class teacher. You are not authorized to view the details.");
+            }
+
+            User sUser = student.getUser();
+            String fullName = sUser != null ? ((sUser.getFirstName() != null ? sUser.getFirstName() : "") + " " + 
+                                               (sUser.getLastName() != null ? sUser.getLastName() : "")).trim() : "None";
+            String gender = sUser != null && sUser.getGender() != null ? sUser.getGender().name() : "None";
+            String dob = sUser != null && sUser.getDateOfBirth() != null ? sUser.getDateOfBirth().toString() : "None";
+            String status = sUser != null && Boolean.TRUE.equals(sUser.getIsActive()) ? "Active" : "Inactive";
+
+            // Parents info
+            List<Parent> parents = parentRepository.findByStudentId(student.getId());
+            String fatherName = "N/A";
+            String fatherPhone = "N/A";
+            String fatherEmail = "N/A";
+            String motherName = "N/A";
+            String motherPhone = "N/A";
+            String motherEmail = "N/A";
+
+            for (Parent p : parents) {
+                if (ParentType.father == p.getParentType()) {
+                    fatherName = p.getParentName() != null ? p.getParentName() : "N/A";
+                    fatherPhone = p.getPhoneNumber() != null ? p.getPhoneNumber() : "N/A";
+                    fatherEmail = p.getEmail() != null ? p.getEmail() : "N/A";
+                } else if (ParentType.mother == p.getParentType()) {
+                    motherName = p.getParentName() != null ? p.getParentName() : "N/A";
+                    motherPhone = p.getPhoneNumber() != null ? p.getPhoneNumber() : "N/A";
+                    motherEmail = p.getEmail() != null ? p.getEmail() : "N/A";
+                }
+            }
+
+            TeacherConsoleStudentDetailsDto detailsDto = new TeacherConsoleStudentDetailsDto(
+                    fullName,
+                    student.getRollNo(),
+                    gender,
+                    dob,
+                    schoolClass.getName(),
+                    formatAcademicYear(schoolClass.getAcademicYear()),
+                    status,
+                    fatherName,
+                    fatherPhone,
+                    fatherEmail,
+                    motherName,
+                    motherPhone,
+                    motherEmail
+            );
+
+            return new ApiResponse(200, detailsDto);
+        } catch (TeacherConsoleException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new TeacherConsoleException(500, "Error fetching student details: " + ex.getMessage());
+        }
     }
 }

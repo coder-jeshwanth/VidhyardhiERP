@@ -5,7 +5,7 @@ export interface StudentAttendanceRecord {
   student_id: number;
   roll_no?: string;
   student_name?: string;
-  status: string;
+  status: string | boolean;
   remarks?: string | null;
 }
 
@@ -33,6 +33,7 @@ export interface ClassOverviewItem {
   present_count: number;
   absent_count: number;
   attendance_percentage: number;
+  is_recorded?: boolean;
 }
 
 export interface AttendanceOverviewData {
@@ -51,7 +52,7 @@ export interface CreateAttendancePayload {
   class_section_subject_id?: number | null;
   records: {
     student_id: number;
-    status: string;
+    status: boolean | string;
     remarks?: string;
   }[];
 }
@@ -59,9 +60,16 @@ export interface CreateAttendancePayload {
 export interface UpdateAttendancePayload {
   records: {
     student_id: number;
-    status: string;
+    status: boolean | string;
     remarks?: string;
   }[];
+}
+
+export interface UpdateStudentStatusPayload {
+  student_id: number;
+  attendance_id: number;
+  status: boolean | string;
+  remarks?: string;
 }
 
 export const getAttendanceHistory = async (classId: number | string, date: string): Promise<AttendanceHistoryItem[]> => {
@@ -80,13 +88,34 @@ export const getAttendanceOverview = async (
 ): Promise<AttendanceOverviewData> => {
   const queryParams = new URLSearchParams();
   if (date) queryParams.append('date', date);
-  if (academicYearId) queryParams.append('academicYearId', String(academicYearId));
-  if (classId) queryParams.append('classId', String(classId));
+  if (academicYearId && academicYearId !== 'All') queryParams.append('academicYearId', String(academicYearId));
+  if (classId && classId !== 'All') queryParams.append('classId', String(classId));
 
   const response = await authenticatedFetch(`/api/v1/attendance/overview?${queryParams.toString()}`);
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.message || 'Failed to fetch attendance overview');
+  }
+  return data.data || data;
+};
+
+export const getTimetableAttendanceOverview = async (
+  academicYearId: number | string,
+  classId: number | string,
+  classSectionSubjectId: number | string,
+  date: string
+): Promise<any> => {
+  const queryParams = new URLSearchParams({
+    academicYearId: String(academicYearId),
+    classId: String(classId),
+    classSectionSubjectId: String(classSectionSubjectId),
+    date: date
+  });
+
+  const response = await authenticatedFetch(`/api/v1/attendance/timetable-overview?${queryParams.toString()}`);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch timetable attendance overview');
   }
   return data.data || data;
 };
@@ -113,6 +142,19 @@ export const updateAttendance = async (id: number | string, payload: UpdateAtten
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.message || 'Failed to update attendance');
+  }
+  return data.data || data;
+};
+
+export const updateStudentAttendanceStatus = async (payload: UpdateStudentStatusPayload): Promise<any> => {
+  const response = await authenticatedFetch('/api/v1/attendance/student-status', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to update student attendance status');
   }
   return data.data || data;
 };

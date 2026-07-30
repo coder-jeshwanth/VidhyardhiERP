@@ -49,6 +49,9 @@ public class AttendanceService {
     private TimetableSlotRepository timetableSlotRepository;
 
     @Autowired
+    private TeacherSubjectMappingRepository teacherSubjectMappingRepository;
+
+    @Autowired
     private LogStudentAttendanceRepository logStudentAttendanceRepository;
 
     @Autowired
@@ -62,6 +65,22 @@ public class AttendanceService {
         String identifier = auth.getName();
         return userRepository.findByEmailOrPhoneNumber(identifier, identifier)
                 .orElseThrow(() -> new AttendanceException(404, "Authenticated user not found in the database"));
+    }
+
+    private boolean isAssignedSubjectTeacher(Teacher teacher, ClassSectionSubject css) {
+        if (css == null) return false;
+        // 1. Direct assignment
+        if (css.getTeacher() != null && css.getTeacher().getId().equals(teacher.getId())) {
+            return true;
+        }
+        // 2. Mapping table assignment
+        List<TeacherSubjectMapping> mappings = teacherSubjectMappingRepository.findByTeacherId(teacher.getId());
+        for (TeacherSubjectMapping m : mappings) {
+            if (m.getClassSectionSubject() != null && m.getClassSectionSubject().getId().equals(css.getId()) && (m.getIsActive() == null || m.getIsActive())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void verifyAttendanceWritePermission(SchoolClass schoolClass, ClassSectionSubject css) {
@@ -81,17 +100,11 @@ public class AttendanceService {
         Teacher teacher = teacherRepository.findByUserIdOrId(user.getId())
                 .orElseThrow(() -> new AttendanceException(403, "Access Denied: Teacher profile not found"));
 
+        // 4. Verify subject teacher ownership
+        boolean isSubjectTeacher = isAssignedSubjectTeacher(teacher, css);
 
-        // 4. Verify class teacher ownership
-        boolean isClassTeacher = schoolClass.getClassTeacher() != null && 
-                                 schoolClass.getClassTeacher().getId().equals(teacher.getId());
-
-        // 5. Verify subject teacher ownership
-        boolean isSubjectTeacher = css != null && css.getTeacher() != null && 
-                                   css.getTeacher().getId().equals(teacher.getId());
-
-        if (!isClassTeacher && !isSubjectTeacher) {
-            throw new AttendanceException(403, "Access Denied: You are not the assigned Class Teacher or Subject Teacher for this session");
+        if (!isSubjectTeacher) {
+            throw new AttendanceException(403, "Access Denied: You are not the assigned Subject Teacher for this session.");
         }
     }
 
@@ -286,17 +299,79 @@ public class AttendanceService {
         return new ApiResponse(200, dtos);
     }
 
+    private List<SchoolClass> getTeacherWorkedClasses(List<Teacher> teachers, Long academicYearId) {
+        List<SchoolClass> workedClasses = new ArrayList<>();
+        Set<Long> classIds = new HashSet<>();
+
+        for (Teacher t : teachers) {
+            // 1. Classes where she is a class teacher
+            List<SchoolClass> classTeacherClasses = schoolClassRepository.findByClassTeacherId(t.getId());
+            for (SchoolClass sc : classTeacherClasses) {
+                if (!classIds.contains(sc.getId())) {
+                    if (academicYearId == null || (sc.getAcademicYear() != null && sc.getAcademicYear().getId().equals(academicYearId))) {
+                        classIds.add(sc.getId());
+                        workedClasses.add(sc);
+                    }
+                }
+            }
+
+            // 2. Classes where she is a subject teacher (direct assignment)
+            List<ClassSectionSubject> directCss = classSectionSubjectRepository.findByTeacherId(t.getId());
+            for (ClassSectionSubject css : directCss) {
+                SchoolClass sc = css.getSchoolClass();
+                if (sc == null && css.getClassSection() != null) {
+                    sc = css.getClassSection().getSchoolClass();
+                }
+                if (sc != null && !classIds.contains(sc.getId())) {
+                    if (academicYearId == null || (sc.getAcademicYear() != null && sc.getAcademicYear().getId().equals(academicYearId))) {
+                        classIds.add(sc.getId());
+                        workedClasses.add(sc);
+                    }
+                }
+            }
+
+            // 3. Classes where she is a subject teacher (via mapping table)
+            List<TeacherSubjectMapping> mappings = teacherSubjectMappingRepository.findByTeacherId(t.getId());
+            for (TeacherSubjectMapping m : mappings) {
+                if (m.getClassSectionSubject() != null && (m.getIsActive() == null || m.getIsActive())) {
+                    ClassSectionSubject css = m.getClassSectionSubject();
+                    SchoolClass sc = css.getSchoolClass();
+                    if (sc == null && css.getClassSection() != null) {
+                        sc = css.getClassSection().getSchoolClass();
+                    }
+                    if (sc != null && !classIds.contains(sc.getId())) {
+                        if (academicYearId == null || (sc.getAcademicYear() != null && sc.getAcademicYear().getId().equals(academicYearId))) {
+                            classIds.add(sc.getId());
+                            workedClasses.add(sc);
+                        }
+                    }
+                }
+            }
+        }
+        return workedClasses;
+    }
+
     public ApiResponse getOverview(Long academicYearId, Long classId, LocalDate date) {
         if (date == null) {
             date = LocalDate.now();
         }
 
-        List<SchoolClass> classes = schoolClassRepository.findAll();
-        if (academicYearId != null) {
-            classes = classes.stream()
-                    .filter(c -> c.getAcademicYear() != null && c.getAcademicYear().getId().equals(academicYearId))
+        List<SchoolClass> classes;
+        User user = getLoggedInUser();
+        if (user.getRole() == com.vidhyardhi.backend.enums.Role.Teacher) {
+            List<Teacher> teachers = teacherRepository.findAllByUserIdOrId(user.getId()).stream()
+                    .filter(t -> t.getUser() != null && t.getUser().getId().equals(user.getId()))
                     .collect(Collectors.toList());
+            classes = getTeacherWorkedClasses(teachers, academicYearId);
+        } else {
+            classes = schoolClassRepository.findAll();
+            if (academicYearId != null) {
+                classes = classes.stream()
+                        .filter(c -> c.getAcademicYear() != null && c.getAcademicYear().getId().equals(academicYearId))
+                        .collect(Collectors.toList());
+            }
         }
+
         if (classId != null) {
             classes = classes.stream()
                     .filter(c -> c.getId().equals(classId))
@@ -478,6 +553,23 @@ public class AttendanceService {
             throw new AttendanceException(400, "Academic year does not match class section subject mapping");
         }
 
+        // Verify read permission and resolve editable flag
+        User loggedInUser = getLoggedInUser();
+        boolean isEditable = true; // Admins always allowed to write
+        if (loggedInUser.getRole() == com.vidhyardhi.backend.enums.Role.Teacher) {
+            Teacher teacher = teacherRepository.findByUserIdOrId(loggedInUser.getId())
+                    .orElseThrow(() -> new AttendanceException(403, "Access Denied: Teacher profile not found"));
+            
+            boolean isClassTeacher = schoolClass.getClassTeacher() != null && schoolClass.getClassTeacher().getId().equals(teacher.getId());
+            boolean isSubjectTeacher = isAssignedSubjectTeacher(teacher, css);
+            
+            if (!isClassTeacher && !isSubjectTeacher) {
+                throw new AttendanceException(403, "Access Denied: You are not authorized to view the attendance for this subject/class.");
+            }
+            
+            isEditable = isSubjectTeacher;
+        }
+
         // Fetch TimetableSlots scheduled for this class, day, and subject
         List<TimetableSlot> slots = timetableSlotRepository.findByClassAndDayAndClassSectionSubject(classId, dayOfWeek, classSectionSubjectId);
 
@@ -563,6 +655,7 @@ public class AttendanceService {
                     period.getEndTime(),
                     attendanceId,
                     isRecorded,
+                    isEditable,
                     studentDtos
             ));
         }

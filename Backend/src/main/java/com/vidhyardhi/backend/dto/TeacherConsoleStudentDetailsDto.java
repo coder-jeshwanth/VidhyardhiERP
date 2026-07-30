@@ -14,10 +14,13 @@ public class TeacherConsoleStudentDetailsDto {
     private String motherName;
     private String motherPhone;
     private String motherEmail;
+    private String guardianName;
+    private String guardianPhone;
+    private String guardianEmail;
 
     public TeacherConsoleStudentDetailsDto() {}
 
-    public TeacherConsoleStudentDetailsDto(String fullName, String rollNo, String gender, String dateOfBirth, String className, String academicYear, String accountStatus, String fatherName, String fatherPhone, String fatherEmail, String motherName, String motherPhone, String motherEmail) {
+    public TeacherConsoleStudentDetailsDto(String fullName, String rollNo, String gender, String dateOfBirth, String className, String academicYear, String accountStatus, String fatherName, String fatherPhone, String fatherEmail, String motherName, String motherPhone, String motherEmail, String guardianName, String guardianPhone, String guardianEmail) {
         this.fullName = fullName;
         this.rollNo = rollNo;
         this.gender = gender;
@@ -31,6 +34,9 @@ public class TeacherConsoleStudentDetailsDto {
         this.motherName = motherName;
         this.motherPhone = motherPhone;
         this.motherEmail = motherEmail;
+        this.guardianName = guardianName;
+        this.guardianPhone = guardianPhone;
+        this.guardianEmail = guardianEmail;
     }
 
     public String getFullName() {
@@ -135,5 +141,29 @@ public class TeacherConsoleStudentDetailsDto {
 
     public void setMotherEmail(String motherEmail) {
         this.motherEmail = motherEmail;
+    }
+
+    public String getGuardianName() {
+        return guardianName;
+    }
+
+    public void setGuardianName(String guardianName) {
+        this.guardianName = guardianName;
+    }
+
+    public String getGuardianPhone() {
+        return guardianPhone;
+    }
+
+    public void setGuardianPhone(String guardianPhone) {
+        this.guardianPhone = guardianPhone;
+    }
+
+    public String getGuardianEmail() {
+        return guardianEmail;
+    }
+
+    public void setGuardianEmail(String guardianEmail) {
+        this.guardianEmail = guardianEmail;
     }
 }

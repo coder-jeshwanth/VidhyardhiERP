@@ -39,7 +39,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(org.springframework.web.bind.MissingServletRequestParameterException.class)
     public ResponseEntity<ApiResponse> handleMissingParams(org.springframework.web.bind.MissingServletRequestParameterException ex) {
-        String errorMessage = "Required parameter '" + ex.getParameterName() + "' is missing";
+        String errorMessage = "pls add" + ex.getParameterName();
         ApiResponse response = new ApiResponse(400, errorMessage);
         return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
     }

@@ -42,6 +42,9 @@ public class AssignmentResponseDto {
     @JsonProperty("is_accepting")
     private Boolean isAccepting = true;
 
+    @JsonProperty("is_editable")
+    private Boolean isEditable = false;
+
     private String status;
 
     public AssignmentResponseDto() {}
@@ -58,6 +61,7 @@ public class AssignmentResponseDto {
         this.submissionPercentage = submissionPercentage;
         this.status = status;
         this.isAccepting = true;
+        this.isEditable = false;
     }
 
     public Long getId() { return id; }
@@ -101,4 +105,7 @@ public class AssignmentResponseDto {
 
     public Boolean getIsAccepting() { return isAccepting != null ? isAccepting : true; }
     public void setIsAccepting(Boolean isAccepting) { this.isAccepting = isAccepting; }
+
+    public Boolean getIsEditable() { return isEditable != null ? isEditable : false; }
+    public void setIsEditable(Boolean isEditable) { this.isEditable = isEditable; }
 }

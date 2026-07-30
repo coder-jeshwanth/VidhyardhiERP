@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -79,7 +80,7 @@ public class TeacherConsoleController {
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
 
-    // --- Teacher Console Attendance Endpoints ---
+    // --- Teacher  Attendance Endpoints ---
 
     @PostMapping("/attendance/new")
     public ResponseEntity<ApiResponse> recordAttendance(@RequestBody AttendanceRequest request) {
@@ -154,6 +155,43 @@ public class TeacherConsoleController {
             @RequestHeader(value = "Authorization", required = true) String authHeader,
             @RequestBody TeacherConsoleSaveMarksRequest request) {
         ApiResponse response = teacherConsoleService.saveMarks(authHeader, request);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
+    // ------------------------ASSIGNMENTS------------------------
+    @GetMapping("/assignments")
+    public ResponseEntity<ApiResponse> getTeacherAssignments(
+            @RequestHeader(value = "Authorization", required = true) String authHeader,
+            @RequestParam("academicYearId") Long academicYearId,
+            @RequestParam(value = "classId", required = false) Long classId,
+            @RequestParam(value = "subjectId", required = false) Long subjectId,
+            @RequestParam(value = "status", required = false) String status) {
+        ApiResponse response = teacherConsoleService.getAssignments(authHeader, academicYearId, classId, subjectId, status);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
+    @PostMapping("/assignments/new")
+    public ResponseEntity<ApiResponse> createTeacherAssignment(
+            @RequestHeader(value = "Authorization", required = true) String authHeader,
+            @RequestBody com.vidhyardhi.backend.dto.AssignmentRequest request) {
+        ApiResponse response = teacherConsoleService.createAssignment(authHeader, request);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
+    @PutMapping("/assignments/id/{id}")
+    public ResponseEntity<ApiResponse> updateTeacherAssignment(
+            @RequestHeader(value = "Authorization", required = true) String authHeader,
+            @PathVariable("id") Long assignmentId,
+            @RequestBody com.vidhyardhi.backend.dto.UpdateAssignmentRequest request) {
+        ApiResponse response = teacherConsoleService.updateAssignment(authHeader, assignmentId, request);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
+    @DeleteMapping("/assignments/id/{id}")
+    public ResponseEntity<ApiResponse> deleteTeacherAssignment(
+            @RequestHeader(value = "Authorization", required = true) String authHeader,
+            @PathVariable("id") Long assignmentId) {
+        ApiResponse response = teacherConsoleService.deleteAssignment(authHeader, assignmentId);
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
 }

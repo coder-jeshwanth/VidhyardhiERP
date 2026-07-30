@@ -3,6 +3,7 @@ import { getUserName } from '../utils/apiService'
 import TeacherLayout from '../components/TeacherLayout'
 import Dashboard from './teacher/Dashboard'
 import Classes from './teacher/Classes'
+import Students from './teacher/Students'
 import Attendance from './teacher/Attendance'
 import Assessment from './teacher/Assessment'
 import Timetable from './teacher/Timetable'
@@ -24,6 +25,10 @@ export default function TeacherSide() {
     {
       path: 'classes',
       element: <TeacherLayout username={username}><Classes /></TeacherLayout>
+    },
+    {
+      path: 'students',
+      element: <TeacherLayout username={username}><Students /></TeacherLayout>
     },
     {
       path: 'attendance',

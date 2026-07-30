@@ -1,258 +1,433 @@
-import { useState, useRef, useEffect } from 'react';
-import { Search, ChevronLeft, Filter } from 'lucide-react';
-import '../../styles/teacher/Classes.css';
+import { useState } from 'react'
+import { 
+  Search, 
+  BookOpen, 
+  Layers, 
+  Calendar,
+  Users,
+  Filter,
+  UserCheck,
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight
+} from 'lucide-react'
 
-interface ClassData {
-  id: number;
-  className: string;
-  subject: string;
-  section: string;
-  sectionShort: string;
-  studentsCount: number;
-  academicYear: string;
+import '../../styles/admin/ManageUsers.css'
+import '../../styles/admin/Classes.css'
+
+export interface ClassSubjectDetail {
+  id: number
+  subject_name: string
+  teacher_name?: string | null
 }
 
-interface StudentData {
-  id: number;
-  rollNo: string;
-  name: string;
-  gender: 'Male' | 'Female';
-  dob: string;
+export interface TeacherClassData {
+  id: number
+  name: string
+  academic_year_id: number
+  academic_year_title: string
+  class_teacher: string
+  subjects: string[]
+  studentCount: number
+  subjectDetails: ClassSubjectDetail[]
 }
 
-const classesData: ClassData[] = [
-  { id: 1, className: 'Class 6', subject: 'Mathematics', section: 'Section A', sectionShort: 'A', studentsCount: 32, academicYear: '2025-2026' },
-  { id: 2, className: 'Class 7', subject: 'Mathematics', section: 'Section B', sectionShort: 'B', studentsCount: 30, academicYear: '2025-2026' },
-  { id: 3, className: 'Class 8', subject: 'Mathematics', section: 'Section A', sectionShort: 'A', studentsCount: 34, academicYear: '2025-2026' },
-  { id: 4, className: 'Class 9', subject: 'Mathematics', section: 'Section C', sectionShort: 'C', studentsCount: 28, academicYear: '2025-2026' },
-];
-
-const generateStudents = (): StudentData[] => {
-  const students: StudentData[] = [];
-  const maleNames = ['Aarav Patel', 'Arjun Singh', 'Chetan Kumar', 'Eshan Verma', 'Faizan Ali', 'Gaurav Gupta', 'Hari Jain', 'Ishaan Bose', 'Jai Das', 'Kabir Sen', 'Laksh Shah', 'Manav Rao', 'Naveen Iyer', 'Om Menon', 'Pranav Pillai', 'Rohan Desai'];
-  const femaleNames = ['Ananya Sharma', 'Bhavya Reddy', 'Deepika Nair', 'Gauri Joshi', 'Heena Kapoor', 'Isha Mehra', 'Jiya Chopra', 'Kavya Malhotra', 'Leela Bhat', 'Meera Kaur', 'Neha Ahuja', 'Ojasvi Saxena', 'Pooja Tiwari', 'Riya Mishra', 'Sana Agarwal', 'Tara Pandey'];
-  
-  for (let i = 0; i < 32; i++) {
-    const isMale = i % 2 === 0;
-    const nameList = isMale ? maleNames : femaleNames;
-    const name = nameList[Math.floor(i / 2) % nameList.length];
-    
-    students.push({
-      id: i + 1,
-      rollNo: String(i + 1).padStart(2, '0'),
-      name: name,
-      gender: isMale ? 'Male' : 'Female',
-      dob: `${(i % 28) + 1}-${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][i % 12]}-2014`
-    });
+// Default mock data for design preview (No Admin APIs called)
+// TODO: Replace with Teacher-specific backend API calls when backend endpoint is ready
+const MOCK_TEACHER_CLASSES: TeacherClassData[] = [
+  {
+    id: 1,
+    name: 'Class 6',
+    academic_year_id: 1,
+    academic_year_title: '2025 - 2026',
+    class_teacher: 'Nikil R',
+    subjects: ['Mathematics', 'Science', 'English', 'Kannada'],
+    studentCount: 32,
+    subjectDetails: [
+      { id: 101, subject_name: 'Mathematics', teacher_name: 'Nikil R' },
+      { id: 102, subject_name: 'Science', teacher_name: 'Sunita Sharma' },
+      { id: 103, subject_name: 'English', teacher_name: 'Rahul V' },
+      { id: 104, subject_name: 'Kannada', teacher_name: 'Anand Kumar' }
+    ]
+  },
+  {
+    id: 2,
+    name: 'Class 7',
+    academic_year_id: 1,
+    academic_year_title: '2025 - 2026',
+    class_teacher: 'Sunita Sharma',
+    subjects: ['Mathematics', 'Social Studies', 'Telugu', 'Hindi'],
+    studentCount: 30,
+    subjectDetails: [
+      { id: 201, subject_name: 'Mathematics', teacher_name: 'Nikil R' },
+      { id: 202, subject_name: 'Social Studies', teacher_name: 'Priya Reddy' },
+      { id: 203, subject_name: 'Telugu', teacher_name: 'Venkatesh Rao' },
+      { id: 204, subject_name: 'Hindi', teacher_name: 'Meena Kumari' }
+    ]
+  },
+  {
+    id: 3,
+    name: 'Class 8',
+    academic_year_id: 1,
+    academic_year_title: '2025 - 2026',
+    class_teacher: 'Priya Reddy',
+    subjects: ['Physics', 'Chemistry', 'Mathematics', 'Computer Science'],
+    studentCount: 34,
+    subjectDetails: [
+      { id: 301, subject_name: 'Physics', teacher_name: 'Priya Reddy' },
+      { id: 302, subject_name: 'Chemistry', teacher_name: 'Sunita Sharma' },
+      { id: 303, subject_name: 'Mathematics', teacher_name: 'Nikil R' },
+      { id: 304, subject_name: 'Computer Science', teacher_name: 'Amit Patel' }
+    ]
+  },
+  {
+    id: 4,
+    name: 'Class 9',
+    academic_year_id: 2,
+    academic_year_title: '2026 - 2027',
+    class_teacher: 'Rahul V',
+    subjects: ['Mathematics', 'Biology', 'English', 'History'],
+    studentCount: 28,
+    subjectDetails: [
+      { id: 401, subject_name: 'Mathematics', teacher_name: 'Nikil R' },
+      { id: 402, subject_name: 'Biology', teacher_name: 'Dr. Ramesh' },
+      { id: 403, subject_name: 'English', teacher_name: 'Rahul V' },
+      { id: 404, subject_name: 'History', teacher_name: 'Kavita Roy' }
+    ]
   }
-  return students;
-};
+]
 
-const studentsData: StudentData[] = generateStudents();
+const MOCK_ACADEMIC_YEARS = [
+  { id: 'All', title: 'All Academic Years' },
+  { id: '1', title: '2025 - 2026' },
+  { id: '2', title: '2026 - 2027' }
+]
 
 export default function Classes() {
-  const [selectedClass, setSelectedClass] = useState<ClassData | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [classesList] = useState<TeacherClassData[]>(MOCK_TEACHER_CLASSES)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [academicYearFilter, setAcademicYearFilter] = useState('All')
   
-  // Pagination & Filter State
-  const [currentPage, setCurrentPage] = useState(1);
-  const [filterGender, setFilterGender] = useState<'All' | 'Male' | 'Female'>('All');
-  const [showFilterDropdown, setShowFilterDropdown] = useState(false);
-  
-  const filterRef = useRef<HTMLDivElement>(null);
+  // Level 2: Selected Class Detail View State
+  const [selectedClassDetail, setSelectedClassDetail] = useState<TeacherClassData | null>(null)
+  const [subjectSearchQuery, setSubjectSearchQuery] = useState('')
+  const [currentSubjectPage, setCurrentSubjectPage] = useState(1)
 
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (filterRef.current && !filterRef.current.contains(event.target as Node)) {
-        setShowFilterDropdown(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  // Filtered List based on Search & Academic Year Dropdown
+  const filteredClasses = classesList.filter(c => {
+    const q = searchQuery.toLowerCase().trim()
+    const matchesSearch = c.name.toLowerCase().includes(q) || c.class_teacher.toLowerCase().includes(q)
+    const matchesAY = academicYearFilter === 'All' || String(c.academic_year_id) === String(academicYearFilter)
+    return matchesSearch && matchesAY
+  })
 
-  if (selectedClass) {
-    const filteredStudents = studentsData.filter(student => {
-      const matchesSearch = student.name.toLowerCase().includes(searchQuery.toLowerCase()) || student.rollNo.includes(searchQuery);
-      const matchesGender = filterGender === 'All' || student.gender === filterGender;
-      return matchesSearch && matchesGender;
-    });
+  // Filtered Class Subjects for the selected class detail view
+  const classSubjectDetails = selectedClassDetail ? selectedClassDetail.subjectDetails : []
+  const filteredClassSubjects = classSubjectDetails.filter(sub => {
+    const q = subjectSearchQuery.toLowerCase().trim()
+    const subName = (sub.subject_name || '').toLowerCase()
+    const tName = (sub.teacher_name || '').toLowerCase()
+    return !q || subName.includes(q) || tName.includes(q)
+  })
 
-    const studentsPerPage = 8;
-    const totalPages = Math.ceil(filteredStudents.length / studentsPerPage) || 1;
-    const safeCurrentPage = Math.min(currentPage, totalPages);
-    
-    const indexOfLastStudent = safeCurrentPage * studentsPerPage;
-    const indexOfFirstStudent = indexOfLastStudent - studentsPerPage;
-    const currentStudents = filteredStudents.slice(indexOfFirstStudent, indexOfLastStudent);
+  const subjectsPerPage = 7
+  const totalSubjectPages = Math.ceil(filteredClassSubjects.length / subjectsPerPage) || 1
+  const safeCurrentSubjectPage = Math.min(currentSubjectPage, totalSubjectPages)
+  const indexOfLastSubject = safeCurrentSubjectPage * subjectsPerPage
+  const indexOfFirstSubject = indexOfLastSubject - subjectsPerPage
+  const currentClassSubjects = filteredClassSubjects.slice(indexOfFirstSubject, indexOfLastSubject)
 
-    return (
-      <div className="teacher-classes-container">
-        <div className="view-students-header">
-          <div className="header-top-row">
-            <div className="header-title-container">
-              <button className="back-button" onClick={() => setSelectedClass(null)}>
-                <ChevronLeft size={16} />
-                Back
-              </button>
-              <div className="divider"></div>
-              <h2>{selectedClass.className} &ndash; {selectedClass.sectionShort} <span className="dot">&bull;</span> {selectedClass.subject}</h2>
-            </div>
-            <div className="header-subtitle-container">
-              <span className="total-students-subtitle">Total Students: {selectedClass.studentsCount}</span>
-              <span className="subtitle-divider">|</span>
-              <span className="total-students-subtitle">Academic Year: 2025-26</span>
-            </div>
-          </div>
-        </div>
+  const classesForSelectedAY = classesList.filter(c => 
+    academicYearFilter === 'All' || String(c.academic_year_id) === String(academicYearFilter)
+  )
 
-        <div className="search-and-filter">
-          <div className="search-container">
-            <Search size={18} className="search-icon" />
-            <input 
-              type="text" 
-              placeholder="Search by name or roll no..." 
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="search-input"
-            />
-          </div>
-          <div className="filter-wrapper" ref={filterRef}>
-            <button 
-              className={`filter-btn ${filterGender !== 'All' ? 'active-filter' : ''}`}
-              onClick={() => setShowFilterDropdown(!showFilterDropdown)}
-            >
-              <Filter size={18} />
-            </button>
-            {showFilterDropdown && (
-              <div className="filter-dropdown">
-                <div 
-                  className={`filter-option ${filterGender === 'All' ? 'active' : ''}`} 
-                  onClick={() => { setFilterGender('All'); setShowFilterDropdown(false); setCurrentPage(1); }}
-                >
-                  All Students
-                </div>
-                <div 
-                  className={`filter-option ${filterGender === 'Male' ? 'active' : ''}`} 
-                  onClick={() => { setFilterGender('Male'); setShowFilterDropdown(false); setCurrentPage(1); }}
-                >
-                  Boys Only
-                </div>
-                <div 
-                  className={`filter-option ${filterGender === 'Female' ? 'active' : ''}`} 
-                  onClick={() => { setFilterGender('Female'); setShowFilterDropdown(false); setCurrentPage(1); }}
-                >
-                  Girls Only
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="table-container">
-          <table className="custom-table">
-            <thead>
-              <tr>
-                <th>Roll No.</th>
-                <th>Student Name</th>
-                <th>Gender</th>
-                <th>Date of Birth</th>
-              </tr>
-            </thead>
-            <tbody>
-              {currentStudents.map((student) => (
-                <tr key={student.id}>
-                  <td>{student.rollNo}</td>
-                  <td className="student-name">{student.name}</td>
-                  <td>
-                    <span className={`gender-pill ${student.gender.toLowerCase()}`}>
-                      {student.gender}
-                    </span>
-                  </td>
-                  <td className="dob-cell">{student.dob}</td>
-                </tr>
-              ))}
-              {currentStudents.length === 0 && (
-                <tr>
-                  <td colSpan={4} style={{ textAlign: 'center', padding: '30px', color: '#888' }}>
-                    No students found matching the criteria.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {totalPages > 1 && (
-          <div className="pagination-container">
-            <button 
-              className="page-btn" 
-              onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-              disabled={safeCurrentPage === 1}
-            >
-              Previous
-            </button>
-            <span className="page-info">
-              Page {safeCurrentPage} of {totalPages}
-            </span>
-            <button 
-              className="page-btn" 
-              onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-              disabled={safeCurrentPage === totalPages}
-            >
-              Next
-            </button>
-          </div>
-        )}
-      </div>
-    );
-  }
+  const totalClasses = classesForSelectedAY.length
+  const totalSubjects = Array.from(new Set(classesForSelectedAY.flatMap(cls => cls.subjects || []))).length
+  const totalStudents = classesForSelectedAY.reduce((acc, cls) => acc + cls.studentCount, 0)
 
   return (
-    <div className="teacher-classes-container">
-      <div className="table-container list-view-table">
-        <table className="custom-table">
-          <thead>
-            <tr>
-              <th>Class</th>
-              <th>Subject</th>
-              <th>Section</th>
-              <th>Academic Year</th>
-              <th>Total Students</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {classesData.map((cls) => (
-              <tr key={cls.id}>
-                <td className="fw-600">{cls.className}</td>
-                <td>{cls.subject}</td>
-                <td>
-                  <span className="section-pill">{cls.section}</span>
-                </td>
-                <td className="text-gray">{cls.academicYear}</td>
-                <td className="text-gray">{cls.studentsCount}</td>
-                <td>
-                  <button 
-                    className="view-btn"
-                    onClick={() => {
-                      setSelectedClass(cls);
-                      setSearchQuery('');
-                      setFilterGender('All');
-                      setCurrentPage(1);
-                    }}
-                  >
-                    View Students
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+    <div className="manage-users-container">
+      {/* 3 KPI Metric Cards (Matching Admin Design) */}
+      <div className="stats-cards-container">
+        <div className="stat-card total-classes-card">
+          <div className="stat-card-left" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <div className="stat-card-icon-wrapper primary">
+              <Layers className="stat-card-icon" />
+            </div>
+            <div className="stat-card-content">
+              <span className="stat-card-title">Total Classes</span>
+              <span className="stat-card-value">{totalClasses}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="stat-card">
+          <div className="stat-card-icon-wrapper success">
+            <BookOpen className="stat-card-icon" />
+          </div>
+          <div className="stat-card-content">
+            <span className="stat-card-title">Total Subjects</span>
+            <span className="stat-card-value">{totalSubjects}</span>
+          </div>
+        </div>
+
+        <div className="stat-card">
+          <div className="stat-card-icon-wrapper danger">
+            <Users className="stat-card-icon" />
+          </div>
+          <div className="stat-card-content">
+            <span className="stat-card-title">Total Number of Students</span>
+            <span className="stat-card-value">{totalStudents}</span>
+          </div>
+        </div>
       </div>
+
+      {/* RENDER VIEW HIERARCHY: Level 1 (Classes Table) -> Level 2 (Subjects Table) */}
+      {selectedClassDetail ? (
+        /* LEVEL 2: SUBJECTS LIST FOR SELECTED CLASS */
+        <div className="inside-table-container">
+          <div className="inside-table-header">
+            <button className="back-to-classes-btn" onClick={() => { setSelectedClassDetail(null); setCurrentSubjectPage(1); }}>
+              <ArrowLeft size={16} /> Back to Classes
+            </button>
+
+            <div className="inside-header-meta">
+              <h2 className="inside-class-name">
+                {selectedClassDetail.name} Subjects
+              </h2>
+              <div className="inside-badge-group">
+                <span className="meta-badge purple">
+                  <Calendar size={13} /> {selectedClassDetail.academic_year_title || '2025 - 2026'}
+                </span>
+                <span className="meta-badge purple">
+                  <UserCheck size={13} /> Class Teacher: {selectedClassDetail.class_teacher || 'Unassigned'}
+                </span>
+                <span className="meta-badge green">
+                  <BookOpen size={13} /> {classSubjectDetails.length} Total Subjects
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="inside-table-toolbar">
+            <div className="search-wrapper">
+              <Search size={18} className="search-icon" />
+              <input 
+                type="text" 
+                className="search-input" 
+                placeholder="Search subject or assigned teacher..."
+                value={subjectSearchQuery}
+                onChange={(e) => { setSubjectSearchQuery(e.target.value); setCurrentSubjectPage(1); }}
+              />
+            </div>
+          </div>
+
+          <div className="users-table-wrapper">
+            <table className="users-table">
+              <thead>
+                <tr>
+                  <th style={{ textAlign: 'left' }}>Subject Name</th>
+                  <th style={{ textAlign: 'left' }}>Assigned Teacher</th>
+                </tr>
+              </thead>
+              <tbody>
+                {currentClassSubjects.length > 0 ? (
+                  currentClassSubjects.map((sub, idx) => (
+                    <tr key={sub.id || idx}>
+                      <td style={{ textAlign: 'left' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                          <div className="user-avatar-placeholder" style={{ backgroundColor: '#5F3568', color: '#fff', width: '34px', height: '34px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: '13.5px' }}>
+                            {sub.subject_name ? sub.subject_name.charAt(0) : 'S'}
+                          </div>
+                          <span className="user-name" style={{ fontWeight: 600, color: '#1e293b', fontSize: '14px' }}>
+                            {sub.subject_name}
+                          </span>
+                        </div>
+                      </td>
+                      <td style={{ textAlign: 'left' }}>
+                        {sub.teacher_name ? (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <div style={{ width: '28px', height: '28px', borderRadius: '50%', backgroundColor: 'rgba(95, 53, 104, 0.1)', color: '#5F3568', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: '12px' }}>
+                              {sub.teacher_name.charAt(0)}
+                            </div>
+                            <span style={{ fontWeight: 600, color: '#5F3568', fontSize: '13.5px' }}>
+                              {sub.teacher_name}
+                            </span>
+                          </div>
+                        ) : (
+                          <span style={{ color: '#94a3b8', fontStyle: 'italic', fontSize: '13px' }}>
+                            Unassigned
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={2} style={{ textAlign: 'center', padding: '32px', color: '#64748b' }}>
+                      No subjects mapped for {selectedClassDetail.name}.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {filteredClassSubjects.length > 0 && (
+            <div className="users-pagination" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '20px', padding: '12px 16px', background: '#fff', borderRadius: '10px', border: '1px solid rgba(0,0,0,0.06)' }}>
+              <div style={{ fontSize: '13.5px', color: '#64748b' }}>
+                Showing {indexOfFirstSubject + 1} to {Math.min(indexOfLastSubject, filteredClassSubjects.length)} of {filteredClassSubjects.length} subjects
+              </div>
+
+              {totalSubjectPages > 1 && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <button 
+                    disabled={safeCurrentSubjectPage === 1}
+                    onClick={() => setCurrentSubjectPage(prev => Math.max(prev - 1, 1))}
+                    style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '6px 12px', borderRadius: '6px', border: '1px solid #e2e8f0', background: safeCurrentSubjectPage === 1 ? '#f8fafc' : '#ffffff', cursor: safeCurrentSubjectPage === 1 ? 'not-allowed' : 'pointer', fontSize: '13px', color: '#475569' }}
+                  >
+                    <ChevronLeft size={16} />
+                    <span>Previous</span>
+                  </button>
+
+                  {Array.from({ length: totalSubjectPages }, (_, i) => i + 1).map(pageNum => (
+                    <button
+                      key={pageNum}
+                      onClick={() => setCurrentSubjectPage(pageNum)}
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: '6px',
+                        border: pageNum === safeCurrentSubjectPage ? '1px solid #5F3568' : '1px solid #e2e8f0',
+                        background: pageNum === safeCurrentSubjectPage ? '#5F3568' : '#ffffff',
+                        color: pageNum === safeCurrentSubjectPage ? '#ffffff' : '#475569',
+                        fontWeight: pageNum === safeCurrentSubjectPage ? 600 : 400,
+                        cursor: 'pointer',
+                        fontSize: '13px'
+                      }}
+                    >
+                      {pageNum}
+                    </button>
+                  ))}
+
+                  <button 
+                    disabled={safeCurrentSubjectPage === totalSubjectPages}
+                    onClick={() => setCurrentSubjectPage(prev => Math.min(prev + 1, totalSubjectPages))}
+                    style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '6px 12px', borderRadius: '6px', border: '1px solid #e2e8f0', background: safeCurrentSubjectPage === totalSubjectPages ? '#f8fafc' : '#ffffff', cursor: safeCurrentSubjectPage === totalSubjectPages ? 'not-allowed' : 'pointer', fontSize: '13px', color: '#475569' }}
+                  >
+                    <span>Next</span>
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      ) : (
+        /* LEVEL 1: MAIN CLASSES TABLE (Matching Admin Design) */
+        <>
+          <div className="manage-users-header">
+            <div className="manage-users-actions" style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap', width: '100%' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, minWidth: '280px' }}>
+                <div className="search-box-wrapper" style={{ flex: 1, maxWidth: '100%' }}>
+                  <Search size={18} className="search-icon" />
+                  <input 
+                    type="text" 
+                    className="academic-search-input" 
+                    placeholder="Search classes by name or teacher..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    style={{ width: '100%' }}
+                  />
+                </div>
+                <button type="button" className="table-search-btn" style={{ padding: '9px 18px', backgroundColor: '#5F3568', color: '#ffffff', border: 'none', fontWeight: 600, fontSize: '13.5px', cursor: 'pointer', whiteSpace: 'nowrap', borderRadius: '8px' }}>
+                  Search
+                </button>
+              </div>
+
+              <div className="academic-filter-wrapper">
+                <Filter size={16} className="filter-icon" />
+                <select 
+                  value={academicYearFilter}
+                  onChange={(e) => setAcademicYearFilter(e.target.value)}
+                  className="academic-filter-select"
+                >
+                  {MOCK_ACADEMIC_YEARS.map(ay => (
+                    <option key={ay.id} value={ay.id}>{ay.title}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div className="users-table-wrapper">
+            <table className="users-table">
+              <thead>
+                <tr>
+                  <th>Class Name</th>
+                  {academicYearFilter === 'All' && <th>Academic Year</th>}
+                  <th>Class Teacher</th>
+                  <th>Subjects Config</th>
+                  <th>Total Students</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredClasses.length > 0 ? (
+                  filteredClasses.map(cls => (
+                    <tr 
+                      key={cls.id} 
+                      className="clickable-class-row" 
+                      onClick={() => { setSelectedClassDetail(cls); setCurrentSubjectPage(1); }}
+                      title="Click to view class subjects"
+                    >
+                      <td>
+                        <div className="user-cell">
+                          <span className="user-name class-link-text">{cls.name}</span>
+                        </div>
+                      </td>
+                      {academicYearFilter === 'All' && (
+                        <td>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13.5px', color: '#475569' }}>
+                            <Calendar size={14} style={{ color: '#5F3568' }} />
+                            <span>{cls.academic_year_title || '2025 - 2026'}</span>
+                          </div>
+                        </td>
+                      )}
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13.5px', color: '#4b5563' }}>
+                          <UserCheck size={14} style={{ color: '#5F3568' }} />
+                          <span>{cls.class_teacher || 'Unassigned'}</span>
+                        </div>
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                          {cls.subjects.slice(0, 3).map(s => (
+                            <span key={s} className="subject-pill-tag">{s}</span>
+                          ))}
+                          {cls.subjects.length > 3 && (
+                            <span className="subject-pill-tag more">+{cls.subjects.length - 3}</span>
+                          )}
+                        </div>
+                      </td>
+                      <td>
+                        <div className="total-students-cell">
+                          <Users size={14} style={{ color: '#059669' }} />
+                          <span>{cls.studentCount} Students</span>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={academicYearFilter === 'All' ? 5 : 4} style={{ textAlign: 'center', padding: '36px', color: '#6b7280' }}>
+                      No classes found.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
     </div>
-  );
+  )
 }

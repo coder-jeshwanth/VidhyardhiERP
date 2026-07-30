@@ -35,4 +35,28 @@ public class TeacherConsoleController {
         ApiResponse response = teacherConsoleService.getClassDetails(authHeader, classId);
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
+
+    @GetMapping("/students/overview")
+    public ResponseEntity<ApiResponse> getStudentsOverview(
+            @RequestHeader(value = "Authorization", required = true) String authHeader,
+            @RequestParam(value = "academicYearId", required = false) Long academicYearId) {
+        ApiResponse response = teacherConsoleService.getStudentsOverview(authHeader, academicYearId);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
+    @GetMapping("/students/class/{classId}/roster")
+    public ResponseEntity<ApiResponse> getClassStudentRoster(
+            @RequestHeader(value = "Authorization", required = true) String authHeader,
+            @PathVariable("classId") Long classId) {
+        ApiResponse response = teacherConsoleService.getClassStudentRoster(authHeader, classId);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
+    @GetMapping("/students/{studentId}/details")
+    public ResponseEntity<ApiResponse> getStudentDetails(
+            @RequestHeader(value = "Authorization", required = true) String authHeader,
+            @PathVariable("studentId") Long studentId) {
+        ApiResponse response = teacherConsoleService.getStudentDetails(authHeader, studentId);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
 }

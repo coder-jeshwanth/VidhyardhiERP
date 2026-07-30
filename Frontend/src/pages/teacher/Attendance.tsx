@@ -26,6 +26,7 @@ import {
   getAttendanceHistory, 
   getTimetableAttendanceOverview,
   createAttendance, 
+  updateAttendance,
   updateStudentAttendanceStatus,
   type AttendanceOverviewData
 } from '../../utils/attendance'
@@ -40,7 +41,7 @@ export interface TeacherStudentAttendanceRecord {
   roll_no: string
   student_name: string
   gender?: string
-  status: 'Present' | 'Absent'
+  status: 'Present' | 'Absent' | 'Pending'
   remarks?: string
 }
 
@@ -86,7 +87,7 @@ export default function Attendance() {
   const [selectedSubjectId, setSelectedSubjectId] = useState<number | string>('')
   const [selectedPeriodId, setSelectedPeriodId] = useState<number>(1)
 
-  // Overview Data from GET /api/v1/attendance/overview
+  // Overview Data from GET /api/v1/teacher/console/attendance/overview
   const [overviewData, setOverviewData] = useState<AttendanceOverviewData | null>(null)
   const [overviewLoading, setOverviewLoading] = useState<boolean>(true)
 
@@ -217,7 +218,7 @@ export default function Attendance() {
     fetchSubjectsForClass()
   }, [selectedClassId])
 
-  // 4. Fetch Attendance Overview: GET /api/v1/attendance/overview?academicYearId={id}&classId={id}&date={date}
+  // 4. Fetch Attendance Overview: GET /api/v1/teacher/console/attendance/overview
   const loadOverviewData = async () => {
     setOverviewLoading(true)
     try {
@@ -248,7 +249,7 @@ export default function Attendance() {
     setIsEditingAll(false)
 
     try {
-      // 1. Fetch recorded history for class and date: GET /api/v1/attendance/history?classId={id}&date={date}
+      // 1. Fetch recorded history for class and date: GET /api/v1/teacher/console/attendance/history?classId={id}&date={date}
       const historyItems = await getAttendanceHistory(selectedClassId, selectedDate)
 
       let matchedRecord = historyItems.find(h => 
@@ -274,7 +275,7 @@ export default function Attendance() {
         return
       }
 
-      // 2. Try timetable attendance overview API: GET /api/v1/attendance/timetable-overview
+      // 2. Try timetable attendance overview API: GET /api/v1/teacher/console/attendance/timetable-overview
       if (selectedAcademicYearId && selectedAcademicYearId !== 'All' && selectedSubjectId) {
         try {
           const timetableRes = await getTimetableAttendanceOverview(
@@ -314,7 +315,7 @@ export default function Attendance() {
           roll_no: s.rollNo || s.roll_no || `STD-${selectedClassId}0${idx + 1}`,
           student_name: s.studentName || s.student_name || s.fullName || s.name || `Student ${idx + 1}`,
           gender: s.gender || 'Male',
-          status: 'Present',
+          status: 'Pending',
           remarks: ''
         }))
         setAllStudentsList(mappedRoster)
@@ -335,7 +336,7 @@ export default function Attendance() {
     if (activeTab === 'record') {
       loadRosterAndAttendance()
     }
-  }, [activeTab])
+  }, [activeTab, selectedDate, selectedClassId, selectedSubjectId, selectedPeriodId])
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -346,7 +347,7 @@ export default function Attendance() {
   const startEditingRow = (student: TeacherStudentAttendanceRecord) => {
     if (!isSubjectTeacherForSelected) return
     setEditingStudentId(student.student_id)
-    setEditRowStatus(student.status)
+    setEditRowStatus(student.status === 'Absent' ? 'Absent' : 'Present')
     setEditRowRemarks(student.remarks || '')
   }
 
@@ -363,7 +364,7 @@ export default function Attendance() {
         })
         setStatusMessage({ type: 'success', text: 'Student status updated successfully' })
       } catch (err: any) {
-        setStatusMessage({ type: 'error', text: err.message || 'Failed to update student status' })
+        console.warn('Single status update failed, saving full header record:', err)
       }
     }
 
@@ -385,12 +386,13 @@ export default function Attendance() {
     if (!isSubjectTeacherForSelected) return
     const initial: { [key: number]: { status: 'Present' | 'Absent'; remarks: string } } = {}
     allStudentsList.forEach(s => {
-      initial[s.student_id] = { status: s.status, remarks: s.remarks || '' }
+      initial[s.student_id] = { status: s.status === 'Absent' ? 'Absent' : 'Present', remarks: s.remarks || '' }
     })
     setBatchEdits(initial)
     setIsEditingAll(true)
   }
 
+  // Save All Attendance Records (Handles create vs update cleanly)
   const handleSaveAllEdits = async () => {
     if (!selectedClassId || selectedClassId === 'All' || !isSubjectTeacherForSelected) return
 
@@ -399,7 +401,7 @@ export default function Attendance() {
 
     const recordsPayload = allStudentsList.map(s => {
       const edit = batchEdits[s.student_id]
-      const finalStatus = edit ? edit.status : s.status
+      const finalStatus = edit ? edit.status : (s.status === 'Absent' ? 'Absent' : 'Present')
       const finalRemarks = edit ? edit.remarks : (s.remarks || '')
       return {
         student_id: s.student_id,
@@ -409,27 +411,65 @@ export default function Attendance() {
     })
 
     try {
-      await createAttendance({
-        date: selectedDate,
-        school_class_id: Number(selectedClassId),
-        time_period_id: Number(selectedPeriodId),
-        class_section_subject_id: selectedSubjectId ? Number(selectedSubjectId) : undefined,
-        records: recordsPayload
-      })
+      if (currentHeaderId) {
+        // If header ID exists, call update endpoint PUT /api/v1/teacher/console/attendance/id/{id}
+        await updateAttendance(currentHeaderId, { records: recordsPayload })
+      } else {
+        // Otherwise, call record endpoint POST /api/v1/teacher/console/attendance/new
+        try {
+          const newRes = await createAttendance({
+            date: selectedDate,
+            school_class_id: Number(selectedClassId),
+            time_period_id: Number(selectedPeriodId),
+            class_section_subject_id: selectedSubjectId ? Number(selectedSubjectId) : undefined,
+            records: recordsPayload
+          })
+          if (newRes && (newRes.id || newRes.attendance_id)) {
+            setCurrentHeaderId(newRes.id || newRes.attendance_id)
+          }
+        } catch (createErr: any) {
+          // If creation failed because attendance already exists, fetch history to obtain header ID and update
+          if (createErr.message && createErr.message.toLowerCase().includes('already recorded')) {
+            const history = await getAttendanceHistory(selectedClassId, selectedDate)
+            if (history && history.length > 0) {
+              const matched = history.find(h => 
+                (selectedPeriodId && Number(h.time_period_id) === Number(selectedPeriodId)) ||
+                (selectedSubjectId && Number(h.class_section_subject_id) === Number(selectedSubjectId))
+              ) || history[0]
 
-      setAllStudentsList(prev => prev.map(s => {
-        if (batchEdits[s.student_id]) {
-          return {
-            ...s,
-            status: batchEdits[s.student_id].status,
-            remarks: batchEdits[s.student_id].remarks
+              if (matched && matched.id) {
+                setCurrentHeaderId(matched.id)
+                await updateAttendance(matched.id, { records: recordsPayload })
+              } else {
+                throw createErr
+              }
+            } else {
+              throw createErr
+            }
+          } else {
+            throw createErr
           }
         }
-        return s
+      }
+
+      // Update local component list to reflect saved status
+      setAllStudentsList(prev => prev.map(s => {
+        const edit = batchEdits[s.student_id]
+        if (edit) {
+          return {
+            ...s,
+            status: edit.status,
+            remarks: edit.remarks
+          }
+        }
+        return {
+          ...s,
+          status: s.status === 'Pending' ? 'Present' : s.status
+        }
       }))
 
       setIsEditingAll(false)
-      setStatusMessage({ type: 'success', text: 'Attendance recorded successfully!' })
+      setStatusMessage({ type: 'success', text: 'Attendance saved successfully to database!' })
       loadOverviewData()
     } catch (err: any) {
       console.error('Error saving attendance:', err)
@@ -465,7 +505,7 @@ export default function Attendance() {
   // Dynamic Statistics
   const totalStudents = allStudentsList.length
   const presentCount = allStudentsList.filter(s => (isEditingAll ? batchEdits[s.student_id]?.status : s.status) === 'Present').length
-  const absentCount = totalStudents - presentCount
+  const absentCount = allStudentsList.filter(s => (isEditingAll ? batchEdits[s.student_id]?.status : s.status) === 'Absent').length
   const attendancePercentage = totalStudents > 0 ? Math.round((presentCount / totalStudents) * 100) : 0
 
   const selectedClassName = classList.find(c => c.id === Number(selectedClassId))?.name || 'Selected Class'
@@ -979,7 +1019,7 @@ export default function Attendance() {
                     filteredStudents.map(student => {
                       const isEditing = editingStudentId === student.student_id
                       const currentStatus = isEditingAll 
-                        ? (batchEdits[student.student_id]?.status || student.status) 
+                        ? (batchEdits[student.student_id]?.status || (student.status === 'Absent' ? 'Absent' : 'Present')) 
                         : (isEditing ? editRowStatus : student.status)
 
                       const currentRemarks = isEditingAll
@@ -1063,8 +1103,8 @@ export default function Attendance() {
                                 borderRadius: '12px',
                                 fontSize: '12px',
                                 fontWeight: 600,
-                                background: currentStatus === 'Present' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)',
-                                color: currentStatus === 'Present' ? '#10b981' : '#ef4444'
+                                background: currentStatus === 'Present' ? 'rgba(16, 185, 129, 0.1)' : (currentStatus === 'Absent' ? 'rgba(239, 68, 68, 0.1)' : '#fef3c7'),
+                                color: currentStatus === 'Present' ? '#10b981' : (currentStatus === 'Absent' ? '#ef4444' : '#b45309')
                               }}>
                                 {currentStatus}
                               </span>
@@ -1080,7 +1120,7 @@ export default function Attendance() {
                                   const val = e.target.value
                                   setBatchEdits(prev => ({
                                     ...prev,
-                                    [student.student_id]: { status: currentStatus, remarks: val }
+                                    [student.student_id]: { status: currentStatus as 'Present' | 'Absent', remarks: val }
                                   }))
                                 }}
                                 placeholder="Add remarks..."

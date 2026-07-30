@@ -216,7 +216,7 @@ export default function ManageAssignments() {
     setToggling(true)
     try {
       const newAccepting = !(confirmToggleAssignment.is_accepting !== false)
-      await toggleAssignmentAcceptingApi(confirmToggleAssignment.id)
+      await toggleAssignmentAcceptingApi(confirmToggleAssignment.id, newAccepting)
       setAssignmentsList(prev => prev.map(a => a.id === confirmToggleAssignment.id ? { ...a, is_accepting: newAccepting } : a))
       setConfirmToggleAssignment(null)
     } catch (err: any) {

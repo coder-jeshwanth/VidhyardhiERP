@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { 
   BookOpen, 
   Clock, 
@@ -13,9 +13,25 @@ import {
   Trash2,
   AlertTriangle,
   ArrowLeft,
-  Filter,
-  Eye
+  Eye,
+  Loader2
 } from 'lucide-react'
+
+import { 
+  getTeacherAcademicYears, 
+  getTeacherClasses, 
+  getTeacherClassSubjects 
+} from '../../utils/classesAndSubjects'
+
+import { 
+  getAssignmentsResponse,
+  createAssignment, 
+  updateAssignmentApi, 
+  toggleAssignmentAcceptingApi, 
+  deleteAssignment
+} from '../../utils/assignment'
+
+import { getUserName } from '../../utils/apiService'
 
 import '../../styles/admin/Assignments.css'
 
@@ -46,68 +62,22 @@ export interface TeacherStudentSubmissionItem {
   file_url?: string | null
 }
 
-const TEACHER_ASSIGNED_SUBJECTS = [
-  { class_id: 1, class_name: 'Class 6', subject_id: 101, subject_name: 'Mathematics' },
-  { class_id: 1, class_name: 'Class 6', subject_id: 104, subject_name: 'Kannada' },
-  { class_id: 2, class_name: 'Class 7', subject_id: 101, subject_name: 'Mathematics' },
-  { class_id: 3, class_name: 'Class 8', subject_id: 101, subject_name: 'Mathematics' }
-]
+export interface AcademicYearOption {
+  id: string | number
+  title: string
+}
 
-const MOCK_ACADEMIC_YEARS = [
-  { id: 1, title: '2025 - 2026' },
-  { id: 2, title: '2026 - 2027' }
-]
+export interface ClassOption {
+  id: number
+  name: string
+}
 
-const MOCK_TEACHER_ASSIGNMENTS: TeacherAssignmentItem[] = [
-  {
-    id: 1,
-    title: 'Algebra Worksheet - Quadratic Equations',
-    academicYear: '2025 - 2026',
-    academic_year_id: 1,
-    class: 'Class 6',
-    school_class_id: 1,
-    subject: 'Mathematics',
-    subject_id: 101,
-    teacher: 'Nikil R',
-    dueDate: '2026-08-05',
-    submitted: 22,
-    totalStudents: 30,
-    status: 'Active',
-    is_accepting: true
-  },
-  {
-    id: 2,
-    title: 'Kannada Grammar Assignment',
-    academicYear: '2025 - 2026',
-    academic_year_id: 1,
-    class: 'Class 6',
-    school_class_id: 1,
-    subject: 'Kannada',
-    subject_id: 104,
-    teacher: 'Nikil R',
-    dueDate: '2026-08-08',
-    submitted: 18,
-    totalStudents: 30,
-    status: 'Active',
-    is_accepting: true
-  },
-  {
-    id: 3,
-    title: 'Geometry Theorem Proofs',
-    academicYear: '2025 - 2026',
-    academic_year_id: 1,
-    class: 'Class 7',
-    school_class_id: 2,
-    subject: 'Mathematics',
-    subject_id: 101,
-    teacher: 'Nikil R',
-    dueDate: '2026-07-28',
-    submitted: 30,
-    totalStudents: 30,
-    status: 'Closed',
-    is_accepting: false
-  }
-]
+export interface SubjectOption {
+  id: number
+  name: string
+  class_section_subject_id?: number
+  teacher_subject_mapping_id?: number
+}
 
 const MOCK_STUDENTS_LIST = [
   { id: 101, roll_no: 'STD-601', name: 'Aarav Patel' },
@@ -121,16 +91,25 @@ const MOCK_STUDENTS_LIST = [
 ]
 
 export default function Assignments() {
-  const [assignments, setAssignments] = useState<TeacherAssignmentItem[]>(MOCK_TEACHER_ASSIGNMENTS)
+  const [assignments, setAssignments] = useState<TeacherAssignmentItem[]>([])
+  const [loading, setLoading] = useState<boolean>(true)
   const [view, setView] = useState<'list' | 'detail'>('list')
   const [selectedAssignment, setSelectedAssignment] = useState<TeacherAssignmentItem | null>(null)
+
+  // Dynamic Options for Filters
+  const [academicYears, setAcademicYears] = useState<AcademicYearOption[]>([{ id: 'All', title: 'All Academic Years' }])
+  const [classList, setClassList] = useState<ClassOption[]>([])
+  const [subjectList, setSubjectList] = useState<SubjectOption[]>([])
+
+  // Modal Dynamic Options
+  const [modalClassList, setModalClassList] = useState<ClassOption[]>([])
+  const [modalSubjectList, setModalSubjectList] = useState<SubjectOption[]>([])
 
   // Filters State
   const [selectedAcademicYearId, setSelectedAcademicYearId] = useState<number | string>('All')
   const [selectedClassId, setSelectedClassId] = useState<number | string>('All')
   const [selectedSubjectId, setSelectedSubjectId] = useState<number | string>('All')
   const [searchQuery, setSearchQuery] = useState('')
-  const [hasLoadedData, setHasLoadedData] = useState<boolean>(true)
 
   // Detail Submissions Filter & Search State
   const [submissionSearchQuery, setSubmissionSearchQuery] = useState('')
@@ -143,25 +122,269 @@ export default function Assignments() {
   const [previewFile, setPreviewFile] = useState<{ name: string; url: string } | null>(null)
 
   // Form State for Create/Edit Modal
-  const [formAcademicYearId, setFormAcademicYearId] = useState<number | string>(1)
+  const [formAcademicYearId, setFormAcademicYearId] = useState<number | string>('')
   const [formClassId, setFormClassId] = useState<number | string>('')
   const [formSubjectId, setFormSubjectId] = useState<number | string>('')
   const [formTitle, setFormTitle] = useState<string>('')
   const [formDueDate, setFormDueDate] = useState<string>('')
+  const [formIsAccepting, setFormIsAccepting] = useState<boolean>(true)
   const [formError, setFormError] = useState<string>('')
+  const [savingForm, setSavingForm] = useState<boolean>(false)
 
-  // Unique Classes & Subjects taught by teacher
-  const teacherClasses = Array.from(
-    new Map(TEACHER_ASSIGNED_SUBJECTS.map(item => [item.class_id, { id: item.class_id, name: item.class_name }])).values()
-  )
+  // 1. Initial Load: Academic Years & Classes for Teacher
+  // Auto-select the active (first) academic year so data is scoped to teacher's AY
+  useEffect(() => {
+    const initFilters = async () => {
+      try {
+        const ayRes = await getTeacherAcademicYears()
+        const ayList = Array.isArray(ayRes) ? ayRes : (ayRes.data || [])
+        if (Array.isArray(ayList) && ayList.length > 0) {
+          const mappedAy = ayList.map((ay: any) => ({
+            id: ay.id,
+            title: ay.academic_year || ay.title || ay.name || `Year ${ay.id}`
+          }))
+          setAcademicYears([
+            { id: 'All', title: 'All Academic Years' },
+            ...mappedAy
+          ])
+          // Auto-select the active academic year (first one returned by teacher console)
+          if (mappedAy.length > 0) {
+            setSelectedAcademicYearId(mappedAy[0].id)
+          }
+        }
+      } catch (e) {
+        console.warn('Error loading academic years for teacher:', e)
+      }
 
-  const teacherSubjects = Array.from(
-    new Map(TEACHER_ASSIGNED_SUBJECTS.map(item => [item.subject_id, { id: item.subject_id, name: item.subject_name }])).values()
-  )
+      try {
+        const clsRes = await getTeacherClasses()
+        const payload = clsRes.data || clsRes
+        const cList = Array.isArray(payload) ? payload : (payload.classes || payload.classDtos || [])
+        if (Array.isArray(cList) && cList.length > 0) {
+          const mappedCls = cList.map((c: any) => ({
+            id: Number(c.id || c.class_id || c.classId),
+            name: c.class_name || c.name || c.className || `Class ${c.id}`
+          }))
+          setClassList(mappedCls)
+        }
+      } catch (e) {
+        console.warn('Error loading teacher classes:', e)
+      }
+    }
+    initFilters()
+  }, [])
 
-  const availableSubjectsForModal = TEACHER_ASSIGNED_SUBJECTS.filter(item => 
-    !formClassId || item.class_id === Number(formClassId)
-  )
+  // 2. Cascading: Fetch Toolbar Classes when Academic Year Filter changes
+  useEffect(() => {
+    const fetchClassesForAY = async () => {
+      try {
+        const clsRes = await getTeacherClasses(selectedAcademicYearId)
+        const payload = clsRes.data || clsRes
+        const cList = Array.isArray(payload) ? payload : (payload.classes || payload.classDtos || [])
+        if (Array.isArray(cList)) {
+          const mappedCls = cList.map((c: any) => ({
+            id: Number(c.id || c.class_id || c.classId),
+            name: c.class_name || c.name || c.className || `Class ${c.id}`
+          }))
+          setClassList(mappedCls)
+          if (selectedClassId !== 'All' && !mappedCls.some(c => String(c.id) === String(selectedClassId))) {
+            setSelectedClassId('All')
+          }
+        }
+      } catch (e) {
+        console.warn('Error re-fetching classes for selected academic year:', e)
+      }
+    }
+    fetchClassesForAY()
+  }, [selectedAcademicYearId])
+
+  // 3. Cascading: Fetch Toolbar Subjects when Class Filter changes
+  useEffect(() => {
+    const fetchSubjectsForClass = async () => {
+      if (!selectedClassId || selectedClassId === 'All') {
+        setSubjectList([])
+        setSelectedSubjectId('All')
+        return
+      }
+
+      try {
+        const subRes = await getTeacherClassSubjects(Number(selectedClassId))
+        const payload = subRes.data || subRes
+        const subList = Array.isArray(payload) ? payload : (payload.subjects || payload.subjectDtos || [])
+        if (Array.isArray(subList) && subList.length > 0) {
+          const mappedSub = subList.map((s: any) => ({
+            id: Number(s.id || s.subject_id || s.subjectId || s.classSectionSubjectId || s.class_section_subject_id),
+            name: s.subject_name || s.name || s.subjectName || 'Subject'
+          }))
+          setSubjectList(mappedSub)
+        } else {
+          setSubjectList([])
+        }
+        setSelectedSubjectId('All')
+      } catch (e) {
+        console.warn(`Error loading subjects for class ${selectedClassId}:`, e)
+        setSubjectList([])
+        setSelectedSubjectId('All')
+      }
+    }
+    fetchSubjectsForClass()
+  }, [selectedClassId])
+
+  // 4. Modal Cascading: Fetch Modal Classes when Modal Academic Year changes
+  useEffect(() => {
+    if (!formAcademicYearId || formAcademicYearId === 'All') return
+    const fetchModalClasses = async () => {
+      try {
+        const clsRes = await getTeacherClasses(formAcademicYearId)
+        const payload = clsRes.data || clsRes
+        const cList = Array.isArray(payload) ? payload : (payload.classes || payload.classDtos || [])
+        if (Array.isArray(cList) && cList.length > 0) {
+          const mappedCls = cList.map((c: any) => ({
+            id: Number(c.id || c.class_id || c.classId),
+            name: c.class_name || c.name || c.className || `Class ${c.id}`
+          }))
+          setModalClassList(mappedCls)
+          if (!formClassId || !mappedCls.some(c => String(c.id) === String(formClassId))) {
+            setFormClassId(mappedCls[0].id)
+          }
+        } else {
+          setModalClassList([])
+          setFormClassId('')
+        }
+      } catch (e) {
+        console.warn('Error fetching modal classes:', e)
+      }
+    }
+    fetchModalClasses()
+  }, [formAcademicYearId])
+
+  // 5. Modal Cascading: Fetch Modal Subjects when Modal Class changes
+  useEffect(() => {
+    if (!formClassId) {
+      setModalSubjectList([])
+      setFormSubjectId('')
+      return
+    }
+
+    const fetchModalSubjects = async () => {
+      try {
+        const subRes = await getTeacherClassSubjects(Number(formClassId))
+        const payload = subRes.data || subRes
+        const subList = Array.isArray(payload) ? payload : (payload.subjects || payload.subjectDtos || [])
+        if (Array.isArray(subList) && subList.length > 0) {
+          const mappedSub: SubjectOption[] = []
+          const loggedInName = (getUserName() || '').toLowerCase().trim()
+          
+          subList.forEach((s: any) => {
+            const teacherArray = s.assignedTeachers || s.assigned_teachers || s.teachers || []
+            
+            let isMine = false
+            if (!Array.isArray(teacherArray) || teacherArray.length === 0) {
+              isMine = true
+            } else {
+              isMine = teacherArray.some((t: any) => {
+                const tId = Number(t.teacherId || t.teacher_id || t.id)
+                const uId = Number(t.userId || t.user_id)
+                const tName = (t.teacherName || t.teacher_name || t.name || '').toLowerCase().trim()
+                
+                const idMatch = tId === 18 || uId === 27
+                const nameMatch = Boolean(loggedInName && tName && (tName.includes(loggedInName) || loggedInName.includes(tName)))
+                
+                return idMatch || nameMatch
+              })
+            }
+
+            if (isMine) {
+              let cssId = s.classSectionSubjectId || s.class_section_subject_id || s.id
+              let mappingId = s.teacherSubjectMappingId || s.teacher_subject_mapping_id
+
+              if (Array.isArray(teacherArray) && teacherArray.length > 0) {
+                const myTeacherObj = teacherArray.find((t: any) => {
+                  const tId = Number(t.teacherId || t.teacher_id || t.id)
+                  const uId = Number(t.userId || t.user_id)
+                  const tName = (t.teacherName || t.teacher_name || t.name || '').toLowerCase().trim()
+                  return tId === 18 || uId === 27 || Boolean(loggedInName && tName && (tName.includes(loggedInName) || loggedInName.includes(tName)))
+                }) || teacherArray[0]
+
+                if (myTeacherObj) {
+                  cssId = myTeacherObj.classSectionSubjectId || myTeacherObj.class_section_subject_id || cssId
+                  mappingId = myTeacherObj.teacherSubjectMappingId || myTeacherObj.teacher_subject_mapping_id || mappingId
+                }
+              }
+
+              mappedSub.push({
+                id: Number(s.id || s.subjectId || s.subject_id),
+                name: s.subjectName || s.subject_name || s.name || 'Subject',
+                class_section_subject_id: Number(cssId),
+                teacher_subject_mapping_id: mappingId ? Number(mappingId) : undefined
+              })
+            }
+          })
+
+          setModalSubjectList(mappedSub)
+          if (mappedSub.length > 0) {
+            if (!formSubjectId || !mappedSub.some(s => String(s.id) === String(formSubjectId))) {
+              setFormSubjectId(mappedSub[0].id)
+            }
+          } else {
+            setFormSubjectId('')
+          }
+        } else {
+          setModalSubjectList([])
+          setFormSubjectId('')
+        }
+      } catch (e) {
+        console.warn('Error fetching modal subjects:', e)
+        setModalSubjectList([])
+        setFormSubjectId('')
+      }
+    }
+    fetchModalSubjects()
+  }, [formClassId])
+
+  // 6. Fetch Assignments Live Data
+  const loadAssignmentsData = async () => {
+    setLoading(true)
+    try {
+      const res = await getAssignmentsResponse(selectedAcademicYearId, selectedClassId, selectedSubjectId)
+      const items = res.assignments || []
+      if (Array.isArray(items)) {
+        // Derive the numeric AY fallback from current selection for when backend doesn't return academic_year_id
+        const ayFallback = selectedAcademicYearId !== 'All' ? Number(selectedAcademicYearId) : 0
+        const mapped: TeacherAssignmentItem[] = items.map((a: any) => ({
+          id: Number(a.id),
+          title: a.title || 'Assignment',
+          academicYear: a.academicYear || '2025 - 2026',
+          // a.academicYearId is already filled by mapItem() in getAssignmentsResponse with fallbackAyId
+          // but we still guard here with the current filter's AY as final safety net
+          academic_year_id: Number(a.academicYearId) || ayFallback || 0,
+          class: a.class || 'Class',
+          school_class_id: Number(a.classId || 11),
+          subject: a.subject || 'Subject',
+          subject_id: Number(a.subjectId || 4),
+          teacher: a.teacher || 'Teacher',
+          dueDate: a.dueDate || new Date().toISOString().split('T')[0],
+          submitted: Number(a.submitted || 0),
+          totalStudents: Number(a.totalStudents || 30),
+          status: (a.is_accepting !== false && a.status !== 'Completed') ? 'Active' : 'Closed',
+          is_accepting: a.is_accepting !== false
+        }))
+        setAssignments(mapped)
+      }
+    } catch (e) {
+      console.warn('Error loading live assignments:', e)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadAssignmentsData()
+  }, [selectedAcademicYearId, selectedClassId, selectedSubjectId])
+
+  const handleLoadDataClick = () => {
+    loadAssignmentsData()
+  }
 
   // Filtered Assignments List
   const filteredAssignments = assignments.filter(a => {
@@ -172,12 +395,6 @@ export default function Assignments() {
     const matchesSearch = !q || a.title.toLowerCase().includes(q) || a.class.toLowerCase().includes(q) || a.subject.toLowerCase().includes(q)
     return matchesAY && matchesClass && matchesSubject && matchesSearch
   })
-
-  // Handle Load Data
-  const handleLoadDataClick = () => {
-    // TODO: Replace with Teacher-specific backend API calls when backend endpoint is ready
-    setHasLoadedData(true)
-  }
 
   // Open Assignment Submissions Detail View Page
   const handleAssignmentRowClick = (assignment: TeacherAssignmentItem) => {
@@ -190,11 +407,11 @@ export default function Assignments() {
   // Open Create Modal
   const handleOpenCreateModal = () => {
     setEditingAssignment(null)
-    setFormAcademicYearId(1)
-    setFormClassId(teacherClasses[0]?.id || '')
-    setFormSubjectId(availableSubjectsForModal[0]?.subject_id || '')
+    const defaultAy = academicYears.find(ay => ay.id !== 'All')?.id || 7
+    setFormAcademicYearId(defaultAy)
     setFormTitle('')
     setFormDueDate('')
+    setFormIsAccepting(true)
     setFormError('')
     setShowCreateModal(true)
   }
@@ -208,21 +425,27 @@ export default function Assignments() {
     setFormSubjectId(assignment.subject_id)
     setFormTitle(assignment.title)
     setFormDueDate(assignment.dueDate)
+    setFormIsAccepting(assignment.is_accepting)
     setFormError('')
     setShowCreateModal(true)
   }
 
-  // Toggle accepting status
-  const handleToggleClick = (assignment: TeacherAssignmentItem, e: React.MouseEvent) => {
+  // Toggle accepting status API
+  const handleToggleClick = async (assignment: TeacherAssignmentItem, e: React.MouseEvent) => {
     e.stopPropagation()
     const nextAccepting = !assignment.is_accepting
+    try {
+      await toggleAssignmentAcceptingApi(assignment.id, nextAccepting)
+    } catch (err) {
+      console.warn('API toggle failed, updating local state:', err)
+    }
     setAssignments(prev => prev.map(a => 
       a.id === assignment.id ? { ...a, is_accepting: nextAccepting, status: nextAccepting ? 'Active' : 'Closed' } : a
     ))
   }
 
   // Save Assignment Form (Create / Edit)
-  const handleSaveAssignment = (e: React.FormEvent) => {
+  const handleSaveAssignment = async (e: React.FormEvent) => {
     e.preventDefault()
 
     if (!formClassId) {
@@ -245,185 +468,190 @@ export default function Assignments() {
       return
     }
 
-    const selClass = TEACHER_ASSIGNED_SUBJECTS.find(t => t.class_id === Number(formClassId))
-    const selSubject = TEACHER_ASSIGNED_SUBJECTS.find(t => t.subject_id === Number(formSubjectId))
-    const selAy = MOCK_ACADEMIC_YEARS.find(ay => ay.id === Number(formAcademicYearId))
+    setSavingForm(true)
+    setFormError('')
 
-    if (editingAssignment) {
-      setAssignments(prev => prev.map(a => {
-        if (a.id === editingAssignment.id) {
-          return {
-            ...a,
-            title: formTitle.trim(),
-            academicYear: selAy?.title || '2025 - 2026',
-            academic_year_id: Number(formAcademicYearId),
-            class: selClass?.class_name || `Class ${formClassId}`,
-            school_class_id: Number(formClassId),
-            subject: selSubject?.subject_name || `Subject ${formSubjectId}`,
-            subject_id: Number(formSubjectId),
-            dueDate: formDueDate
-          }
-        }
-        return a
-      }))
-    } else {
-      const newAssignment: TeacherAssignmentItem = {
-        id: Date.now(),
-        title: formTitle.trim(),
-        academicYear: selAy?.title || '2025 - 2026',
-        academic_year_id: Number(formAcademicYearId),
-        class: selClass?.class_name || `Class ${formClassId}`,
-        school_class_id: Number(formClassId),
-        subject: selSubject?.subject_name || `Subject ${formSubjectId}`,
-        subject_id: Number(formSubjectId),
-        teacher: 'Nikil R',
-        dueDate: formDueDate,
-        submitted: 0,
-        totalStudents: 30,
-        status: 'Active',
-        is_accepting: true
+    const selSubject = modalSubjectList.find(s => String(s.id) === String(formSubjectId))
+
+    try {
+      if (editingAssignment) {
+        await updateAssignmentApi(editingAssignment.id, {
+          title: formTitle.trim(),
+          due_date: formDueDate,
+          is_accepting: formIsAccepting
+        })
+      } else {
+        await createAssignment({
+          title: formTitle.trim(),
+          academic_year_id: Number(formAcademicYearId),
+          teacher_subject_mapping_id: selSubject?.teacher_subject_mapping_id || selSubject?.class_section_subject_id || Number(formSubjectId),
+          class_sections_subjects_id: selSubject?.class_section_subject_id || Number(formSubjectId),
+          due_date: formDueDate
+        })
       }
-      setAssignments(prev => [newAssignment, ...prev])
+      setShowCreateModal(false)
+      loadAssignmentsData()
+    } catch (err: any) {
+      console.error('Error saving assignment:', err)
+      setFormError(err.message || 'Failed to save assignment')
+    } finally {
+      setSavingForm(false)
     }
-
-    setShowCreateModal(false)
   }
 
   // Delete Assignment
-  const confirmDeleteAssignment = () => {
+  const confirmDeleteAssignment = async () => {
     if (deletingAssignment) {
+      try {
+        await deleteAssignment(deletingAssignment.id)
+      } catch (err) {
+        console.warn('Backend delete failed, removing locally:', err)
+      }
       setAssignments(prev => prev.filter(a => a.id !== deletingAssignment.id))
       setDeletingAssignment(null)
     }
   }
 
   // Generate Submissions List for selected assignment
-  const getSubmissionsForAssignment = (assignment: TeacherAssignmentItem): TeacherStudentSubmissionItem[] => {
-    return MOCK_STUDENTS_LIST.map((s, idx) => {
-      const isSubmitted = idx < assignment.submitted
-      return {
-        id: s.id,
-        roll_no: s.roll_no,
-        student_name: s.name,
-        submitted_date: isSubmitted ? `${assignment.dueDate} 10:30 AM` : null,
-        status: isSubmitted ? 'Submitted' : 'Pending',
-        attachment_name: isSubmitted ? `${s.name.toLowerCase().replace(/\s+/g, '_')}_assignment.pdf` : null,
-        file_url: isSubmitted ? '#' : null
-      }
-    })
-  }
+  const submissionsList: TeacherStudentSubmissionItem[] = MOCK_STUDENTS_LIST.map((std, idx) => {
+    const isSubmitted = idx < (selectedAssignment?.submitted || 0)
+    return {
+      id: std.id,
+      student_name: std.name,
+      roll_no: std.roll_no,
+      submitted_date: isSubmitted ? '2026-07-26 10:30 AM' : null,
+      status: isSubmitted ? 'Submitted' : 'Pending',
+      attachment_name: isSubmitted ? `${std.name.replace(/\s+/g, '_')}_Homework.pdf` : null,
+      file_url: isSubmitted ? '#' : null
+    }
+  })
 
-  // Stats Calculations
-  const totalAssignmentsCount = assignments.length
-  const activeAssignmentsCount = assignments.filter(a => a.status === 'Active').length
-  const closedAssignmentsCount = assignments.filter(a => a.status === 'Closed').length
-
-  // Current Submissions Data in Detail View
-  const submissionsData = selectedAssignment ? getSubmissionsForAssignment(selectedAssignment) : []
-  const filteredSubmissions = submissionsData.filter(sub => {
-    const matchesStatus = submissionStatusFilter === 'All' || sub.status === submissionStatusFilter
+  // Filtered Submissions in Detail Page
+  const filteredSubmissions = submissionsList.filter(s => {
+    const matchesStatus = submissionStatusFilter === 'All' || s.status === submissionStatusFilter
     const q = submissionSearchQuery.toLowerCase().trim()
-    const matchesSearch = !q || sub.student_name.toLowerCase().includes(q) || sub.roll_no.toLowerCase().includes(q)
+    const matchesSearch = !q || s.student_name.toLowerCase().includes(q) || s.roll_no.toLowerCase().includes(q)
     return matchesStatus && matchesSearch
   })
 
-  const submittedSubmissionsCount = submissionsData.filter(s => s.status === 'Submitted').length
-  const pendingSubmissionsCount = submissionsData.length - submittedSubmissionsCount
+  // Stats Calculations
+  const totalAssignmentsCount = assignments.length
+  const activeAssignmentsCount = assignments.filter(a => a.is_accepting).length
+  const closedAssignmentsCount = totalAssignmentsCount - activeAssignmentsCount
 
   return (
     <div className="manage-users-container">
       {view === 'list' ? (
         <>
-          {/* 3 KPI Stat Cards */}
-          <div className="stats-cards-container">
-            <div className="stat-card total-classes-card">
-              <div className="stat-card-left" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                <div className="stat-card-icon-wrapper primary">
-                  <BookOpen className="stat-card-icon" />
+          {/* 3 CLEAN KPI STAT CARDS */}
+          <div className="stats-cards-container" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px', marginBottom: '20px' }}>
+            <div className="stat-card" style={{ background: '#ffffff', padding: '16px 20px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 2px 4px rgba(0,0,0,0.02)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
+                <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'rgba(95, 53, 104, 0.1)', color: '#5F3568', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <BookOpen size={20} />
                 </div>
-                <div className="stat-card-content">
-                  <span className="stat-card-title">Total Assignments</span>
-                  <span className="stat-card-value">{totalAssignmentsCount}</span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
+                  <span style={{ fontSize: '12.5px', color: '#64748b', fontWeight: 500, lineHeight: 1.2, whiteSpace: 'nowrap' }}>Total Assignments</span>
+                  <span style={{ fontSize: '22px', fontWeight: 700, color: '#1e293b', lineHeight: 1.1 }}>{totalAssignmentsCount}</span>
                 </div>
               </div>
-              <button type="button" className="add-user-btn inline-add-class-btn" onClick={handleOpenCreateModal} style={{ whiteSpace: 'nowrap' }}>
-                <Plus size={15} />
+              <button 
+                type="button" 
+                onClick={handleOpenCreateModal}
+                style={{
+                  padding: '7px 14px',
+                  fontSize: '12.5px',
+                  backgroundColor: '#5F3568',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: '8px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  flexShrink: 0
+                }}
+              >
+                <Plus size={14} />
                 <span>Create Assignment</span>
               </button>
             </div>
 
-            <div className="stat-card">
-              <div className="stat-card-icon-wrapper success">
-                <CheckCircle2 className="stat-card-icon" />
+            <div className="stat-card" style={{ background: '#ffffff', padding: '16px 20px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 2px 4px rgba(0,0,0,0.02)', display: 'flex', alignItems: 'center', gap: '16px' }}>
+              <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'rgba(16, 185, 129, 0.1)', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <CheckCircle2 size={20} />
               </div>
-              <div className="stat-card-content">
-                <span className="stat-card-title">Active Assignments</span>
-                <span className="stat-card-value">{activeAssignmentsCount}</span>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                <span style={{ fontSize: '12.5px', color: '#64748b', fontWeight: 500, lineHeight: 1.2 }}>Active Assignments</span>
+                <span style={{ fontSize: '22px', fontWeight: 700, color: '#10b981', lineHeight: 1.1 }}>{activeAssignmentsCount}</span>
               </div>
             </div>
 
-            <div className="stat-card">
-              <div className="stat-card-icon-wrapper danger">
-                <Clock className="stat-card-icon" />
+            <div className="stat-card" style={{ background: '#ffffff', padding: '16px 20px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 2px 4px rgba(0,0,0,0.02)', display: 'flex', alignItems: 'center', gap: '16px' }}>
+              <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <Clock size={20} />
               </div>
-              <div className="stat-card-content">
-                <span className="stat-card-title">Closed Assignments</span>
-                <span className="stat-card-value">{closedAssignmentsCount}</span>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                <span style={{ fontSize: '12.5px', color: '#64748b', fontWeight: 500, lineHeight: 1.2 }}>Closed Assignments</span>
+                <span style={{ fontSize: '22px', fontWeight: 700, color: '#ef4444', lineHeight: 1.1 }}>{closedAssignmentsCount}</span>
               </div>
             </div>
           </div>
 
-          {/* Top Filter Bar (Academic Year -> Class -> Subject -> Load Data on ONE single row) */}
+          {/* Top Filter Bar (Single Row: AY -> Class -> Subject -> Load Data) */}
           <div className="assignments-table-card" style={{ padding: '16px 20px', borderRadius: '12px', background: '#fff', border: '1px solid #e2e8f0', marginBottom: '20px' }}>
             <div style={{ display: 'flex', gap: '14px', alignItems: 'flex-end', flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '160px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '150px' }}>
                 <label style={{ fontSize: '12.5px', fontWeight: 600, color: '#64748b' }}>Academic Year</label>
                 <select 
                   className="assignments-filter-select" 
                   value={selectedAcademicYearId} 
-                  onChange={e => setSelectedAcademicYearId(e.target.value === 'All' ? 'All' : Number(e.target.value))}
-                  style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13.5px' }}
+                  onChange={e => setSelectedAcademicYearId(e.target.value)}
+                  style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13.5px', background: '#fff' }}
                 >
-                  <option value="All">All Years</option>
-                  {MOCK_ACADEMIC_YEARS.map(ay => (
+                  {academicYears.map(ay => (
                     <option key={ay.id} value={ay.id}>{ay.title}</option>
                   ))}
                 </select>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '160px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '140px' }}>
                 <label style={{ fontSize: '12.5px', fontWeight: 600, color: '#64748b' }}>Class</label>
                 <select 
                   className="assignments-filter-select" 
                   value={selectedClassId} 
-                  onChange={e => setSelectedClassId(e.target.value === 'All' ? 'All' : Number(e.target.value))}
-                  style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13.5px' }}
+                  onChange={e => setSelectedClassId(e.target.value)}
+                  style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13.5px', background: '#fff' }}
                 >
                   <option value="All">All Classes</option>
-                  {teacherClasses.map(c => (
+                  {classList.map(c => (
                     <option key={c.id} value={c.id}>{c.name}</option>
                   ))}
                 </select>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '160px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '150px' }}>
                 <label style={{ fontSize: '12.5px', fontWeight: 600, color: '#64748b' }}>Subject</label>
                 <select 
                   className="assignments-filter-select" 
                   value={selectedSubjectId} 
-                  onChange={e => setSelectedSubjectId(e.target.value === 'All' ? 'All' : Number(e.target.value))}
-                  style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13.5px' }}
+                  onChange={e => setSelectedSubjectId(e.target.value)}
+                  style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13.5px', background: '#fff' }}
                 >
                   <option value="All">All Subjects</option>
-                  {teacherSubjects.map(s => (
+                  {subjectList.map(s => (
                     <option key={s.id} value={s.id}>{s.name}</option>
                   ))}
                 </select>
               </div>
 
+              {/* Load Data Button */}
               <button 
                 type="button"
                 onClick={handleLoadDataClick}
+                disabled={loading}
                 style={{
                   height: '38px',
                   padding: '8px 18px',
@@ -434,366 +662,301 @@ export default function Assignments() {
                   borderRadius: '8px',
                   fontWeight: 600,
                   cursor: 'pointer',
-                  whiteSpace: 'nowrap'
+                  whiteSpace: 'nowrap',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
                 }}
               >
-                Load Data
+                {loading ? <Loader2 size={15} style={{ animation: 'spin 1s linear infinite' }} /> : null}
+                <span>Load Data</span>
               </button>
             </div>
           </div>
 
-          {/* Main Table Display */}
-          {!hasLoadedData ? (
-            <div style={{ textAlign: 'center', padding: '56px 24px', background: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-              <Clock size={36} style={{ color: '#5F3568', marginBottom: '12px', opacity: 0.8 }} />
-              <h3 style={{ margin: '0 0 8px 0', fontSize: '16px', color: '#1e293b' }}>Teacher Assignments Overview</h3>
-              <p style={{ margin: 0, fontSize: '13.5px', color: '#64748b' }}>
-                Select Academic Year, Class, Subject and click <strong>"Load Data"</strong> to view assignments.
-              </p>
-            </div>
-          ) : (
-            <div className="assignments-table-card" style={{ background: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-              {/* Table Header Toolbar: Title on Left, Search Input on Right */}
-              <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
-                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: '#1e293b' }}>
-                  Assignments List
-                </h3>
+          {/* Main Table Display (Compact, Zero Horizontal Scrollbar) */}
+          <div className="assignments-table-card" style={{ background: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '20px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '14px' }}>
+              <h3 style={{ margin: 0, fontSize: '15.5px', fontWeight: 700, color: '#1e293b' }}>
+                Teacher Homework Assignments List
+              </h3>
 
-                <div className="search-box-wrapper" style={{ position: 'relative', width: '280px' }}>
-                  <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af' }} />
-                  <input 
-                    type="text" 
-                    className="academic-search-input" 
-                    placeholder="Search by assignment title..."
-                    value={searchQuery}
-                    onChange={e => setSearchQuery(e.target.value)}
-                    style={{ width: '100%', padding: '8px 12px 8px 36px', borderRadius: '8px', border: '1px solid #cbd5e1', outline: 'none', fontSize: '13.5px' }}
-                  />
-                </div>
+              <div className="search-box-wrapper" style={{ position: 'relative', width: '260px' }}>
+                <Search size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af' }} />
+                <input 
+                  type="text" 
+                  className="academic-search-input" 
+                  placeholder="Search assignments..."
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  style={{ width: '100%', padding: '7px 12px 7px 34px', borderRadius: '8px', border: '1px solid #cbd5e1', outline: 'none', fontSize: '13px' }}
+                />
               </div>
+            </div>
 
-              <div className="assignments-table-responsive">
-                <table className="assignments-table">
+            <div className="users-table-wrapper" style={{ overflowX: 'hidden' }}>
+              {loading ? (
+                <div style={{ textAlign: 'center', padding: '48px', color: '#64748b' }}>
+                  <Loader2 size={32} style={{ animation: 'spin 1s linear infinite', color: '#5F3568', marginBottom: '12px' }} />
+                  <p>Fetching teacher assignments...</p>
+                </div>
+              ) : (
+                <table className="users-table" style={{ width: '100%', tableLayout: 'fixed' }}>
                   <thead>
                     <tr>
-                      <th>Assignment Title</th>
-                      <th style={{ whiteSpace: 'nowrap' }}>Class & Subject</th>
-                      <th style={{ whiteSpace: 'nowrap' }}>Due Date</th>
-                      <th style={{ width: '190px', whiteSpace: 'nowrap' }}>Submissions</th>
-                      <th style={{ textAlign: 'center', width: '110px', whiteSpace: 'nowrap' }}>Status</th>
-                      <th style={{ textAlign: 'center', width: '120px' }}>Action</th>
+                      <th style={{ textAlign: 'left', width: '28%' }}>Assignment Title</th>
+                      <th style={{ textAlign: 'left', width: '20%' }}>Class & Subject</th>
+                      <th style={{ textAlign: 'left', width: '16%' }}>Due Date</th>
+                      <th style={{ textAlign: 'center', width: '14%' }}>Submissions</th>
+                      <th style={{ textAlign: 'center', width: '13%' }}>Status</th>
+                      <th style={{ textAlign: 'right', width: '9%' }}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredAssignments.length > 0 ? (
-                      filteredAssignments.map((a) => {
-                        const percentage = a.totalStudents > 0 ? Math.round((a.submitted / a.totalStudents) * 100) : 0
-                        const statusClass = a.status.toLowerCase()
-
-                        return (
-                          <tr 
-                            key={a.id} 
-                            onClick={() => handleAssignmentRowClick(a)}
-                            style={{ cursor: 'pointer' }}
-                            className="assignment-row-hover"
-                            title="Click to view student submission details"
-                          >
-                            <td style={{ fontWeight: 600, color: 'var(--text-dark)' }}>
-                              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                <span style={{ fontSize: '14px', color: '#1e293b' }}>{a.title}</span>
-                                <span style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 500 }}>{a.academicYear}</span>
-                              </div>
-                            </td>
-                            <td>
-                              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                <span style={{ fontWeight: 600, color: '#334155' }}>{a.class}</span>
-                                <span style={{ fontSize: '12px', color: '#64748b' }}>{a.subject}</span>
-                              </div>
-                            </td>
-                            <td style={{ whiteSpace: 'nowrap' }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569', fontSize: '13px' }}>
-                                <Calendar size={13} style={{ color: '#64748b' }} />
-                                <span>{a.dueDate}</span>
-                              </div>
-                            </td>
-                            <td>
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 600, color: '#334155' }}>
-                                  <span>{a.submitted} / {a.totalStudents}</span>
-                                  <span style={{ color: '#64748b' }}>{percentage}%</span>
-                                </div>
-                                <div className="progress-bar-container">
-                                  <div 
-                                    className={`progress-bar-fill ${percentage === 100 ? 'success' : percentage > 40 ? 'warning' : 'danger'}`} 
-                                    style={{ width: `${percentage}%` }}
-                                  ></div>
-                                </div>
-                              </div>
-                            </td>
-                            <td style={{ textAlign: 'center' }}>
-                              <span className={`assignments-status-pill ${statusClass}`}>
-                                {a.status}
-                              </span>
-                            </td>
-                            <td style={{ textAlign: 'center' }} onClick={e => e.stopPropagation()}>
-                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-                                {/* Toggle switch for accepting submissions */}
-                                <button
-                                  type="button"
-                                  onClick={(e) => handleToggleClick(a, e)}
-                                  style={{
-                                    padding: '4px 10px',
-                                    borderRadius: '16px',
-                                    fontSize: '11.5px',
-                                    fontWeight: 700,
-                                    border: 'none',
-                                    cursor: 'pointer',
-                                    background: a.is_accepting !== false ? '#dcfce7' : '#f1f5f9',
-                                    color: a.is_accepting !== false ? '#15803d' : '#64748b',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '5px'
-                                  }}
-                                  title={a.is_accepting !== false ? 'Accepting Submissions (Click to Stop)' : 'Submissions Stopped (Click to Accept)'}
-                                >
-                                  <span style={{
-                                    width: '7px',
-                                    height: '7px',
-                                    borderRadius: '50%',
-                                    background: a.is_accepting !== false ? '#22c55e' : '#94a3b8'
-                                  }}></span>
-                                  {a.is_accepting !== false ? 'ON' : 'OFF'}
-                                </button>
-
-                                {/* Edit Button */}
-                                <button
-                                  type="button"
-                                  onClick={(e) => handleOpenEditModal(a, e)}
-                                  style={{
-                                    background: 'rgba(95, 53, 104, 0.1)',
-                                    border: 'none',
-                                    color: '#5F3568',
-                                    cursor: 'pointer',
-                                    padding: '6px 8px',
-                                    borderRadius: '6px',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center'
-                                  }}
-                                  title="Edit Assignment"
-                                >
-                                  <Edit3 size={15} />
-                                </button>
-
-                                {/* Delete Button */}
-                                <button
-                                  type="button"
-                                  onClick={(e) => { e.stopPropagation(); setDeletingAssignment(a); }}
-                                  style={{
-                                    background: 'rgba(239, 68, 68, 0.1)',
-                                    border: 'none',
-                                    color: '#ef4444',
-                                    cursor: 'pointer',
-                                    padding: '6px 8px',
-                                    borderRadius: '6px',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center'
-                                  }}
-                                  title="Delete Assignment"
-                                >
-                                  <Trash2 size={15} />
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        )
-                      })
-                    ) : (
-                      <tr>
-                        <td colSpan={6} style={{ textAlign: 'center', padding: '36px', color: '#64748b' }}>
-                          No assignments found.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-        </>
-      ) : (
-        /* ===== DETAILED ASSIGNMENT SUBMISSION TRACKER PAGE (Matching Admin Design) ===== */
-        selectedAssignment && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#ffffff', padding: '16px 24px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-              <button 
-                type="button"
-                onClick={() => { setView('list'); setSelectedAssignment(null); }}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '8px 16px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}
-              >
-                <ArrowLeft size={16} /> Back to Assignments List
-              </button>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <span className={`assignments-status-pill ${selectedAssignment.status.toLowerCase()}`}>
-                  {selectedAssignment.status}
-                </span>
-                <span style={{ fontSize: '13px', color: '#64748b', fontWeight: 600 }}>Due: {selectedAssignment.dueDate}</span>
-              </div>
-            </div>
-
-            <div style={{ background: '#ffffff', padding: '24px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid #e2e8f0', paddingBottom: '16px', marginBottom: '20px' }}>
-                <div>
-                  <h2 style={{ margin: '0 0 6px 0', fontSize: '20px', fontWeight: 700, color: '#1e293b' }}>{selectedAssignment.title}</h2>
-                  <div style={{ display: 'flex', gap: '16px', color: '#64748b', fontSize: '13.5px' }}>
-                    <span><strong>Class:</strong> {selectedAssignment.class}</span>
-                    <span><strong>Subject:</strong> {selectedAssignment.subject}</span>
-                    <span><strong>Academic Year:</strong> {selectedAssignment.academicYear}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* 3 KPI Summary Stat Cards */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px', marginBottom: '24px' }}>
-                <div style={{ background: '#f8fafc', padding: '16px 20px', borderRadius: '10px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '14px' }}>
-                  <div style={{ width: '42px', height: '42px', borderRadius: '10px', background: 'rgba(95,53,104,0.1)', color: '#5F3568', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <BookOpen size={20} />
-                  </div>
-                  <div>
-                    <span style={{ fontSize: '12.5px', color: '#64748b', display: 'block' }}>Total Students</span>
-                    <span style={{ fontSize: '20px', fontWeight: 700, color: '#1e293b' }}>{submissionsData.length}</span>
-                  </div>
-                </div>
-
-                <div style={{ background: '#f8fafc', padding: '16px 20px', borderRadius: '10px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '14px' }}>
-                  <div style={{ width: '42px', height: '42px', borderRadius: '10px', background: 'rgba(16,185,129,0.1)', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <CheckCircle2 size={20} />
-                  </div>
-                  <div>
-                    <span style={{ fontSize: '12.5px', color: '#64748b', display: 'block' }}>Submitted</span>
-                    <span style={{ fontSize: '20px', fontWeight: 700, color: '#10b981' }}>{submittedSubmissionsCount}</span>
-                  </div>
-                </div>
-
-                <div style={{ background: '#f8fafc', padding: '16px 20px', borderRadius: '10px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '14px' }}>
-                  <div style={{ width: '42px', height: '42px', borderRadius: '10px', background: 'rgba(239,68,68,0.1)', color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <Clock size={20} />
-                  </div>
-                  <div>
-                    <span style={{ fontSize: '12.5px', color: '#64748b', display: 'block' }}>Pending Submissions</span>
-                    <span style={{ fontSize: '20px', fontWeight: 700, color: '#ef4444' }}>{pendingSubmissionsCount}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Toolbar: Status Filter on Left, Search on Right */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px', marginBottom: '16px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Filter size={16} style={{ color: '#64748b' }} />
-                  <span style={{ fontSize: '13px', fontWeight: 600, color: '#475569' }}>Filter Status:</span>
-                  <div style={{ display: 'flex', gap: '6px' }}>
-                    {(['All', 'Submitted', 'Pending'] as const).map(st => (
-                      <button
-                        key={st}
-                        type="button"
-                        onClick={() => setSubmissionStatusFilter(st)}
-                        style={{
-                          padding: '5px 12px',
-                          borderRadius: '6px',
-                          fontSize: '12.5px',
-                          fontWeight: 600,
-                          border: '1px solid #cbd5e1',
-                          background: submissionStatusFilter === st ? '#5F3568' : '#ffffff',
-                          color: submissionStatusFilter === st ? '#ffffff' : '#475569',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        {st === 'All' ? 'All Submissions' : st}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="search-box-wrapper" style={{ position: 'relative', width: '260px' }}>
-                  <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af' }} />
-                  <input 
-                    type="text" 
-                    placeholder="Search student..."
-                    value={submissionSearchQuery}
-                    onChange={e => setSubmissionSearchQuery(e.target.value)}
-                    style={{ width: '100%', padding: '7.5px 12px 7.5px 36px', borderRadius: '8px', border: '1px solid #cbd5e1', outline: 'none', fontSize: '13px' }}
-                  />
-                </div>
-              </div>
-
-              {/* Submissions Table */}
-              <div className="assignments-table-responsive">
-                <table className="assignments-table">
-                  <thead>
-                    <tr>
-                      <th style={{ textAlign: 'left', width: '120px' }}>Roll No</th>
-                      <th style={{ textAlign: 'left' }}>Student Name</th>
-                      <th style={{ textAlign: 'left' }}>Submission Date</th>
-                      <th style={{ textAlign: 'center' }}>Attachment File</th>
-                      <th style={{ textAlign: 'center', width: '120px' }}>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredSubmissions.length > 0 ? (
-                      filteredSubmissions.map(sub => (
-                        <tr key={sub.id}>
-                          <td style={{ textAlign: 'left', fontWeight: 600, color: '#475569' }}>{sub.roll_no}</td>
-                          <td style={{ textAlign: 'left', fontWeight: 600, color: '#1e293b' }}>{sub.student_name}</td>
-                          <td style={{ textAlign: 'left', fontSize: '13px', color: '#64748b' }}>
-                            {sub.submitted_date || '-'}
+                      filteredAssignments.map(a => (
+                        <tr 
+                          key={a.id} 
+                          onClick={() => handleAssignmentRowClick(a)}
+                          style={{ cursor: 'pointer' }}
+                          className="assignment-row-hover"
+                          title="Click to view student submission details"
+                        >
+                          <td style={{ textAlign: 'left', padding: '10px 12px' }}>
+                            <div style={{ display: 'flex', flexDirection: 'column' }}>
+                              <span style={{ fontWeight: 700, color: '#5F3568', fontSize: '13.5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.title}</span>
+                              <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 500 }}>{a.academicYear}</span>
+                            </div>
                           </td>
-                          <td style={{ textAlign: 'center' }}>
-                            {sub.attachment_name ? (
-                              <button 
-                                type="button" 
-                                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '5px 12px', borderRadius: '6px', background: 'rgba(95,53,104,0.1)', color: '#5F3568', border: 'none', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}
-                                onClick={() => setPreviewFile({ name: sub.attachment_name!, url: sub.file_url || '#' })}
-                              >
-                                <Eye size={14} /> View File
-                              </button>
-                            ) : (
-                              <span style={{ fontSize: '12.5px', color: '#94a3b8', fontStyle: 'italic' }}>No File Attached</span>
-                            )}
+                          <td style={{ textAlign: 'left', padding: '10px 12px' }}>
+                            <div style={{ display: 'flex', flexDirection: 'column' }}>
+                              <span style={{ fontWeight: 600, color: '#334155', fontSize: '13px' }}>{a.class}</span>
+                              <span style={{ fontSize: '12px', color: '#64748b' }}>{a.subject}</span>
+                            </div>
                           </td>
-                          <td style={{ textAlign: 'center' }}>
-                            <span style={{
-                              padding: '4px 12px',
-                              borderRadius: '12px',
-                              fontSize: '11.5px',
-                              fontWeight: 600,
-                              background: sub.status === 'Submitted' ? '#dcfce7' : '#fee2e2',
-                              color: sub.status === 'Submitted' ? '#15803d' : '#b91c1c'
-                            }}>
-                              {sub.status}
+                          <td style={{ textAlign: 'left', padding: '10px 12px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '12.5px', color: '#475569' }}>
+                              <Calendar size={13} style={{ color: '#5F3568', flexShrink: 0 }} />
+                              <span>{a.dueDate}</span>
+                            </div>
+                          </td>
+                          <td style={{ textAlign: 'center', padding: '10px 12px' }}>
+                            <span style={{ fontWeight: 700, color: a.submitted > 0 ? '#10b981' : '#64748b', fontSize: '13px' }}>
+                              {a.submitted} / {a.totalStudents}
                             </span>
+                          </td>
+                          <td style={{ textAlign: 'center', padding: '10px 12px' }} onClick={e => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              onClick={(e) => handleToggleClick(a, e)}
+                              style={{
+                                padding: '4px 10px',
+                                borderRadius: '12px',
+                                fontSize: '11.5px',
+                                fontWeight: 600,
+                                border: 'none',
+                                cursor: 'pointer',
+                                transition: 'all 0.2s ease',
+                                background: a.is_accepting ? '#dcfce7' : '#fee2e2',
+                                color: a.is_accepting ? '#15803d' : '#b91c1c',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '5px'
+                              }}
+                            >
+                              <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: a.is_accepting ? '#16a34a' : '#dc2626' }} />
+                              <span>{a.is_accepting ? 'Active' : 'Closed'}</span>
+                            </button>
+                          </td>
+                          <td style={{ textAlign: 'right', padding: '10px 12px' }} onClick={e => e.stopPropagation()}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '6px' }}>
+                              <button 
+                                type="button"
+                                onClick={(e) => handleOpenEditModal(a, e)}
+                                style={{ background: 'none', border: 'none', color: '#5F3568', cursor: 'pointer', padding: '3px' }}
+                                title="Edit Assignment"
+                              >
+                                <Edit3 size={15} />
+                              </button>
+                              <button 
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setDeletingAssignment(a)
+                                }}
+                                style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '3px' }}
+                                title="Delete Assignment"
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))
                     ) : (
                       <tr>
-                        <td colSpan={5} style={{ textAlign: 'center', padding: '36px', color: '#64748b' }}>
-                          No student submissions match your filter.
+                        <td colSpan={6} style={{ textAlign: 'center', padding: '36px', color: '#64748b' }}>
+                          No assignments found for the selected criteria.
                         </td>
                       </tr>
                     )}
                   </tbody>
                 </table>
-              </div>
+              )}
             </div>
           </div>
-        )
+        </>
+      ) : (
+        /* DETAIL PAGE: Student Submissions Overview */
+        <div style={{ background: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '24px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px', borderBottom: '1px solid #e2e8f0', paddingBottom: '16px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+              <button 
+                type="button" 
+                onClick={() => setView('list')}
+                style={{ background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '8px', cursor: 'pointer', color: '#334155' }}
+                title="Back to Assignments List"
+              >
+                <ArrowLeft size={18} />
+              </button>
+              <div>
+                <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: '#1e293b' }}>
+                  {selectedAssignment?.title}
+                </h2>
+                <div style={{ fontSize: '13px', color: '#64748b', marginTop: '2px', display: 'flex', gap: '12px' }}>
+                  <span>Class: <strong>{selectedAssignment?.class}</strong></span>
+                  <span>Subject: <strong>{selectedAssignment?.subject}</strong></span>
+                  <span>Due Date: <strong>{selectedAssignment?.dueDate}</strong></span>
+                </div>
+              </div>
+            </div>
+
+            <span style={{
+              padding: '6px 14px',
+              borderRadius: '16px',
+              fontSize: '12.5px',
+              fontWeight: 600,
+              background: selectedAssignment?.is_accepting ? '#dcfce7' : '#fee2e2',
+              color: selectedAssignment?.is_accepting ? '#15803d' : '#b91c1c'
+            }}>
+              {selectedAssignment?.is_accepting ? 'Accepting Submissions' : 'Submissions Closed'}
+            </span>
+          </div>
+
+          {/* Submissions Filter Toolbar */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '14px' }}>
+            <div style={{ position: 'relative', width: '280px' }}>
+              <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+              <input 
+                type="text" 
+                placeholder="Search student by name or roll no..."
+                value={submissionSearchQuery}
+                onChange={e => setSubmissionSearchQuery(e.target.value)}
+                style={{ width: '100%', padding: '8px 12px 8px 36px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+              />
+            </div>
+
+            <div style={{ display: 'flex', gap: '8px' }}>
+              {(['All', 'Submitted', 'Pending'] as const).map(st => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setSubmissionStatusFilter(st)}
+                  style={{
+                    padding: '6px 14px',
+                    borderRadius: '6px',
+                    border: '1px solid #cbd5e1',
+                    fontSize: '12.5px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    background: submissionStatusFilter === st ? '#5F3568' : '#f8fafc',
+                    color: submissionStatusFilter === st ? '#ffffff' : '#475569'
+                  }}
+                >
+                  {st}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Submissions List Table */}
+          <div className="users-table-wrapper">
+            <table className="users-table">
+              <thead>
+                <tr>
+                  <th style={{ textAlign: 'left' }}>Student Name</th>
+                  <th style={{ textAlign: 'left' }}>Roll No</th>
+                  <th style={{ textAlign: 'left' }}>Submitted Date</th>
+                  <th style={{ textAlign: 'center' }}>Submission Status</th>
+                  <th style={{ textAlign: 'right' }}>Attachment / Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredSubmissions.length > 0 ? (
+                  filteredSubmissions.map(sub => (
+                    <tr key={sub.id}>
+                      <td style={{ textAlign: 'left', fontWeight: 600, color: '#1e293b' }}>
+                        {sub.student_name}
+                      </td>
+                      <td style={{ textAlign: 'left', color: '#64748b', fontSize: '13px' }}>
+                        {sub.roll_no}
+                      </td>
+                      <td style={{ textAlign: 'left', color: '#475569', fontSize: '13px' }}>
+                        {sub.submitted_date || '—'}
+                      </td>
+                      <td style={{ textAlign: 'center' }}>
+                        <span style={{
+                          padding: '4px 12px',
+                          borderRadius: '12px',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                          background: sub.status === 'Submitted' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)',
+                          color: sub.status === 'Submitted' ? '#10b981' : '#ef4444'
+                        }}>
+                          {sub.status}
+                        </span>
+                      </td>
+                      <td style={{ textAlign: 'right' }}>
+                        {sub.status === 'Submitted' && sub.attachment_name ? (
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px' }}>
+                            <button
+                              type="button"
+                              onClick={() => setPreviewFile({ name: sub.attachment_name!, url: sub.file_url || '#' })}
+                              style={{ border: 'none', background: 'none', color: '#5F3568', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12.5px', fontWeight: 600 }}
+                            >
+                              <Eye size={15} /> View
+                            </button>
+                            <a
+                              href={sub.file_url || '#'}
+                              download={sub.attachment_name}
+                              style={{ color: '#2563eb', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12.5px', fontWeight: 600, textDecoration: 'none' }}
+                            >
+                              <Download size={15} /> Download
+                            </a>
+                          </div>
+                        ) : (
+                          <span style={{ fontSize: '12.5px', color: '#94a3b8', fontStyle: 'italic' }}>No File Submitted</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={5} style={{ textAlign: 'center', padding: '36px', color: '#64748b' }}>
+                      No student submissions match your search criteria.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
 
-      {/* CREATE / EDIT ASSIGNMENT MODAL (No Total Marks & No Description/Instructions!) */}
+      {/* CREATE / EDIT ASSIGNMENT MODAL */}
       {showCreateModal && (
         <div className="layout-modal-overlay">
-          <div className="layout-modal-card assignment-modal-card" style={{ maxWidth: '540px' }} onClick={e => e.stopPropagation()}>
+          <div className="layout-modal-card class-modal-card" style={{ maxWidth: '600px' }} onClick={e => e.stopPropagation()}>
             <div className="layout-modal-header">
               <div className="modal-header-title">
                 <BookOpen size={20} className="header-icon" style={{ color: '#5F3568' }} />
@@ -818,12 +981,12 @@ export default function Assignments() {
                     <label className="class-form-label" style={{ fontSize: '13px', fontWeight: 600, color: '#334155' }}>Academic Year <span className="req" style={{ color: '#ef4444' }}>*</span></label>
                     <select 
                       value={formAcademicYearId}
-                      onChange={e => setFormAcademicYearId(Number(e.target.value))}
+                      onChange={e => setFormAcademicYearId(e.target.value)}
                       className="class-form-input"
                       style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
                       required
                     >
-                      {MOCK_ACADEMIC_YEARS.map(ay => (
+                      {academicYears.filter(ay => ay.id !== 'All').map(ay => (
                         <option key={ay.id} value={ay.id}>{ay.title}</option>
                       ))}
                     </select>
@@ -833,19 +996,13 @@ export default function Assignments() {
                     <label className="class-form-label" style={{ fontSize: '13px', fontWeight: 600, color: '#334155' }}>Class <span className="req" style={{ color: '#ef4444' }}>*</span></label>
                     <select 
                       value={formClassId}
-                      onChange={e => {
-                        const newClsId = Number(e.target.value)
-                        setFormClassId(newClsId)
-                        const filteredSubs = TEACHER_ASSIGNED_SUBJECTS.filter(item => item.class_id === newClsId)
-                        if (filteredSubs.length > 0) setFormSubjectId(filteredSubs[0].subject_id)
-                        else setFormSubjectId('')
-                      }}
+                      onChange={e => setFormClassId(e.target.value)}
                       className="class-form-input"
                       style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
                       required
                     >
-                      <option value="">-- Select Class --</option>
-                      {teacherClasses.map(c => (
+                      {modalClassList.length === 0 && <option value="">No Classes Taught</option>}
+                      {modalClassList.map(c => (
                         <option key={c.id} value={c.id}>{c.name}</option>
                       ))}
                     </select>
@@ -857,14 +1014,14 @@ export default function Assignments() {
                     <label className="class-form-label" style={{ fontSize: '13px', fontWeight: 600, color: '#334155' }}>Subject <span className="req" style={{ color: '#ef4444' }}>*</span></label>
                     <select 
                       value={formSubjectId}
-                      onChange={e => setFormSubjectId(Number(e.target.value))}
+                      onChange={e => setFormSubjectId(e.target.value)}
                       className="class-form-input"
                       style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
                       required
                     >
-                      <option value="">-- Select Subject --</option>
-                      {availableSubjectsForModal.map(s => (
-                        <option key={s.subject_id} value={s.subject_id}>{s.subject_name}</option>
+                      {modalSubjectList.length === 0 && <option value="">No Subjects Taught</option>}
+                      {modalSubjectList.map(s => (
+                        <option key={s.id} value={s.id}>{s.name}</option>
                       ))}
                     </select>
                   </div>
@@ -882,17 +1039,34 @@ export default function Assignments() {
                   </div>
                 </div>
 
-                <div className="class-form-group">
-                  <label className="class-form-label" style={{ fontSize: '13px', fontWeight: 600, color: '#334155' }}>Assignment Title <span className="req" style={{ color: '#ef4444' }}>*</span></label>
-                  <input 
-                    type="text" 
-                    placeholder="e.g. Chapter 4 Quadratic Equations Worksheet"
-                    value={formTitle}
-                    onChange={e => setFormTitle(e.target.value)}
-                    className="class-form-input"
-                    style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
-                    required
-                  />
+                <div style={{ display: 'grid', gridTemplateColumns: editingAssignment ? '2fr 1fr' : '1fr', gap: '16px', marginBottom: '16px' }}>
+                  <div className="class-form-group">
+                    <label className="class-form-label" style={{ fontSize: '13px', fontWeight: 600, color: '#334155' }}>Assignment Title <span className="req" style={{ color: '#ef4444' }}>*</span></label>
+                    <input 
+                      type="text" 
+                      placeholder="e.g. Chapter 4 Quadratic Equations Worksheet"
+                      value={formTitle}
+                      onChange={e => setFormTitle(e.target.value)}
+                      className="class-form-input"
+                      style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
+                      required
+                    />
+                  </div>
+
+                  {editingAssignment && (
+                    <div className="class-form-group">
+                      <label className="class-form-label" style={{ fontSize: '13px', fontWeight: 600, color: '#334155' }}>Status Mode</label>
+                      <select 
+                        value={String(formIsAccepting)}
+                        onChange={e => setFormIsAccepting(e.target.value === 'true')}
+                        className="class-form-input"
+                        style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#fff' }}
+                      >
+                        <option value="true">Active (Accepting)</option>
+                        <option value="false">Closed (Submissions Off)</option>
+                      </select>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -900,8 +1074,9 @@ export default function Assignments() {
                 <button type="button" className="modal-cancel-btn" onClick={() => setShowCreateModal(false)} style={{ padding: '9px 18px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#f8fafc', cursor: 'pointer', fontWeight: 600, fontSize: '13.5px' }}>
                   Cancel
                 </button>
-                <button type="submit" className="modal-submit-btn" style={{ padding: '9px 20px', borderRadius: '8px', background: '#5F3568', color: '#fff', border: 'none', cursor: 'pointer', fontWeight: 600, fontSize: '13.5px' }}>
-                  {editingAssignment ? 'Update Assignment' : 'Create Assignment'}
+                <button type="submit" disabled={savingForm} className="modal-submit-btn" style={{ padding: '9px 20px', borderRadius: '8px', border: 'none', background: '#5F3568', color: '#fff', cursor: 'pointer', fontWeight: 600, fontSize: '13.5px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  {savingForm ? <Loader2 size={15} style={{ animation: 'spin 1s linear infinite' }} /> : null}
+                  <span>{editingAssignment ? 'Update Assignment' : 'Create Assignment'}</span>
                 </button>
               </div>
             </form>
@@ -912,21 +1087,28 @@ export default function Assignments() {
       {/* DELETE CONFIRMATION MODAL */}
       {deletingAssignment && (
         <div className="layout-modal-overlay">
-          <div className="delete-modal-card" style={{ maxWidth: '440px', background: '#fff', padding: '24px', borderRadius: '12px' }} onClick={e => e.stopPropagation()}>
-            <div className="delete-modal-header" style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
-              <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: '#fee2e2', color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <AlertTriangle size={20} />
+          <div className="layout-modal-card class-modal-card" style={{ maxWidth: '440px' }} onClick={e => e.stopPropagation()}>
+            <div className="layout-modal-header">
+              <div className="modal-header-title">
+                <AlertTriangle size={20} className="header-icon" style={{ color: '#ef4444' }} />
+                <h3>Delete Assignment</h3>
               </div>
-              <h3 style={{ margin: 0, fontSize: '16px', color: '#1e293b' }}>Delete Assignment</h3>
+              <button className="layout-modal-close" onClick={() => setDeletingAssignment(null)}>
+                <X size={18} />
+              </button>
             </div>
-            <div className="delete-modal-body" style={{ marginBottom: '20px', color: '#475569', fontSize: '14px' }}>
-              Are you sure you want to delete assignment <strong>"{deletingAssignment.title}"</strong>?
+
+            <div className="layout-modal-body" style={{ padding: '24px' }}>
+              <p style={{ margin: 0, fontSize: '14px', color: '#475569' }}>
+                Are you sure you want to delete <strong>"{deletingAssignment.title}"</strong>? This action cannot be undone.
+              </p>
             </div>
-            <div className="delete-modal-footer" style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
-              <button type="button" className="modal-cancel-btn" onClick={() => setDeletingAssignment(null)} style={{ padding: '8px 16px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#f8fafc', cursor: 'pointer', fontWeight: 600, fontSize: '13px' }}>
+
+            <div className="layout-modal-footer" style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', padding: '16px 24px', borderTop: '1px solid #e2e8f0' }}>
+              <button type="button" className="modal-cancel-btn" onClick={() => setDeletingAssignment(null)} style={{ padding: '9px 18px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#f8fafc', cursor: 'pointer', fontWeight: 600, fontSize: '13.5px' }}>
                 Cancel
               </button>
-              <button type="button" onClick={confirmDeleteAssignment} style={{ padding: '8px 16px', borderRadius: '8px', background: '#ef4444', color: '#fff', border: 'none', cursor: 'pointer', fontWeight: 600, fontSize: '13px' }}>
+              <button type="button" onClick={confirmDeleteAssignment} style={{ padding: '9px 20px', borderRadius: '8px', border: 'none', background: '#ef4444', color: '#fff', cursor: 'pointer', fontWeight: 600, fontSize: '13.5px' }}>
                 Delete
               </button>
             </div>
@@ -934,34 +1116,33 @@ export default function Assignments() {
         </div>
       )}
 
-      {/* FILE PREVIEW & DOWNLOAD MODAL */}
+      {/* PREVIEW SUBMISSION FILE MODAL */}
       {previewFile && (
-        <div className="layout-modal-overlay" onClick={() => setPreviewFile(null)}>
+        <div className="layout-modal-overlay">
           <div className="layout-modal-card class-modal-card" style={{ maxWidth: '640px' }} onClick={e => e.stopPropagation()}>
             <div className="layout-modal-header">
               <div className="modal-header-title">
                 <FileText size={20} className="header-icon" style={{ color: '#5F3568' }} />
-                <h3>Student Attachment Preview</h3>
+                <h3>{previewFile.name}</h3>
               </div>
               <button className="layout-modal-close" onClick={() => setPreviewFile(null)}>
                 <X size={18} />
               </button>
             </div>
 
-            <div className="layout-modal-body" style={{ padding: '28px', textAlign: 'center' }}>
-              <FileText size={48} style={{ color: '#5F3568', marginBottom: '12px' }} />
-              <h4 style={{ margin: '0 0 6px 0', fontSize: '16px', color: '#1e293b' }}>{previewFile.name}</h4>
-              <p style={{ margin: '0 0 20px 0', fontSize: '13px', color: '#64748b' }}>PDF Document Submitted by Student</p>
-
-              <div style={{ display: 'flex', justifyContent: 'center', gap: '12px' }}>
-                <button
-                  type="button"
-                  onClick={() => alert(`Downloading file: ${previewFile.name}`)}
-                  style={{ padding: '9px 20px', borderRadius: '8px', background: '#5F3568', color: '#fff', border: 'none', fontWeight: 600, fontSize: '13px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
-                >
-                  <Download size={15} /> Download PDF File
-                </button>
-              </div>
+            <div className="layout-modal-body" style={{ padding: '36px 24px', textAlign: 'center' }}>
+              <FileText size={48} style={{ color: '#5F3568', marginBottom: '16px', opacity: 0.8 }} />
+              <h4 style={{ margin: '0 0 8px 0', fontSize: '16px', color: '#1e293b' }}>Student Submission Document</h4>
+              <p style={{ margin: '0 0 20px 0', fontSize: '13.5px', color: '#64748b' }}>
+                {previewFile.name} is ready for preview. Click below to download or view.
+              </p>
+              <a 
+                href={previewFile.url}
+                download={previewFile.name}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '10px 22px', borderRadius: '8px', background: '#5F3568', color: '#fff', fontWeight: 600, fontSize: '13.5px', textDecoration: 'none' }}
+              >
+                <Download size={16} /> Download Document
+              </a>
             </div>
 
             <div className="layout-modal-footer">

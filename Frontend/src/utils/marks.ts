@@ -180,3 +180,69 @@ export const fetchStudentReportCards = async (
   }
   return data.data || data || [];
 };
+
+// Teacher Console Marks API Helpers
+export interface TeacherConsoleStudentMarkRow {
+  student_id: number;
+  roll_no: string;
+  student_name: string;
+  obtained_marks: number | null;
+  grade: string;
+}
+
+export interface TeacherConsoleMarksResponse {
+  totalStudents: number;
+  evaluatedStudents: string;
+  averageScore: string;
+  maxMarks: number;
+  isEditable: boolean;
+  students?: TeacherConsoleStudentMarkRow[];
+  rows?: TeacherConsoleStudentMarkRow[];
+}
+
+export interface TeacherConsoleSaveMarksRecordPayload {
+  student_id: number;
+  obtained_marks: number | null;
+}
+
+export interface TeacherConsoleSaveMarksPayload {
+  assessment_id: number;
+  class_id: number;
+  subject_id: number;
+  records: TeacherConsoleSaveMarksRecordPayload[];
+}
+
+export const getTeacherConsoleMarks = async (
+  academicYearId: number | string,
+  classId: number | string,
+  subjectId: number | string,
+  assessmentId: number | string
+): Promise<TeacherConsoleMarksResponse> => {
+  const queryParams = new URLSearchParams({
+    academicYearId: String(academicYearId),
+    classId: String(classId),
+    subjectId: String(subjectId),
+    assessmentId: String(assessmentId)
+  });
+
+  const response = await authenticatedFetch(`/api/v1/teacher/console/marks?${queryParams.toString()}`);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch teacher console marks');
+  }
+  return data.data || data;
+};
+
+export const saveTeacherConsoleMarks = async (payload: TeacherConsoleSaveMarksPayload): Promise<any> => {
+  const response = await authenticatedFetch('/api/v1/teacher/console/marks/save', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to save marks');
+  }
+  return data;
+};
+

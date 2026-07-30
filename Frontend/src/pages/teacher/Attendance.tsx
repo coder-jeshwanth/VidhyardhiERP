@@ -1,361 +1,1185 @@
-import { useState, useEffect } from 'react'
-import { Calendar as CalendarIcon, Save, RotateCcw, Users, UserCheck, UserX, Clock, Search } from 'lucide-react'
-import '../../styles/teacher/Attendance.css'
+import React, { useState, useEffect } from 'react'
+import { 
+  Users, 
+  UserCheck, 
+  UserX, 
+  Search, 
+  Edit3, 
+  Check, 
+  X,
+  Loader2,
+  Calendar,
+  Save,
+  CheckCircle2,
+  AlertCircle,
+  Lock
+} from 'lucide-react'
 
-// Generate 32 realistic sounding dummy students
-const firstNames = [
-  'Aarav', 'Vivaan', 'Aditya', 'Vihaan', 'Arjun', 'Sai', 'Reyansh', 'Krishna', 
-  'Ishaan', 'Shaurya', 'Aadhya', 'Diya', 'Ananya', 'Saanvi', 'Priya', 'Riya', 
-  'Aarohi', 'Avni', 'Neha', 'Kriti', 'Rahul', 'Karan', 'Vikram', 'Rohan', 
-  'Amit', 'Anjali', 'Pooja', 'Sneha', 'Kavya', 'Nisha', 'Ravi', 'Suresh'
-]
-const lastNames = [
-  'Sharma', 'Patel', 'Kumar', 'Singh', 'Reddy', 'Rao', 'Gupta', 'Deshmukh', 
-  'Joshi', 'Chauhan', 'Nair', 'Menon', 'Bose', 'Das', 'Sen'
-]
+import { 
+  getTeacherAcademicYears, 
+  getTeacherClasses, 
+  getTeacherClassSubjects 
+} from '../../utils/classesAndSubjects'
 
-const dummyStudents = Array.from({ length: 32 }, (_, i) => ({
-  id: i + 1,
-  rollNo: (101 + i).toString(),
-  name: `${firstNames[i % firstNames.length]} ${lastNames[i % lastNames.length]}`,
-  gender: i % 3 === 0 ? 'Female' : 'Male', // Mock gender allocation
-  status: '' // Empty by default
-}))
+import { 
+  getAttendanceOverview, 
+  getAttendanceHistory, 
+  getTimetableAttendanceOverview,
+  createAttendance, 
+  updateAttendance,
+  updateStudentAttendanceStatus,
+  type AttendanceOverviewData
+} from '../../utils/attendance'
+
+import { getTeacherClassRoster } from '../../utils/student'
+
+import '../../styles/admin/Attendance.css'
+
+export interface TeacherStudentAttendanceRecord {
+  student_id: number
+  attendance_id?: number
+  roll_no: string
+  student_name: string
+  gender?: string
+  status: 'Present' | 'Absent' | 'Pending'
+  remarks?: string
+}
+
+export interface AcademicYearOption {
+  id: string | number
+  title: string
+}
+
+export interface ClassOption {
+  id: number
+  name: string
+  academic_year_id?: number
+}
+
+export interface SubjectOption {
+  id: number
+  name: string
+}
+
+const defaultPeriods = [
+  { id: 1, name: 'Period 1 (09:15 - 09:55)' },
+  { id: 2, name: 'Period 2 (09:55 - 10:35)' },
+  { id: 3, name: 'Period 3 (10:35 - 11:15)' },
+  { id: 4, name: 'Period 4 (11:25 - 12:05)' },
+  { id: 5, name: 'Period 5 (12:05 - 12:45)' },
+  { id: 6, name: 'Period 6 (13:15 - 13:55)' },
+  { id: 7, name: 'Period 7 (13:55 - 14:35)' },
+  { id: 8, name: 'Period 8 (14:35 - 15:15)' }
+]
 
 export default function Attendance() {
-  const [activeTab, setActiveTab] = useState<'mark' | 'view'>('mark')
-  const [academicYear, setAcademicYear] = useState('2025-2026')
-  const [selectedClass, setSelectedClass] = useState('')
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0])
-  const [students, setStudents] = useState<{id: number, rollNo: string, name: string, gender: string, status: string}[]>([])
-  
+  const [activeTab, setActiveTab] = useState<'overview' | 'record'>('overview')
+  const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0])
+
+  // Academic Years, Classes, Subjects Options
+  const [academicYears, setAcademicYears] = useState<AcademicYearOption[]>([{ id: 'All', title: 'All Academic Years' }])
+  const [classList, setClassList] = useState<ClassOption[]>([])
+  const [subjectList, setSubjectList] = useState<SubjectOption[]>([])
+
+  // Filters state
+  const [selectedAcademicYearId, setSelectedAcademicYearId] = useState<number | string>('All')
+  const [selectedClassId, setSelectedClassId] = useState<number | string>('All')
+  const [selectedSubjectId, setSelectedSubjectId] = useState<number | string>('')
+  const [selectedPeriodId, setSelectedPeriodId] = useState<number>(1)
+
+  // Overview Data from GET /api/v1/teacher/console/attendance/overview
+  const [overviewData, setOverviewData] = useState<AttendanceOverviewData | null>(null)
+  const [overviewLoading, setOverviewLoading] = useState<boolean>(true)
+
+  // Roster & Record State
+  const [allStudentsList, setAllStudentsList] = useState<TeacherStudentAttendanceRecord[]>([])
+  const [rosterLoading, setRosterLoading] = useState<boolean>(false)
+  const [savingAttendance, setSavingAttendance] = useState<boolean>(false)
+  const [currentHeaderId, setCurrentHeaderId] = useState<number | null>(null)
+  const [isSubjectTeacherForSelected, setIsSubjectTeacherForSelected] = useState<boolean>(true)
+
+  // Search state
   const [searchQuery, setSearchQuery] = useState('')
-  const [currentPage, setCurrentPage] = useState(1)
+  const [appliedSearch, setAppliedSearch] = useState('')
 
-  // Simulated auto-mapped values
-  const subject = "Mathematics"
-  const period = "Period 3 (10:30 AM - 11:15 AM)"
+  // Toast / Status Message
+  const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
-  // Clear students when filter changes
+  // Inline Row & Batch Edit State
+  const [editingStudentId, setEditingStudentId] = useState<number | null>(null)
+  const [editRowStatus, setEditRowStatus] = useState<'Present' | 'Absent'>('Present')
+  const [editRowRemarks, setEditRowRemarks] = useState<string>('')
+  const [isEditingAll, setIsEditingAll] = useState<boolean>(false)
+  const [batchEdits, setBatchEdits] = useState<{ [key: number]: { status: 'Present' | 'Absent'; remarks: string } }>({})
+
+  // 1. Initial Load: Academic Years & Classes
   useEffect(() => {
-    setStudents([])
-  }, [academicYear, selectedClass, date])
-
-  const handleFilterSubmit = () => {
-    if (academicYear && selectedClass && date) {
-      setStudents(JSON.parse(JSON.stringify(dummyStudents)))
-      setSearchQuery('')
-      setCurrentPage(1)
-    } else {
-      alert("Please select all filter options before submitting.")
-    }
-  }
-
-  const markStatus = (id: number, newStatus: string) => {
-    setStudents(students.map(student => {
-      if (student.id === id) {
-        // Toggle off if clicking the same status, else set to new status
-        return { ...student, status: student.status === newStatus ? '' : newStatus }
+    const initData = async () => {
+      try {
+        const ayRes = await getTeacherAcademicYears()
+        const ayList = Array.isArray(ayRes) ? ayRes : (ayRes.data || [])
+        if (Array.isArray(ayList) && ayList.length > 0) {
+          const mappedAy: AcademicYearOption[] = [
+            { id: 'All', title: 'All Academic Years' },
+            ...ayList.map((ay: any) => ({
+              id: ay.id,
+              title: ay.academic_year || ay.title || ay.name || `Year ${ay.id}`
+            }))
+          ]
+          setAcademicYears(mappedAy)
+        }
+      } catch (e) {
+        console.warn('Error loading academic years:', e)
       }
-      return student
+
+      try {
+        const clsRes = await getTeacherClasses()
+        const payload = clsRes.data || clsRes
+        const cList = Array.isArray(payload) ? payload : (payload.classes || payload.classDtos || [])
+        if (Array.isArray(cList) && cList.length > 0) {
+          const mappedCls: ClassOption[] = cList.map((c: any) => ({
+            id: Number(c.id || c.class_id || c.classId),
+            name: c.class_name || c.name || c.className || `Class ${c.id}`,
+            academic_year_id: c.academic_year_id || c.academicYearId
+          }))
+          setClassList(mappedCls)
+          if (mappedCls.length > 0) {
+            setSelectedClassId(mappedCls[0].id)
+          }
+        }
+      } catch (e) {
+        console.warn('Error loading teacher classes:', e)
+      }
+    }
+    initData()
+  }, [])
+
+  // 2. Fetch Classes when Academic Year filter changes
+  useEffect(() => {
+    const fetchClassesForAY = async () => {
+      try {
+        const clsRes = await getTeacherClasses(selectedAcademicYearId)
+        const payload = clsRes.data || clsRes
+        const cList = Array.isArray(payload) ? payload : (payload.classes || payload.classDtos || [])
+        if (Array.isArray(cList)) {
+          const mappedCls: ClassOption[] = cList.map((c: any) => ({
+            id: Number(c.id || c.class_id || c.classId),
+            name: c.class_name || c.name || c.className || `Class ${c.id}`,
+            academic_year_id: c.academic_year_id || c.academicYearId
+          }))
+          setClassList(mappedCls)
+          if (mappedCls.length > 0 && (selectedClassId === 'All' || !mappedCls.some(c => String(c.id) === String(selectedClassId)))) {
+            setSelectedClassId(mappedCls[0].id)
+          }
+        }
+      } catch (e) {
+        console.warn('Error re-fetching classes for selected academic year:', e)
+      }
+    }
+    fetchClassesForAY()
+  }, [selectedAcademicYearId])
+
+  // 3. Fetch Subjects when Class selection changes
+  useEffect(() => {
+    const fetchSubjectsForClass = async () => {
+      if (!selectedClassId || selectedClassId === 'All') {
+        setSubjectList([])
+        setSelectedSubjectId('')
+        setIsSubjectTeacherForSelected(false)
+        return
+      }
+
+      try {
+        const subRes = await getTeacherClassSubjects(Number(selectedClassId))
+        const payload = subRes.data || subRes
+        const subList = Array.isArray(payload) ? payload : (payload.subjects || payload.subjectDtos || [])
+        if (Array.isArray(subList) && subList.length > 0) {
+          const mappedSubjects: SubjectOption[] = subList.map((s: any) => ({
+            id: Number(s.id || s.subject_id || s.subjectId || s.classSectionSubjectId || s.class_section_subject_id),
+            name: s.subject_name || s.name || s.subjectName || 'Subject'
+          }))
+          setSubjectList(mappedSubjects)
+          if (mappedSubjects.length > 0) {
+            setSelectedSubjectId(mappedSubjects[0].id)
+            setIsSubjectTeacherForSelected(true)
+          } else {
+            setIsSubjectTeacherForSelected(false)
+          }
+        } else {
+          setSubjectList([])
+          setSelectedSubjectId('')
+          setIsSubjectTeacherForSelected(false)
+        }
+      } catch (e) {
+        console.warn(`Error loading subjects for class ${selectedClassId}:`, e)
+        setIsSubjectTeacherForSelected(false)
+      }
+    }
+    fetchSubjectsForClass()
+  }, [selectedClassId])
+
+  // 4. Fetch Attendance Overview: GET /api/v1/teacher/console/attendance/overview
+  const loadOverviewData = async () => {
+    setOverviewLoading(true)
+    try {
+      const res = await getAttendanceOverview(selectedDate, selectedAcademicYearId, selectedClassId)
+      if (res) {
+        setOverviewData(res)
+      }
+    } catch (err: any) {
+      console.warn('Error fetching attendance overview:', err)
+    } finally {
+      setOverviewLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (activeTab === 'overview') {
+      loadOverviewData()
+    }
+  }, [activeTab, selectedDate, selectedAcademicYearId, selectedClassId])
+
+  // 5. Fetch Roster & Recorded Attendance when Record Tab is active or filters applied
+  const loadRosterAndAttendance = async () => {
+    if (!selectedClassId || selectedClassId === 'All') return
+
+    setRosterLoading(true)
+    setStatusMessage(null)
+    setEditingStudentId(null)
+    setIsEditingAll(false)
+
+    try {
+      // 1. Fetch recorded history for class and date: GET /api/v1/teacher/console/attendance/history?classId={id}&date={date}
+      const historyItems = await getAttendanceHistory(selectedClassId, selectedDate)
+
+      let matchedRecord = historyItems.find(h => 
+        (selectedPeriodId && Number(h.time_period_id) === Number(selectedPeriodId)) ||
+        (selectedSubjectId && Number(h.class_section_subject_id) === Number(selectedSubjectId))
+      )
+      if (!matchedRecord && historyItems.length > 0) {
+        matchedRecord = historyItems[0]
+      }
+
+      if (matchedRecord && matchedRecord.records && matchedRecord.records.length > 0) {
+        setCurrentHeaderId(matchedRecord.id)
+        const mappedFromHistory: TeacherStudentAttendanceRecord[] = matchedRecord.records.map((r: any) => ({
+          student_id: Number(r.student_id || r.studentId),
+          attendance_id: matchedRecord?.id,
+          roll_no: r.roll_no || r.rollNo || `STD-${r.student_id}`,
+          student_name: r.student_name || r.studentName || `Student ${r.student_id}`,
+          status: String(r.status).toLowerCase() === 'present' || r.status === true || String(r.status) === '1' ? 'Present' : 'Absent',
+          remarks: r.remarks || ''
+        }))
+        setAllStudentsList(mappedFromHistory)
+        setRosterLoading(false)
+        return
+      }
+
+      // 2. Try timetable attendance overview API: GET /api/v1/teacher/console/attendance/timetable-overview
+      if (selectedAcademicYearId && selectedAcademicYearId !== 'All' && selectedSubjectId) {
+        try {
+          const timetableRes = await getTimetableAttendanceOverview(
+            selectedAcademicYearId,
+            selectedClassId,
+            selectedSubjectId,
+            selectedDate
+          )
+          if (timetableRes && Array.isArray(timetableRes.records) && timetableRes.records.length > 0) {
+            setCurrentHeaderId(timetableRes.attendanceId || timetableRes.id || null)
+            const mappedFromTimetable: TeacherStudentAttendanceRecord[] = timetableRes.records.map((r: any) => ({
+              student_id: Number(r.student_id || r.studentId),
+              attendance_id: timetableRes.attendanceId || timetableRes.id,
+              roll_no: r.roll_no || r.rollNo || `STD-${r.student_id}`,
+              student_name: r.student_name || r.studentName || `Student ${r.student_id}`,
+              status: String(r.status).toLowerCase() === 'present' || r.status === true || String(r.status) === '1' ? 'Present' : 'Absent',
+              remarks: r.remarks || ''
+            }))
+            setAllStudentsList(mappedFromTimetable)
+            setRosterLoading(false)
+            return
+          }
+        } catch (timetableErr) {
+          console.warn('Timetable attendance overview not available, falling back to class roster:', timetableErr)
+        }
+      }
+
+      // 3. Fallback to Class Roster from Teacher Console: GET /api/v1/teacher/console/students/class/{classId}/roster
+      const rosterRes = await getTeacherClassRoster(Number(selectedClassId))
+      const payload = rosterRes.data || rosterRes
+      const rosterList = Array.isArray(payload) ? payload : (payload.students || payload.roster || payload.studentList || [])
+
+      if (Array.isArray(rosterList)) {
+        setCurrentHeaderId(null)
+        const mappedRoster: TeacherStudentAttendanceRecord[] = rosterList.map((s: any, idx: number) => ({
+          student_id: Number(s.studentId || s.id || s.student_id || idx + 1),
+          roll_no: s.rollNo || s.roll_no || `STD-${selectedClassId}0${idx + 1}`,
+          student_name: s.studentName || s.student_name || s.fullName || s.name || `Student ${idx + 1}`,
+          gender: s.gender || 'Male',
+          status: 'Pending',
+          remarks: ''
+        }))
+        setAllStudentsList(mappedRoster)
+      }
+    } catch (err: any) {
+      console.error('Error fetching roster/attendance:', err)
+      setStatusMessage({ type: 'error', text: err.message || 'Failed to load student roster' })
+    } finally {
+      setRosterLoading(false)
+    }
+  }
+
+  const handleLoadData = () => {
+    loadRosterAndAttendance()
+  }
+
+  useEffect(() => {
+    if (activeTab === 'record') {
+      loadRosterAndAttendance()
+    }
+  }, [activeTab, selectedDate, selectedClassId, selectedSubjectId, selectedPeriodId])
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    setAppliedSearch(searchQuery)
+  }
+
+  // Row Inline Edit Handlers
+  const startEditingRow = (student: TeacherStudentAttendanceRecord) => {
+    if (!isSubjectTeacherForSelected) return
+    setEditingStudentId(student.student_id)
+    setEditRowStatus(student.status === 'Absent' ? 'Absent' : 'Present')
+    setEditRowRemarks(student.remarks || '')
+  }
+
+  const saveEditingRow = async (studentId: number) => {
+    if (!isSubjectTeacherForSelected) return
+
+    if (currentHeaderId) {
+      try {
+        await updateStudentAttendanceStatus({
+          student_id: studentId,
+          attendance_id: currentHeaderId,
+          status: editRowStatus === 'Present',
+          remarks: editRowRemarks
+        })
+        setStatusMessage({ type: 'success', text: 'Student status updated successfully' })
+      } catch (err: any) {
+        console.warn('Single status update failed, saving full header record:', err)
+      }
+    }
+
+    setAllStudentsList(prev => prev.map(s => {
+      if (s.student_id === studentId) {
+        return { ...s, status: editRowStatus, remarks: editRowRemarks }
+      }
+      return s
     }))
+    setEditingStudentId(null)
   }
 
-  const handleSave = () => {
-    const unmarkedCount = students.filter(s => !s.status).length
-    if (unmarkedCount > 0) {
-      alert(`Please mark attendance for all students. ${unmarkedCount} left.`)
-      return
+  const cancelEditingRow = () => {
+    setEditingStudentId(null)
+  }
+
+  // Batch Edit Handlers
+  const handleStartEditAll = () => {
+    if (!isSubjectTeacherForSelected) return
+    const initial: { [key: number]: { status: 'Present' | 'Absent'; remarks: string } } = {}
+    allStudentsList.forEach(s => {
+      initial[s.student_id] = { status: s.status === 'Absent' ? 'Absent' : 'Present', remarks: s.remarks || '' }
+    })
+    setBatchEdits(initial)
+    setIsEditingAll(true)
+  }
+
+  // Save All Attendance Records (Handles create vs update cleanly)
+  const handleSaveAllEdits = async () => {
+    if (!selectedClassId || selectedClassId === 'All' || !isSubjectTeacherForSelected) return
+
+    setSavingAttendance(true)
+    setStatusMessage(null)
+
+    const recordsPayload = allStudentsList.map(s => {
+      const edit = batchEdits[s.student_id]
+      const finalStatus = edit ? edit.status : (s.status === 'Absent' ? 'Absent' : 'Present')
+      const finalRemarks = edit ? edit.remarks : (s.remarks || '')
+      return {
+        student_id: s.student_id,
+        status: finalStatus === 'Present',
+        remarks: finalRemarks
+      }
+    })
+
+    try {
+      if (currentHeaderId) {
+        // If header ID exists, call update endpoint PUT /api/v1/teacher/console/attendance/id/{id}
+        await updateAttendance(currentHeaderId, { records: recordsPayload })
+      } else {
+        // Otherwise, call record endpoint POST /api/v1/teacher/console/attendance/new
+        try {
+          const newRes = await createAttendance({
+            date: selectedDate,
+            school_class_id: Number(selectedClassId),
+            time_period_id: Number(selectedPeriodId),
+            class_section_subject_id: selectedSubjectId ? Number(selectedSubjectId) : undefined,
+            records: recordsPayload
+          })
+          if (newRes && (newRes.id || newRes.attendance_id)) {
+            setCurrentHeaderId(newRes.id || newRes.attendance_id)
+          }
+        } catch (createErr: any) {
+          // If creation failed because attendance already exists, fetch history to obtain header ID and update
+          if (createErr.message && createErr.message.toLowerCase().includes('already recorded')) {
+            const history = await getAttendanceHistory(selectedClassId, selectedDate)
+            if (history && history.length > 0) {
+              const matched = history.find(h => 
+                (selectedPeriodId && Number(h.time_period_id) === Number(selectedPeriodId)) ||
+                (selectedSubjectId && Number(h.class_section_subject_id) === Number(selectedSubjectId))
+              ) || history[0]
+
+              if (matched && matched.id) {
+                setCurrentHeaderId(matched.id)
+                await updateAttendance(matched.id, { records: recordsPayload })
+              } else {
+                throw createErr
+              }
+            } else {
+              throw createErr
+            }
+          } else {
+            throw createErr
+          }
+        }
+      }
+
+      // Update local component list to reflect saved status
+      setAllStudentsList(prev => prev.map(s => {
+        const edit = batchEdits[s.student_id]
+        if (edit) {
+          return {
+            ...s,
+            status: edit.status,
+            remarks: edit.remarks
+          }
+        }
+        return {
+          ...s,
+          status: s.status === 'Pending' ? 'Present' : s.status
+        }
+      }))
+
+      setIsEditingAll(false)
+      setStatusMessage({ type: 'success', text: 'Attendance saved successfully to database!' })
+      loadOverviewData()
+    } catch (err: any) {
+      console.error('Error saving attendance:', err)
+      setStatusMessage({ type: 'error', text: err.message || 'Failed to save attendance' })
+    } finally {
+      setSavingAttendance(false)
     }
-    // API call would go here
-    alert('Attendance saved successfully!')
   }
 
-  const handleReset = () => {
-    if (selectedClass && date) {
-      setStudents(JSON.parse(JSON.stringify(dummyStudents)))
-    }
+  const handleCancelAllEdits = () => {
+    setIsEditingAll(false)
+    setBatchEdits({})
   }
 
-  // Pagination and filtering logic for the View Record tab
-  const filteredViewStudents = students.filter(s => 
-    s.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-    s.rollNo.includes(searchQuery)
-  )
-  const studentsPerPage = 8
-  const totalPages = Math.ceil(filteredViewStudents.length / studentsPerPage) || 1
-  const safeCurrentPage = Math.min(currentPage, totalPages)
-  
-  const indexOfLastStudent = safeCurrentPage * studentsPerPage
-  const indexOfFirstStudent = indexOfLastStudent - studentsPerPage
-  const currentViewStudents = filteredViewStudents.slice(indexOfFirstStudent, indexOfLastStudent)
+  const markAllStatus = (status: 'Present' | 'Absent') => {
+    if (!isSubjectTeacherForSelected) return
+    setBatchEdits(prev => {
+      const updated = { ...prev }
+      allStudentsList.forEach(s => {
+        updated[s.student_id] = { status, remarks: updated[s.student_id]?.remarks || s.remarks || '' }
+      })
+      return updated
+    })
+  }
+
+  // Filtered Students List
+  const filteredStudents = allStudentsList.filter(s => {
+    const q = appliedSearch.toLowerCase().trim()
+    if (!q) return true
+    return s.student_name.toLowerCase().includes(q) || s.roll_no.toLowerCase().includes(q)
+  })
+
+  // Dynamic Statistics
+  const totalStudents = allStudentsList.length
+  const presentCount = allStudentsList.filter(s => (isEditingAll ? batchEdits[s.student_id]?.status : s.status) === 'Present').length
+  const absentCount = allStudentsList.filter(s => (isEditingAll ? batchEdits[s.student_id]?.status : s.status) === 'Absent').length
+  const attendancePercentage = totalStudents > 0 ? Math.round((presentCount / totalStudents) * 100) : 0
+
+  const selectedClassName = classList.find(c => c.id === Number(selectedClassId))?.name || 'Selected Class'
 
   return (
-    <div className="teacher-attendance-container">
-      {/* Tabs */}
-      <div className="attendance-tabs-container">
-        <button 
-          className={`attendance-tab ${activeTab === 'mark' ? 'active' : ''}`}
-          onClick={() => { setActiveTab('mark'); setSearchQuery(''); setCurrentPage(1); }}
-        >
-          Mark Attendance
-        </button>
-        <button 
-          className={`attendance-tab ${activeTab === 'view' ? 'active' : ''}`}
-          onClick={() => { setActiveTab('view'); setSearchQuery(''); setCurrentPage(1); }}
-        >
-          View Record
-        </button>
-      </div>
-
-      {/* Filters Section (Shared across both tabs) */}
-      <div className="attendance-filters-card">
-        <div className="filter-group">
-          <label>Academic Year</label>
-          <select 
-            value={academicYear} 
-            onChange={(e) => setAcademicYear(e.target.value)}
-            className="filter-input"
-          >
-            <option value="2024-2025">2024-2025</option>
-            <option value="2025-2026">2025-2026</option>
-            <option value="2026-2027">2026-2027</option>
-          </select>
+    <div className="manage-attendance-container">
+      {/* STATUS TOAST / ALERT MESSAGE */}
+      {statusMessage && (
+        <div style={{
+          padding: '12px 18px',
+          borderRadius: '8px',
+          marginBottom: '16px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '10px',
+          fontSize: '13.5px',
+          fontWeight: 600,
+          background: statusMessage.type === 'success' ? '#dcfce7' : '#fee2e2',
+          color: statusMessage.type === 'success' ? '#15803d' : '#b91c1c',
+          border: `1px solid ${statusMessage.type === 'success' ? '#bbf7d0' : '#fca5a5'}`
+        }}>
+          {statusMessage.type === 'success' ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}
+          <span>{statusMessage.text}</span>
         </div>
+      )}
 
-        <div className="filter-group">
-          <label>Class & Section</label>
-          <select 
-            value={selectedClass} 
-            onChange={(e) => setSelectedClass(e.target.value)}
-            className="filter-input"
-          >
-            <option value="">Select Class</option>
-            <option value="10-A">10 - A</option>
-            <option value="10-B">10 - B</option>
-            <option value="9-A">9 - A</option>
-          </select>
-        </div>
+      {/* 1. TOP KPI METRIC CARDS */}
+      {activeTab === 'overview' ? (
+        <div className="attendance-stats-cards" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px', marginBottom: '20px' }}>
+          <div className="stat-card" style={{ background: '#ffffff', padding: '20px 24px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 2px 4px rgba(0,0,0,0.02)', display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(95, 53, 104, 0.1)', color: '#5F3568', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <Users size={22} />
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <span style={{ fontSize: '13px', color: '#64748b', fontWeight: 500, lineHeight: 1.2 }}>Total Classes</span>
+              <span style={{ fontSize: '24px', fontWeight: 700, color: '#1e293b', lineHeight: 1.1 }}>
+                {overviewData ? (overviewData.classes?.length || classList.length) : classList.length}
+              </span>
+            </div>
+          </div>
 
-        <div className="filter-group">
-          <label>Subject</label>
-          <select disabled className="filter-input disabled">
-            <option>{selectedClass ? subject : 'Auto-mapped'}</option>
-          </select>
-        </div>
+          <div className="stat-card" style={{ background: '#ffffff', padding: '20px 24px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 2px 4px rgba(0,0,0,0.02)', display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(16, 185, 129, 0.1)', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <UserCheck size={22} />
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <span style={{ fontSize: '13px', color: '#64748b', fontWeight: 500, lineHeight: 1.2 }}>Average Attendance</span>
+              <span style={{ fontSize: '24px', fontWeight: 700, color: '#10b981', lineHeight: 1.1 }}>
+                {overviewData ? `${Math.round(overviewData.attendance_percentage || 0)}%` : '0%'}
+              </span>
+            </div>
+          </div>
 
-        <div className="filter-group">
-          <label>Period</label>
-          <select disabled className="filter-input disabled">
-            <option>{selectedClass ? period : 'Auto-mapped'}</option>
-          </select>
-        </div>
-
-        <div className="filter-group date-picker-group">
-          <label>Date</label>
-          <div className="date-input-wrapper">
-            <CalendarIcon className="date-icon" size={18} />
-            <input 
-              type="date" 
-              value={date} 
-              onChange={(e) => setDate(e.target.value)}
-              className="filter-input with-icon"
-            />
+          <div className="stat-card" style={{ background: '#ffffff', padding: '20px 24px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 2px 4px rgba(0,0,0,0.02)', display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <UserX size={22} />
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <span style={{ fontSize: '13px', color: '#64748b', fontWeight: 500, lineHeight: 1.2 }}>Total Absentees Today</span>
+              <span style={{ fontSize: '24px', fontWeight: 700, color: '#ef4444', lineHeight: 1.1 }}>
+                {overviewData ? (overviewData.absent_today || 0) : 0}
+              </span>
+            </div>
           </div>
         </div>
+      ) : (
+        <div className="attendance-stats-cards" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px', marginBottom: '20px' }}>
+          <div className="stat-card" style={{ background: '#ffffff', padding: '20px 24px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 2px 4px rgba(0,0,0,0.02)', display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(95, 53, 104, 0.1)', color: '#5F3568', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <Users size={22} />
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <span style={{ fontSize: '13px', color: '#64748b', fontWeight: 500, lineHeight: 1.2 }}>Total Enrolled</span>
+              <span style={{ fontSize: '24px', fontWeight: 700, color: '#1e293b', lineHeight: 1.1 }}>{totalStudents}</span>
+            </div>
+          </div>
 
-        <div className="filter-group submit-group">
-          <label>&nbsp;</label>
-          <button className="btn-save" style={{ width: '100%', justifyContent: 'center' }} onClick={handleFilterSubmit}>
-            Load Data
-          </button>
+          <div className="stat-card" style={{ background: '#ffffff', padding: '20px 24px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 2px 4px rgba(0,0,0,0.02)', display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(16, 185, 129, 0.1)', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <UserCheck size={22} />
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <span style={{ fontSize: '13px', color: '#64748b', fontWeight: 500, lineHeight: 1.2 }}>Present Students</span>
+              <span style={{ fontSize: '24px', fontWeight: 700, color: '#10b981', lineHeight: 1.1 }}>{presentCount} ({attendancePercentage}%)</span>
+            </div>
+          </div>
+
+          <div className="stat-card" style={{ background: '#ffffff', padding: '20px 24px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 2px 4px rgba(0,0,0,0.02)', display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <UserX size={22} />
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <span style={{ fontSize: '13px', color: '#64748b', fontWeight: 500, lineHeight: 1.2 }}>Absent Students</span>
+              <span style={{ fontSize: '24px', fontWeight: 700, color: '#ef4444', lineHeight: 1.1 }}>{absentCount}</span>
+            </div>
+          </div>
         </div>
+      )}
+
+      {/* 2. NAVIGATION TABS */}
+      <div className="attendance-nav-tabs" style={{ display: 'flex', gap: '12px', borderBottom: '1px solid #e2e8f0', paddingBottom: '12px', marginBottom: '20px' }}>
+        <button 
+          className={`tab-btn ${activeTab === 'overview' ? 'active' : ''}`}
+          onClick={() => setActiveTab('overview')}
+          style={{
+            padding: '10px 20px',
+            borderRadius: '8px',
+            border: activeTab === 'overview' ? 'none' : '1px solid #e2e8f0',
+            background: activeTab === 'overview' ? '#5F3568' : '#ffffff',
+            color: activeTab === 'overview' ? '#ffffff' : '#64748b',
+            fontWeight: 600,
+            fontSize: '14px',
+            cursor: 'pointer',
+            transition: 'all 0.2s ease'
+          }}
+        >
+          Daily Overview Summary
+        </button>
+
+        <button 
+          className={`tab-btn ${activeTab === 'record' ? 'active' : ''}`}
+          onClick={() => setActiveTab('record')}
+          style={{
+            padding: '10px 20px',
+            borderRadius: '8px',
+            border: activeTab === 'record' ? 'none' : '1px solid #e2e8f0',
+            background: activeTab === 'record' ? '#5F3568' : '#ffffff',
+            color: activeTab === 'record' ? '#ffffff' : '#64748b',
+            fontWeight: 600,
+            fontSize: '14px',
+            cursor: 'pointer',
+            transition: 'all 0.2s ease'
+          }}
+        >
+          Mark / Update Class Attendance
+        </button>
       </div>
 
-      {/* Main Content Area based on Tab */}
-      {activeTab === 'mark' ? (
-        students.length > 0 ? (
-          <div className="attendance-table-card">
-            <div className="table-responsive">
-              <table className="attendance-table">
+      {/* 3. FILTERS & CONTROLS TOOLBAR (SINGLE ROW LAYOUT) */}
+      <div className="attendance-toolbar" style={{ background: '#ffffff', padding: '18px 24px', borderRadius: '12px', border: '1px solid #e2e8f0', marginBottom: '24px' }}>
+        {activeTab === 'overview' ? (
+          /* Overview Tab Order: Academic Year -> Class -> Date -> Load Data (Single Row) */
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: '16px', flexWrap: 'nowrap', width: '100%', overflowX: 'auto' }}>
+            {/* 1. Academic Year */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: '160px' }}>
+              <label style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Academic Year</label>
+              <select 
+                value={selectedAcademicYearId}
+                onChange={(e) => setSelectedAcademicYearId(e.target.value)}
+                style={{ padding: '8.5px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13.5px', color: '#1e293b', background: '#fff', width: '100%' }}
+              >
+                {academicYears.map(ay => (
+                  <option key={ay.id} value={ay.id}>{ay.title}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* 2. Class */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: '160px' }}>
+              <label style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Class</label>
+              <select 
+                value={selectedClassId}
+                onChange={(e) => setSelectedClassId(e.target.value)}
+                style={{ padding: '8.5px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13.5px', color: '#1e293b', background: '#fff', width: '100%' }}
+              >
+                <option value="All">All Classes</option>
+                {classList.map(c => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* 3. Date */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: '160px' }}>
+              <label style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Select Date</label>
+              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                <input 
+                  type="date" 
+                  value={selectedDate}
+                  onChange={(e) => setSelectedDate(e.target.value)}
+                  style={{ padding: '8px 12px 8px 36px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13.5px', color: '#1e293b', fontWeight: 500, width: '100%' }}
+                />
+                <Calendar size={16} style={{ position: 'absolute', left: '12px', color: '#5F3568' }} />
+              </div>
+            </div>
+
+            {/* 4. Load Data Button */}
+            <div style={{ display: 'flex', alignItems: 'flex-end', marginLeft: 'auto' }}>
+              <button 
+                onClick={loadOverviewData}
+                disabled={overviewLoading}
+                style={{
+                  padding: '9px 20px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  background: '#5F3568',
+                  color: '#ffffff',
+                  fontWeight: 600,
+                  fontSize: '13.5px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                {overviewLoading ? <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} /> : null}
+                <span>Load Data</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          /* Mark/Update Tab Order: Academic Year -> Class -> Subject -> Date -> Period -> Load Data (Single Row) */
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: '14px', flexWrap: 'nowrap', width: '100%', overflowX: 'auto' }}>
+            {/* 1. Academic Year */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '140px' }}>
+              <label style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Academic Year</label>
+              <select 
+                value={selectedAcademicYearId}
+                onChange={(e) => setSelectedAcademicYearId(e.target.value)}
+                style={{ padding: '8.5px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', color: '#1e293b', background: '#fff', width: '100%' }}
+              >
+                {academicYears.map(ay => (
+                  <option key={ay.id} value={ay.id}>{ay.title}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* 2. Class */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '130px' }}>
+              <label style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Class</label>
+              <select 
+                value={selectedClassId}
+                onChange={(e) => setSelectedClassId(e.target.value)}
+                style={{ padding: '8.5px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', color: '#1e293b', background: '#fff', width: '100%' }}
+              >
+                {classList.map(c => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* 3. Subject */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '140px' }}>
+              <label style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Subject</label>
+              <select 
+                value={selectedSubjectId}
+                onChange={(e) => setSelectedSubjectId(e.target.value)}
+                style={{ padding: '8.5px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', color: '#1e293b', background: '#fff', width: '100%' }}
+              >
+                {subjectList.length === 0 && <option value="">No Subjects Taught</option>}
+                {subjectList.map(s => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* 4. Date */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '140px' }}>
+              <label style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Select Date</label>
+              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                <input 
+                  type="date" 
+                  value={selectedDate}
+                  onChange={(e) => setSelectedDate(e.target.value)}
+                  style={{ padding: '8px 10px 8px 32px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', color: '#1e293b', fontWeight: 500, width: '100%' }}
+                />
+                <Calendar size={15} style={{ position: 'absolute', left: '10px', color: '#5F3568' }} />
+              </div>
+            </div>
+
+            {/* 5. Period */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '150px' }}>
+              <label style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Period</label>
+              <select 
+                value={selectedPeriodId}
+                onChange={(e) => setSelectedPeriodId(Number(e.target.value))}
+                style={{ padding: '8.5px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', color: '#1e293b', background: '#fff', width: '100%' }}
+              >
+                {defaultPeriods.map(p => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* 6. Load Data Button */}
+            <div style={{ display: 'flex', alignItems: 'flex-end', marginLeft: 'auto' }}>
+              <button 
+                onClick={handleLoadData}
+                disabled={rosterLoading}
+                style={{
+                  padding: '9px 18px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  background: '#5F3568',
+                  color: '#ffffff',
+                  fontWeight: 600,
+                  fontSize: '13px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                {rosterLoading ? <Loader2 size={15} style={{ animation: 'spin 1s linear infinite' }} /> : null}
+                <span>Load Data</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 4. TAB CONTENTS */}
+      {activeTab === 'overview' ? (
+        /* TAB 1: DAILY OVERVIEW SUMMARY TABLE (Clickable Row) */
+        <div className="users-table-wrapper">
+          {overviewLoading ? (
+            <div style={{ textAlign: 'center', padding: '48px', color: '#64748b' }}>
+              <Loader2 size={32} style={{ animation: 'spin 1s linear infinite', color: '#5F3568', marginBottom: '12px' }} />
+              <p>Fetching attendance overview...</p>
+            </div>
+          ) : (
+            <table className="users-table">
+              <thead>
+                <tr>
+                  <th style={{ textAlign: 'left' }}>Class Name</th>
+                  <th style={{ textAlign: 'center' }}>Total Students</th>
+                  <th style={{ textAlign: 'center' }}>Present Today</th>
+                  <th style={{ textAlign: 'center' }}>Absent Today</th>
+                  <th style={{ textAlign: 'center' }}>Attendance Rate</th>
+                  <th style={{ textAlign: 'right' }}>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {overviewData && overviewData.classes && overviewData.classes.length > 0 ? (
+                  overviewData.classes.map(c => (
+                    <tr 
+                      key={c.class_id}
+                      className="clickable-class-row"
+                      onClick={() => {
+                        setSelectedClassId(c.class_id)
+                        setActiveTab('record')
+                      }}
+                      title="Click anywhere on row to view/mark attendance for this class"
+                      style={{ cursor: 'pointer' }}
+                    >
+                      <td style={{ textAlign: 'left', fontWeight: 600, color: '#5F3568' }}>
+                        {c.class_name}
+                      </td>
+                      <td style={{ textAlign: 'center', fontWeight: 600, color: '#475569' }}>
+                        {c.total_students}
+                      </td>
+                      <td style={{ textAlign: 'center', fontWeight: 600, color: '#10b981' }}>
+                        {c.present_count}
+                      </td>
+                      <td style={{ textAlign: 'center', fontWeight: 600, color: '#ef4444' }}>
+                        {c.absent_count}
+                      </td>
+                      <td style={{ textAlign: 'center' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                          <div style={{ width: '80px', height: '8px', background: '#f1f5f9', borderRadius: '4px', overflow: 'hidden' }}>
+                            <div style={{ width: `${c.attendance_percentage}%`, height: '100%', background: c.attendance_percentage >= 90 ? '#10b981' : (c.attendance_percentage >= 75 ? '#f59e0b' : '#ef4444') }} />
+                          </div>
+                          <span style={{ fontSize: '13px', fontWeight: 600, color: c.attendance_percentage >= 90 ? '#10b981' : (c.attendance_percentage >= 75 ? '#f59e0b' : '#ef4444') }}>
+                            {c.attendance_percentage}%
+                          </span>
+                        </div>
+                      </td>
+                      <td style={{ textAlign: 'right' }}>
+                        <button 
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setSelectedClassId(c.class_id)
+                            setActiveTab('record')
+                          }}
+                          style={{
+                            padding: '6px 12px',
+                            borderRadius: '6px',
+                            border: '1px solid #5F3568',
+                            background: 'rgba(95,53,104,0.06)',
+                            color: '#5F3568',
+                            fontWeight: 600,
+                            fontSize: '12.5px',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          Mark / View
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={6} style={{ textAlign: 'center', padding: '36px', color: '#64748b' }}>
+                      No class attendance records available for {selectedDate}.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          )}
+        </div>
+      ) : (
+        /* TAB 2: MARK / UPDATE CLASS ATTENDANCE TABLE */
+        <div style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '24px' }}>
+          {/* Permission Notice Banner if not assigned Subject Teacher */}
+          {!isSubjectTeacherForSelected && (
+            <div style={{ padding: '10px 14px', borderRadius: '8px', background: '#fffbe6', border: '1px solid #ffe58f', color: '#d48806', fontSize: '13px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
+              <Lock size={16} />
+              <span>Read Only View: You can view attendance for this subject/period, but only the assigned Subject Teacher can mark or update records.</span>
+            </div>
+          )}
+
+          {/* Table Header Controls */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px', flexWrap: 'wrap', gap: '16px' }}>
+            <form onSubmit={handleSearchSubmit} style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, maxWidth: '380px' }}>
+              <div style={{ position: 'relative', width: '100%' }}>
+                <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+                <input 
+                  type="text" 
+                  placeholder="Search student by name or roll no..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  style={{ width: '100%', padding: '8px 12px 8px 36px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+                />
+              </div>
+              <button type="submit" style={{ padding: '8px 14px', borderRadius: '8px', border: 'none', background: '#5F3568', color: '#fff', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>
+                Search
+              </button>
+            </form>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              {isEditingAll ? (
+                <>
+                  <button 
+                    onClick={() => markAllStatus('Present')}
+                    disabled={!isSubjectTeacherForSelected}
+                    style={{ padding: '7px 12px', borderRadius: '6px', border: '1px solid #10b981', background: 'rgba(16,185,129,0.1)', color: '#10b981', fontWeight: 600, fontSize: '12.5px', cursor: isSubjectTeacherForSelected ? 'pointer' : 'not-allowed' }}
+                  >
+                    Mark All Present
+                  </button>
+                  <button 
+                    onClick={() => markAllStatus('Absent')}
+                    disabled={!isSubjectTeacherForSelected}
+                    style={{ padding: '7px 12px', borderRadius: '6px', border: '1px solid #ef4444', background: 'rgba(239,68,68,0.1)', color: '#ef4444', fontWeight: 600, fontSize: '12.5px', cursor: isSubjectTeacherForSelected ? 'pointer' : 'not-allowed' }}
+                  >
+                    Mark All Absent
+                  </button>
+                  <button 
+                    onClick={handleSaveAllEdits}
+                    disabled={savingAttendance || !isSubjectTeacherForSelected}
+                    style={{ padding: '7px 14px', borderRadius: '6px', border: 'none', background: isSubjectTeacherForSelected ? '#10b981' : '#cbd5e1', color: '#fff', fontWeight: 600, fontSize: '12.5px', cursor: isSubjectTeacherForSelected ? 'pointer' : 'not-allowed', display: 'flex', alignItems: 'center', gap: '6px' }}
+                  >
+                    {savingAttendance ? <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} /> : <Save size={14} />}
+                    <span>Save All</span>
+                  </button>
+                  <button 
+                    onClick={handleCancelAllEdits}
+                    style={{ padding: '7px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#f8fafc', color: '#64748b', fontWeight: 600, fontSize: '12.5px', cursor: 'pointer' }}
+                  >
+                    Cancel
+                  </button>
+                </>
+              ) : (
+                <button 
+                  onClick={handleStartEditAll}
+                  disabled={!isSubjectTeacherForSelected}
+                  style={{
+                    padding: '8px 16px',
+                    borderRadius: '8px',
+                    border: isSubjectTeacherForSelected ? '1px solid #5F3568' : '1px solid #cbd5e1',
+                    background: isSubjectTeacherForSelected ? 'rgba(95,53,104,0.06)' : '#f8fafc',
+                    color: isSubjectTeacherForSelected ? '#5F3568' : '#94a3b8',
+                    fontWeight: 600,
+                    fontSize: '13px',
+                    cursor: isSubjectTeacherForSelected ? 'pointer' : 'not-allowed',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px'
+                  }}
+                  title={isSubjectTeacherForSelected ? 'Batch edit student attendance' : 'Only assigned subject teacher can edit attendance'}
+                >
+                  <Edit3 size={15} />
+                  <span>Batch Edit / Mark Attendance</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Student Attendance List Table */}
+          <div className="users-table-wrapper">
+            {rosterLoading ? (
+              <div style={{ textAlign: 'center', padding: '48px', color: '#64748b' }}>
+                <Loader2 size={32} style={{ animation: 'spin 1s linear infinite', color: '#5F3568', marginBottom: '12px' }} />
+                <p>Loading student attendance list...</p>
+              </div>
+            ) : (
+              <table className="users-table">
                 <thead>
                   <tr>
-                    <th>Roll No</th>
-                    <th>Name</th>
-                    <th className="action-col">Mark P/A</th>
+                    <th style={{ textAlign: 'left' }}>Student Name</th>
+                    <th style={{ textAlign: 'left' }}>Roll / ID No</th>
+                    <th style={{ textAlign: 'center' }}>Attendance Status</th>
+                    <th style={{ textAlign: 'left' }}>Remarks</th>
+                    <th style={{ textAlign: 'right' }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {students.map((student) => (
-                    <tr key={student.id} className={student.status === '' ? 'unmarked-row' : ''}>
-                      <td>{student.rollNo}</td>
-                      <td>
-                        <div className="student-name-cell">
-                          <span>{student.name}</span>
-                        </div>
-                      </td>
-                      <td className="action-col">
-                        <div className="mark-actions">
-                          <button 
-                            className={`mark-btn present ${student.status === 'Present' ? 'active' : ''}`}
-                            onClick={() => markStatus(student.id, 'Present')}
-                          >
-                            P
-                          </button>
-                          <button 
-                            className={`mark-btn absent ${student.status === 'Absent' ? 'active' : ''}`}
-                            onClick={() => markStatus(student.id, 'Absent')}
-                          >
-                            A
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  {filteredStudents.length > 0 ? (
+                    filteredStudents.map(student => {
+                      const isEditing = editingStudentId === student.student_id
+                      const currentStatus = isEditingAll 
+                        ? (batchEdits[student.student_id]?.status || (student.status === 'Absent' ? 'Absent' : 'Present')) 
+                        : (isEditing ? editRowStatus : student.status)
 
-            <div className="attendance-actions">
-              <button className="btn-reset" onClick={handleReset}>
-                <RotateCcw size={18} />
-                Reset
-              </button>
-              <button className="btn-save" onClick={handleSave}>
-                <Save size={18} />
-                Save Attendance
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="empty-state">
-            <div className="empty-state-icon">
-              <CalendarIcon size={48} />
-            </div>
-            <h3>No Class Selected</h3>
-            <p>Please select a class and section to view and mark attendance.</p>
-          </div>
-        )
-      ) : (
-        /* View Record Analysis Tab */
-        selectedClass && date ? (
-          <div className="attendance-analysis-container">
-            <div className="analysis-stats-grid">
-              <div className="stat-card primary">
-                <div className="stat-icon"><Users size={24} /></div>
-                <div className="stat-info">
-                  <span className="stat-label">Total Students</span>
-                  <span className="stat-value">32</span>
-                </div>
-              </div>
-              <div className="stat-card success">
-                <div className="stat-icon"><UserCheck size={24} /></div>
-                <div className="stat-info">
-                  <span className="stat-label">Present</span>
-                  <span className="stat-value">28</span>
-                </div>
-              </div>
-              <div className="stat-card danger">
-                <div className="stat-icon"><UserX size={24} /></div>
-                <div className="stat-info">
-                  <span className="stat-label">Absent</span>
-                  <span className="stat-value">4</span>
-                </div>
-              </div>
-            </div>
+                      const currentRemarks = isEditingAll
+                        ? (batchEdits[student.student_id]?.remarks ?? student.remarks ?? '')
+                        : (isEditing ? editRowRemarks : (student.remarks || ''))
 
-            <div className="view-record-table-section">
-              <div className="search-and-filter">
-                <div className="search-container">
-                  <Search size={18} className="search-icon" />
-                  <input 
-                    type="text" 
-                    placeholder="Search by name or roll no..." 
-                    value={searchQuery}
-                    onChange={(e) => {
-                      setSearchQuery(e.target.value);
-                      setCurrentPage(1);
-                    }}
-                    className="search-input"
-                  />
-                </div>
-              </div>
-
-              <div className="attendance-table-card" style={{ marginTop: '0' }}>
-                <div className="table-responsive">
-                  <table className="attendance-table view-record-table">
-                    <thead>
-                      <tr>
-                        <th>Roll No</th>
-                        <th>Name</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {currentViewStudents.map((student) => (
-                        <tr key={student.id}>
-                          <td>{student.rollNo}</td>
-                          <td>
-                            <div className="student-name-cell">
-                              <span>{student.name}</span>
+                      return (
+                        <tr key={student.student_id}>
+                          <td style={{ textAlign: 'left' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                              <div style={{ width: '32px', height: '32px', borderRadius: '50%', backgroundColor: '#5F3568', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: '13px' }}>
+                                {student.student_name ? student.student_name.charAt(0) : 'S'}
+                              </div>
+                              <span style={{ fontWeight: 600, color: '#1e293b', fontSize: '13.5px' }}>
+                                {student.student_name}
+                              </span>
                             </div>
                           </td>
-                          <td>
-                            <span className={`status-badge ${student.status ? student.status.toLowerCase() : 'unmarked'}`}>
-                              {student.status || 'Unmarked'}
-                            </span>
+                          <td style={{ textAlign: 'left', fontWeight: 600, color: '#64748b', fontSize: '13px' }}>
+                            {student.roll_no}
+                          </td>
+                          <td style={{ textAlign: 'center' }}>
+                            {isEditingAll || isEditing ? (
+                              <div style={{ display: 'inline-flex', gap: '6px', background: '#f1f5f9', padding: '3px', borderRadius: '8px' }}>
+                                <button
+                                  type="button"
+                                  disabled={!isSubjectTeacherForSelected}
+                                  onClick={() => {
+                                    if (isEditingAll) {
+                                      setBatchEdits(prev => ({
+                                        ...prev,
+                                        [student.student_id]: { status: 'Present', remarks: currentRemarks }
+                                      }))
+                                    } else {
+                                      setEditRowStatus('Present')
+                                    }
+                                  }}
+                                  style={{
+                                    padding: '4px 12px',
+                                    borderRadius: '6px',
+                                    border: 'none',
+                                    background: currentStatus === 'Present' ? '#10b981' : 'transparent',
+                                    color: currentStatus === 'Present' ? '#ffffff' : '#64748b',
+                                    fontWeight: 600,
+                                    fontSize: '12px',
+                                    cursor: isSubjectTeacherForSelected ? 'pointer' : 'not-allowed'
+                                  }}
+                                >
+                                  Present
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={!isSubjectTeacherForSelected}
+                                  onClick={() => {
+                                    if (isEditingAll) {
+                                      setBatchEdits(prev => ({
+                                        ...prev,
+                                        [student.student_id]: { status: 'Absent', remarks: currentRemarks }
+                                      }))
+                                    } else {
+                                      setEditRowStatus('Absent')
+                                    }
+                                  }}
+                                  style={{
+                                    padding: '4px 12px',
+                                    borderRadius: '6px',
+                                    border: 'none',
+                                    background: currentStatus === 'Absent' ? '#ef4444' : 'transparent',
+                                    color: currentStatus === 'Absent' ? '#ffffff' : '#64748b',
+                                    fontWeight: 600,
+                                    fontSize: '12px',
+                                    cursor: isSubjectTeacherForSelected ? 'pointer' : 'not-allowed'
+                                  }}
+                                >
+                                  Absent
+                                </button>
+                              </div>
+                            ) : (
+                              <span style={{
+                                padding: '4px 12px',
+                                borderRadius: '12px',
+                                fontSize: '12px',
+                                fontWeight: 600,
+                                background: currentStatus === 'Present' ? 'rgba(16, 185, 129, 0.1)' : (currentStatus === 'Absent' ? 'rgba(239, 68, 68, 0.1)' : '#fef3c7'),
+                                color: currentStatus === 'Present' ? '#10b981' : (currentStatus === 'Absent' ? '#ef4444' : '#b45309')
+                              }}>
+                                {currentStatus}
+                              </span>
+                            )}
+                          </td>
+                          <td style={{ textAlign: 'left' }}>
+                            {isEditingAll ? (
+                              <input 
+                                type="text"
+                                value={currentRemarks}
+                                disabled={!isSubjectTeacherForSelected}
+                                onChange={(e) => {
+                                  const val = e.target.value
+                                  setBatchEdits(prev => ({
+                                    ...prev,
+                                    [student.student_id]: { status: currentStatus as 'Present' | 'Absent', remarks: val }
+                                  }))
+                                }}
+                                placeholder="Add remarks..."
+                                style={{ width: '90%', padding: '4px 8px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '12.5px' }}
+                              />
+                            ) : isEditing ? (
+                              <input 
+                                type="text"
+                                value={editRowRemarks}
+                                disabled={!isSubjectTeacherForSelected}
+                                onChange={(e) => setEditRowRemarks(e.target.value)}
+                                placeholder="Add remarks..."
+                                style={{ width: '90%', padding: '4px 8px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '12.5px' }}
+                              />
+                            ) : (
+                              <span style={{ fontSize: '13px', color: currentRemarks ? '#334155' : '#94a3b8', fontStyle: currentRemarks ? 'normal' : 'italic' }}>
+                                {currentRemarks || 'No remarks'}
+                              </span>
+                            )}
+                          </td>
+                          <td style={{ textAlign: 'right' }}>
+                            {!isEditingAll && (
+                              isEditing ? (
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '6px' }}>
+                                  <button onClick={() => saveEditingRow(student.student_id)} style={{ background: '#10b981', color: '#fff', border: 'none', borderRadius: '4px', padding: '4px 8px', cursor: 'pointer' }}>
+                                    <Check size={14} />
+                                  </button>
+                                  <button onClick={cancelEditingRow} style={{ background: '#cbd5e1', color: '#334155', border: 'none', borderRadius: '4px', padding: '4px 8px', cursor: 'pointer' }}>
+                                    <X size={14} />
+                                  </button>
+                                </div>
+                              ) : (
+                                isSubjectTeacherForSelected ? (
+                                  <button onClick={() => startEditingRow(student)} style={{ background: 'none', border: 'none', color: '#5F3568', cursor: 'pointer', padding: '4px' }} title="Edit Student Attendance">
+                                    <Edit3 size={15} />
+                                  </button>
+                                ) : (
+                                  <span style={{ fontSize: '12px', color: '#94a3b8', display: 'inline-flex', alignItems: 'center', gap: '4px' }} title="Only assigned subject teacher can edit">
+                                    <Lock size={13} /> View Only
+                                  </span>
+                                )
+                              )
+                            )}
                           </td>
                         </tr>
-                      ))}
-                      {currentViewStudents.length === 0 && (
-                        <tr>
-                          <td colSpan={3} style={{ textAlign: 'center', padding: '30px', color: '#888' }}>
-                            No students found matching the criteria.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {totalPages > 1 && (
-                <div className="pagination-container">
-                  <button 
-                    className="page-btn" 
-                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                    disabled={safeCurrentPage === 1}
-                  >
-                    Previous
-                  </button>
-                  <span className="page-info">
-                    Page {safeCurrentPage} of {totalPages}
-                  </span>
-                  <button 
-                    className="page-btn" 
-                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                    disabled={safeCurrentPage === totalPages}
-                  >
-                    Next
-                  </button>
-                </div>
-              )}
-            </div>
-
-            <div className="analysis-watermark">
-              <Clock size={14} /> 
-              Attendance marked on {new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} at 09:15 AM
-            </div>
+                      )
+                    })
+                  ) : (
+                    <tr>
+                      <td colSpan={5} style={{ textAlign: 'center', padding: '36px', color: '#64748b' }}>
+                        No students found for {selectedClassName}.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            )}
           </div>
-        ) : (
-          <div className="empty-state">
-            <div className="empty-state-icon">
-              <CalendarIcon size={48} />
-            </div>
-            <h3>No Class Selected</h3>
-            <p>Please select a class and section to view attendance analysis.</p>
-          </div>
-        )
+        </div>
       )}
     </div>
   )

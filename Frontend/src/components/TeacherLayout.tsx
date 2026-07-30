@@ -15,7 +15,9 @@ import {
   X,
   UserCheck,
   Mail,
-  BadgeCheck
+  BadgeCheck,
+  Users,
+  FileText
 } from 'lucide-react'
 import { logoutApi, getUserName, getAdminProfile } from '../utils/apiService'
 import '../styles/TeacherLayout.css'
@@ -48,11 +50,13 @@ export default function TeacherLayout({ children, username }: TeacherLayoutProps
   const menuItems = [
     { label: 'Dashboard', path: '/teacher/dashboard', icon: LayoutDashboard },
     { label: 'Classes/Subjects', path: '/teacher/classes', icon: BookOpen },
+    { label: 'Students', path: '/teacher/students', icon: Users },
     { label: 'Attendance', path: '/teacher/attendance', icon: CalendarCheck },
-    { label: 'Assignment Approvals', path: '/teacher/assignment-approvals', icon: ClipboardCheck },
-    { label: 'Assessment/Marks', path: '/teacher/assessment', icon: FileEdit },
+    { label: 'Assignments', path: '/teacher/assignments', icon: ClipboardCheck },
+    { label: 'Assessment', path: '/teacher/assessment', icon: FileEdit },
+    { label: 'Marks', path: '/teacher/marks', icon: FileText },
     { label: 'Timetable', path: '/teacher/timetable', icon: CalendarDays },
-    { label: 'Leave Approval', path: '/teacher/leave-approval', icon: ClipboardCheck },
+    // { label: 'Leave Approval', path: '/teacher/leave-approval', icon: ClipboardCheck },
   ]
 
   const handleLogout = async () => {

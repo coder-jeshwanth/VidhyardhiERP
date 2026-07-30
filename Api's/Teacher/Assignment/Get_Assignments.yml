@@ -1,0 +1,31 @@
+info:
+  name: Get Assignments
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: http://localhost:8081/api/v1/teacher/console/assignments?academicYearId=1&classId=1&subjectId=1
+  params:
+    - name: academicYearId
+      value: "1"
+      type: query
+    - name: classId
+      value: "1"
+      type: query
+    - name: subjectId
+      value: "1"
+      type: query
+    - name: status
+      value: InActive
+      type: query
+      disabled: true
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJrcmlzaG5hQGdtYWlsLmNvbSIsInJvbGUiOiJUZWFjaGVyIiwiaWF0IjoxNzg1MTU0OTQ5LCJleHAiOjIxMDA1MTQ5NDl9.jTIeRZ9h2W8pHQz9sj7DRXzNu66u20cvbQlJf0rCVOJoC3VHiTjsgOfcJ9u78DHsZD0yMb6GCOLtX78KbiRrjg
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

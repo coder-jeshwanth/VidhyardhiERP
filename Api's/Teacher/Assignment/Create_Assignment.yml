@@ -1,0 +1,27 @@
+info:
+  name: Create Assignment
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: http://localhost:8081/api/v1/teacher/console/assignments/new
+  body:
+    type: json
+    data: |-
+      {
+        "title":"write textBook Completely 1 times",
+        "academic_year_id":1,
+        "teacher_subject_mapping_id":1,
+        "class_sections_subjects_id":1,
+        "due_date":"2026-08-02"
+      }
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJrcmlzaG5hQGdtYWlsLmNvbSIsInJvbGUiOiJUZWFjaGVyIiwiaWF0IjoxNzg1MTU0OTQ5LCJleHAiOjIxMDA1MTQ5NDl9.jTIeRZ9h2W8pHQz9sj7DRXzNu66u20cvbQlJf0rCVOJoC3VHiTjsgOfcJ9u78DHsZD0yMb6GCOLtX78KbiRrjg
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

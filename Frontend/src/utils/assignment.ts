@@ -31,8 +31,6 @@ export interface StudentSubmissionItem {
   fileName: string | null;
 }
 
-const STORAGE_KEY = 'vidhyardhi_assignments_store';
-
 // Helper to calculate status based on due date
 export const calculateAssignmentStatus = (dueDateStr: string, submitted: number, totalStudents: number): 'Active' | 'Completed' | 'Overdue' => {
   if (totalStudents > 0 && submitted >= totalStudents) {
@@ -47,172 +45,222 @@ export const calculateAssignmentStatus = (dueDateStr: string, submitted: number,
   return 'Active';
 };
 
-// 1. Get All Assignments
-export const getAssignments = async (): Promise<AssignmentItem[]> => {
+export interface GetAssignmentsResponse {
+  totalAssignments: number;
+  activeAssignments: number;
+  completedAssignments: number;
+  assignments: AssignmentItem[];
+}
+
+export const getAssignmentsResponse = async (
+  academicYearId?: number | string,
+  classId?: number | string,
+  subjectId?: number | string,
+  status?: string
+): Promise<GetAssignmentsResponse> => {
+  const params = new URLSearchParams();
+  
+  if (academicYearId && academicYearId !== 'All' && String(academicYearId) !== '') {
+    params.append('academicYearId', String(academicYearId));
+  }
+
+  if (classId && classId !== 'All' && String(classId) !== '') {
+    params.append('classId', String(classId));
+  }
+
+  if (subjectId && subjectId !== 'All' && String(subjectId) !== '') {
+    params.append('subjectId', String(subjectId));
+  }
+
+  if (status && status !== 'All Status' && status !== 'All' && status !== '') {
+    params.append('status', status);
+  }
+
+  const queryString = params.toString();
+  const teacherUrl = `/api/v1/teacher/console/assignments${queryString ? `?${queryString}` : ''}`;
+  const baseOverviewUrl = `/api/v1/assignments/overview${queryString ? `?${queryString}` : ''}`;
+  // Final fallback — no AY/class/subject filter, fetch all assignments for this teacher
+  const baseOverviewAllUrl = `/api/v1/assignments/overview`;
+
+  // Helper to map a raw assignment item from any endpoint
+  const mapItem = (a: any, fallbackAyId?: number | string): AssignmentItem => ({
+    id: Number(a.id || a.assignment_id),
+    code: a.assignment_code || `ASN-${a.id || a.assignment_id}`,
+    title: a.title || a.assignment_name || 'Assignment',
+    academicYear: a.academic_year || a.academicYear || 'Academic Year',
+    // If backend doesn't return academicYearId (common with AssignmentResponseDto),
+    // fall back to the AY that was requested so client-side filter works
+    academicYearId: Number(a.academic_year_id || a.academicYearId) || Number(fallbackAyId) || 0,
+    class: a.class_name || a.className || a.schoolClass?.name || 'Class',
+    classId: Number(a.school_class_id || a.schoolClassId || a.class_id),
+    subject: a.subject_name || a.subjectName || a.subject?.name || 'Subject',
+    subjectId: Number(a.subject_id || a.subjectId),
+    teacher: a.teacher_name || a.teacherName || a.creatorName || 'Teacher',
+    teacherId: Number(a.teacher_id || a.teacherId),
+    dueDate: a.due_date || a.dueDate || '2026-08-30',
+    totalStudents: Number(a.total_students || a.totalStudents || 0),
+    submitted: Number(a.submitted_count || a.submittedCount || a.submitted || 0),
+    status: a.status || 'Active',
+    is_accepting: Boolean(a.is_accepting ?? a.isAccepting ?? true)
+  });
+
+  // 1. Try Teacher Console Endpoint first
   try {
-    const res = await authenticatedFetch('/api/v1/assignments/overview');
-    if (res.ok) {
-      const data = await res.json();
-      const list = data.data?.assignments || (Array.isArray(data.data) ? data.data : []);
-      if (Array.isArray(list) && list.length > 0) {
-        return list.map((a: any) => ({
-          id: a.id,
-          code: `ASN-${String(a.id).padStart(4, '0')}`,
-          title: a.title,
-          academicYear: a.academic_year || '2025-2026',
-          class: a.class_name || 'Class',
-          classId: a.school_class_id,
-          subject: a.subject_name || 'Subject',
-          subjectId: a.subject_id,
-          teacher: a.teacher_name || 'Teacher',
-          teacherId: a.teacher_id,
-          dueDate: a.due_date,
-          totalStudents: a.total_students || 0,
-          submitted: a.submitted_count || 0,
-          status: a.status || 'Active',
-          is_accepting: a.is_accepting !== false
-        }));
+    const response = await authenticatedFetch(teacherUrl);
+    if (response.ok) {
+      const json = await response.json();
+      const payload = json.data || json;
+      const rawList = Array.isArray(payload) ? payload : (payload.assignments || payload.rows || []);
+
+      if (Array.isArray(rawList) && rawList.length > 0) {
+        const mappedList = rawList.map((a: any) => mapItem(a, academicYearId));
+        return {
+          totalAssignments: Number(payload.total_assignments ?? payload.totalAssignments ?? mappedList.length),
+          activeAssignments: Number(payload.active_assignments ?? payload.activeAssignments ?? mappedList.filter(a => a.status === 'Active').length),
+          completedAssignments: Number(payload.completed_assignments ?? payload.completedAssignments ?? mappedList.filter(a => a.status === 'Completed').length),
+          assignments: mappedList
+        };
       }
     }
-  } catch (e) {
-    console.warn('Could not fetch assignments from API, checking store:', e);
+  } catch (err) {
+    console.warn('Error querying teacher console assignments, trying base overview fallback:', err);
   }
 
+  // 2. Fallback to /api/v1/assignments/overview WITH filters
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed: AssignmentItem[] = JSON.parse(raw);
-      return parsed.map(a => ({
-        ...a,
-        is_accepting: a.is_accepting !== false,
-        status: calculateAssignmentStatus(a.dueDate, a.submitted, a.totalStudents)
-      }));
+    const response = await authenticatedFetch(baseOverviewUrl);
+    if (response.ok) {
+      const json = await response.json();
+      const payload = json.data || json;
+      const rawList = Array.isArray(payload) ? payload : (payload.assignments || payload.rows || []);
+
+      if (Array.isArray(rawList) && rawList.length > 0) {
+        const mappedList = rawList.map((a: any) => mapItem(a, academicYearId));
+        return {
+          totalAssignments: Number(payload.total_assignments ?? payload.totalAssignments ?? mappedList.length),
+          activeAssignments: Number(payload.active_assignments ?? payload.activeAssignments ?? mappedList.filter(a => a.status === 'Active').length),
+          completedAssignments: Number(payload.completed_assignments ?? payload.completedAssignments ?? mappedList.filter(a => a.status === 'Completed').length),
+          assignments: mappedList
+        };
+      }
     }
-  } catch (e) {
-    console.warn('Could not read assignments store:', e);
+  } catch (err) {
+    console.warn('Error fetching filtered overview assignments, trying unfiltered fallback:', err);
   }
-  return [];
-};
 
-// 2. Create Assignment
-export const createAssignment = async (payload: {
-  title: string;
-  academicYear: string;
-  academicYearId?: number;
-  class: string;
-  classId?: number;
-  subject: string;
-  subjectId?: number;
-  teacher: string;
-  teacherId?: number;
-  dueDate: string;
-  totalStudents?: number;
-  description?: string;
-}): Promise<AssignmentItem> => {
-  const existing = await getAssignments();
-  const nextId = existing.length > 0 ? Math.max(...existing.map(a => a.id)) + 1 : 1;
-  const code = `ASN-${String(nextId).padStart(4, '0')}`;
-  
-  const total = payload.totalStudents || 0;
-  const status = calculateAssignmentStatus(payload.dueDate, 0, total);
+  // 3. Final fallback — fetch ALL assignments (no AY/class/subject filter) and let client-side filter handle it.
+  // This handles cases where the backend doesn't return academic_year_id in the DTO,
+  // causing AY-filtered API calls to return 0 results even though data exists.
+  try {
+    const response = await authenticatedFetch(baseOverviewAllUrl);
+    if (response.ok) {
+      const json = await response.json();
+      const payload = json.data || json;
+      const rawList = Array.isArray(payload) ? payload : (payload.assignments || payload.rows || []);
 
-  const newAssignment: AssignmentItem = {
-    id: nextId,
-    code,
-    title: payload.title,
-    academicYear: payload.academicYear,
-    academicYearId: payload.academicYearId,
-    class: payload.class,
-    classId: payload.classId,
-    subject: payload.subject,
-    subjectId: payload.subjectId,
-    teacher: payload.teacher,
-    teacherId: payload.teacherId,
-    dueDate: payload.dueDate,
-    totalStudents: total,
-    submitted: 0,
-    status,
-    description: payload.description || '',
-    createdAt: new Date().toISOString().split('T')[0]
+      if (Array.isArray(rawList) && rawList.length > 0) {
+        // Tag each item with the requested AY so client-side filter can match it.
+        // The client-side filteredAssignments in the component will apply class/subject/search filters.
+        const mappedList = rawList.map((a: any) => mapItem(a, academicYearId));
+        return {
+          totalAssignments: mappedList.length,
+          activeAssignments: mappedList.filter(a => a.status === 'Active').length,
+          completedAssignments: mappedList.filter(a => a.status === 'Completed').length,
+          assignments: mappedList
+        };
+      }
+    }
+  } catch (err) {
+    console.error('Error fetching base overview assignments (unfiltered):', err);
+  }
+
+  return {
+    totalAssignments: 0,
+    activeAssignments: 0,
+    completedAssignments: 0,
+    assignments: []
   };
 
-  const updated = [newAssignment, ...existing];
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-  } catch (e) {
-    console.warn('Could not save assignment to store:', e);
-  }
-
-  return newAssignment;
 };
 
-// 3. Update Assignment
-export const updateAssignmentApi = async (
-  id: number | string, 
-  payload: { title?: string; due_date?: string; teacher_id?: number; is_accepting?: boolean }
-): Promise<any> => {
-  try {
-    const res = await authenticatedFetch(`/api/v1/assignments/id/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    if (res.ok) {
-      return await res.json();
-    }
-  } catch (e) {
-    console.warn('API update failed, updating store:', e);
-  }
+// 1. Get All Assignments from API
+export const getAssignments = async (
+  academicYearId?: number | string,
+  classId?: number | string,
+  subjectId?: number | string,
+  status?: string
+): Promise<AssignmentItem[]> => {
+  const res = await getAssignmentsResponse(academicYearId, classId, subjectId, status);
+  return res.assignments;
+};
 
-  const existing = await getAssignments();
-  const updated = existing.map(a => {
-    if (a.id === Number(id)) {
-      return {
-        ...a,
-        title: payload.title !== undefined ? payload.title : a.title,
-        dueDate: payload.due_date !== undefined ? payload.due_date : a.dueDate,
-        teacherId: payload.teacher_id !== undefined ? payload.teacher_id : a.teacherId,
-        is_accepting: payload.is_accepting !== undefined ? payload.is_accepting : a.is_accepting
-      };
-    }
-    return a;
+// 2. Create Assignment Payload
+export interface CreateTeacherAssignmentPayload {
+  academic_year_id: number;
+  class_sections_subjects_id: number;
+  title: string;
+  due_date: string;
+  teacher_subject_mapping_id?: number;
+}
+
+export const createAssignment = async (payload: CreateTeacherAssignmentPayload): Promise<any> => {
+  const response = await authenticatedFetch('/api/v1/teacher/console/assignments/new', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      academicYearId: payload.academic_year_id,
+      classSectionsSubjectsId: payload.class_sections_subjects_id,
+      title: payload.title,
+      dueDate: payload.due_date,
+      teacherSubjectMappingId: payload.teacher_subject_mapping_id
+    }),
   });
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-  return true;
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to create assignment');
+  }
+  return data.data || data;
 };
 
-// 4. Toggle Accepting Submissions
-export const toggleAssignmentAcceptingApi = async (id: number | string): Promise<any> => {
-  try {
-    const res = await authenticatedFetch(`/api/v1/assignments/id/${id}/toggle-accepting`, {
-      method: 'PUT'
-    });
-    if (res.ok) {
-      return await res.json();
-    }
-  } catch (e) {
-    console.warn('API toggle failed, updating store:', e);
-  }
+// 3. Update Assignment Payload
+export interface UpdateTeacherAssignmentPayload {
+  title?: string;
+  due_date?: string;
+  is_accepting?: boolean;
+  status?: string;
+  teacher_id?: number;
+}
 
-  const existing = await getAssignments();
-  const updated = existing.map(a => {
-    if (a.id === Number(id)) {
-      return { ...a, is_accepting: !(a.is_accepting !== false) };
-    }
-    return a;
+export const updateAssignmentApi = async (id: number | string, payload: UpdateTeacherAssignmentPayload): Promise<any> => {
+  const response = await authenticatedFetch(`/api/v1/teacher/console/assignments/id/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      title: payload.title,
+      dueDate: payload.due_date,
+      isAccepting: payload.is_accepting,
+      status: payload.status,
+      teacherId: payload.teacher_id
+    }),
   });
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-  return true;
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to update assignment');
+  }
+  return data.data || data;
 };
 
-// 5. Delete Assignment
-export const deleteAssignment = async (id: number): Promise<boolean> => {
-  const existing = await getAssignments();
-  const updated = existing.filter(a => a.id !== id);
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-  } catch (e) {
-    console.warn('Could not save updated assignments list:', e);
+export const toggleAssignmentAcceptingApi = async (id: number | string, isAccepting?: boolean): Promise<any> => {
+  return updateAssignmentApi(id, { is_accepting: isAccepting ?? true });
+};
+
+export const deleteAssignment = async (id: number | string): Promise<any> => {
+  const response = await authenticatedFetch(`/api/v1/teacher/console/assignments/id/${id}`, {
+    method: 'DELETE'
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to delete assignment');
   }
-  return true;
+  return data.data || data;
 };

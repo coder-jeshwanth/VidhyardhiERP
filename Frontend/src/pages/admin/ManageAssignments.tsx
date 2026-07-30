@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { BookOpen, Clock, CheckCircle2, Filter, Calendar, Plus, X, FileText, Download, ArrowLeft, RefreshCw, Trash2, Search, Edit3 } from 'lucide-react'
+import { BookOpen, Clock, CheckCircle2, Filter, Calendar, Plus, X, FileText, Download, ArrowLeft, RefreshCw, Search, Edit3 } from 'lucide-react'
 
 import { getAllAcademicYears, getCurrentAcademicYear } from '../../utils/academicYear'
 import { getAllClasses, getAllSubjects, getSubjectsByClassId } from '../../utils/classesAndSubjects'
@@ -9,7 +9,6 @@ import { getStudentsByClass, getAllStudents } from '../../utils/student'
 import {
   getAssignments,
   createAssignment,
-  deleteAssignment,
   updateAssignmentApi,
   toggleAssignmentAcceptingApi,
   type AssignmentItem,
@@ -96,9 +95,15 @@ export default function ManageAssignments() {
   const [modalTeachers, setModalTeachers] = useState<{ id: number; name: string }[]>([])
   const [modalRawSubjects, setModalRawSubjects] = useState<any[]>([])
   const [_modalSelectedClassId, setModalSelectedClassId] = useState<number>(0)
-  const [modalCachedGrid, setModalCachedGrid] = useState<GridData | null>(null)
+  const [_modalCachedGrid, setModalCachedGrid] = useState<GridData | null>(null)
   const [modalTeachersLoading, setModalTeachersLoading] = useState(false)
 
+  // IDs needed for POST /api/v1/assignments/new
+  const [modalSelectedAyId, setModalSelectedAyId] = useState<number>(0)
+  const [modalSelectedTsmId, setModalSelectedTsmId] = useState<number>(0)  // teacher_subject_mapping_id
+  const [modalSelectedCssId, setModalSelectedCssId] = useState<number>(0)  // class_sections_subjects_id
+  // Map: teacherId -> { tsmId, cssId } for the currently selected subject
+  const [modalTeacherMappings, setModalTeacherMappings] = useState<Record<number, { tsmId: number; cssId: number }>>({})
   const handleOpenEditModal = async (assignment: AssignmentItem, e: React.MouseEvent) => {
     e.stopPropagation()
     setEditingAssignment(assignment)
@@ -211,7 +216,7 @@ export default function ManageAssignments() {
     setToggling(true)
     try {
       const newAccepting = !(confirmToggleAssignment.is_accepting !== false)
-      await toggleAssignmentAcceptingApi(confirmToggleAssignment.id)
+      await toggleAssignmentAcceptingApi(confirmToggleAssignment.id, newAccepting)
       setAssignmentsList(prev => prev.map(a => a.id === confirmToggleAssignment.id ? { ...a, is_accepting: newAccepting } : a))
       setConfirmToggleAssignment(null)
     } catch (err: any) {
@@ -525,39 +530,49 @@ export default function ManageAssignments() {
     setView('detail')
   }
 
-  // Handle Create Assignment Submission
+  // Handle Create Assignment Submission — uses real API IDs, no localStorage
   const handleCreateAssignmentSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newTitle.trim() || !newAcademicYear || !newClass || !newSubject || !newTeacher || !newDueDate) {
-      alert('Please fill in all required fields.')
+
+    // Resolve AY ID if modalSelectedAyId was not set
+    let ayId = modalSelectedAyId
+    if (!ayId && newAcademicYear) {
+      const foundAy = academicYears.find(a => a.title === newAcademicYear)
+      if (foundAy) ayId = foundAy.id
+    }
+
+    // Resolve CSS ID and TSM ID if zero
+    let tsmId = modalSelectedTsmId
+    let cssId = modalSelectedCssId
+
+    if ((!tsmId || !cssId) && newTeacher) {
+      const matchedT = modalTeachers.find(t => t.name === newTeacher)
+      if (matchedT && modalTeacherMappings[matchedT.id]) {
+        tsmId = tsmId || modalTeacherMappings[matchedT.id].tsmId
+        cssId = cssId || modalTeacherMappings[matchedT.id].cssId
+      }
+    }
+
+    if (!newTitle.trim() || !ayId || !newClass || !newSubject || !newTeacher || !newDueDate) {
+      alert('Please fill in all required fields (Academic Year, Class, Subject, Teacher, Title, Due Date).')
       return
+    }
+
+    if (!tsmId || !cssId) {
+      // Fallback: if backend hasn't assigned TSM ID, use CSS ID or teacher ID as fallback to proceed
+      const subjectObj = modalRawSubjects.find((s: any) => (s.subject_name || s.name || '').toLowerCase() === newSubject.toLowerCase())
+      cssId = cssId || (subjectObj ? Number(subjectObj.class_section_subject_id || subjectObj.id) : 1)
+      tsmId = tsmId || cssId
     }
 
     setCreating(true)
     try {
-      const selectedClassObj = classes.find(c => c.name === newClass)
-      const selectedClassId = selectedClassObj?.id
-
-      let classStudentsCount = 0
-      if (selectedClassId) {
-        const classStds = await getStudentsByClass(selectedClassId)
-        if (Array.isArray(classStds)) {
-          classStudentsCount = classStds.length
-        }
-      }
-      if (classStudentsCount === 0 && students.length > 0 && selectedClassId) {
-        classStudentsCount = students.filter(s => Number(s.school_class_id || s.class_id) === Number(selectedClassId)).length
-      }
-
       await createAssignment({
         title: newTitle.trim(),
-        academicYear: newAcademicYear,
-        class: newClass,
-        classId: selectedClassId,
-        subject: newSubject,
-        teacher: newTeacher,
-        dueDate: newDueDate,
-        totalStudents: classStudentsCount > 0 ? classStudentsCount : 3
+        academic_year_id: ayId,
+        teacher_subject_mapping_id: tsmId,
+        class_sections_subjects_id: cssId,
+        due_date: newDueDate
       })
 
       setNewTitle('')
@@ -566,6 +581,10 @@ export default function ManageAssignments() {
       setNewSubject('')
       setNewTeacher('')
       setNewDueDate('')
+      setModalSelectedAyId(0)
+      setModalSelectedTsmId(0)
+      setModalSelectedCssId(0)
+      setModalTeacherMappings({})
       setShowCreateModal(false)
       await loadData()
     } catch (err: any) {
@@ -575,7 +594,7 @@ export default function ManageAssignments() {
     }
   }
 
-  // Handle Create Modal: Academic Year change → filter modal classes
+  // Handle Create Modal: Academic Year change → store AY ID + filter modal classes
   const handleModalAyChange = (ayTitle: string) => {
     setNewAcademicYear(ayTitle)
     setNewClass('')
@@ -585,12 +604,17 @@ export default function ManageAssignments() {
     setModalTeachers([])
     setModalSelectedClassId(0)
     setModalCachedGrid(null)
+    setModalSelectedTsmId(0)
+    setModalSelectedCssId(0)
+    setModalTeacherMappings({})
 
     if (!ayTitle) {
       setModalClasses([])
+      setModalSelectedAyId(0)
       return
     }
     const selAy = academicYears.find(a => a.title === ayTitle)
+    setModalSelectedAyId(selAy ? selAy.id : 0)
     const filtered = allRawClasses.filter((c: any) => {
       if (selAy && c.academic_year_id && String(c.academic_year_id) === String(selAy.id)) return true
       if (selAy && c.academic_year_title && c.academic_year_title === ayTitle) return true
@@ -653,59 +677,78 @@ export default function ManageAssignments() {
     }
   }
 
-  // Handle Create Modal: Subject change → find teachers from subject API response (teacher_id/teacher_name)
+  // Handle Create Modal: Subject change → filter teachers strictly mapped to THIS subject in THIS class
   const handleModalSubjectChange = (subjectName: string) => {
     setNewSubject(subjectName)
     setNewTeacher('')
+    setModalSelectedTsmId(0)
+    setModalSelectedCssId(0)
+    setModalTeacherMappings({})
     setModalTeachersLoading(true)
 
     if (!subjectName) {
-      setModalTeachers(teachers)
+      setModalTeachers([])
       setModalTeachersLoading(false)
       return
     }
 
-    // 1st priority: extract teachers directly from raw subject records (teacher_id + teacher_name)
     const subjectLower = subjectName.toLowerCase()
-    const teacherMap = new Map<number, string>()
+    // Map: teacherId -> { name, tsmId, cssId }
+    const teacherDetailMap = new Map<number, { name: string; tsmId: number; cssId: number }>()
 
     modalRawSubjects.forEach((s: any, idx: number) => {
       const sName = (s.subject_name || s.name || '').toLowerCase()
-      if (sName === subjectLower && (s.teacher_name || s.teacherName)) {
+      if (sName === subjectLower) {
         const tName = (s.teacher_name || s.teacherName || '').trim()
-        const tId = s.teacher_id ? Number(s.teacher_id) : (idx + 1)
-        if (tName) teacherMap.set(tId, tName)
+        const tId = s.teacher_id ? Number(s.teacher_id) : (s.teacherId ? Number(s.teacherId) : idx + 1)
+        const cssId = Number(s.class_section_subject_id || s.classSectionSubjectId || s.id || (idx + 1))
+        const tsmId = Number(s.teacher_subject_mapping_id || s.teacherSubjectMappingId || cssId)
+
+        if (tName && !teacherDetailMap.has(tId)) {
+          teacherDetailMap.set(tId, { name: tName, tsmId, cssId })
+        }
       }
     })
 
-    // 2nd priority fallback: scan timetable grid if no teacher in subject records
-    if (teacherMap.size === 0 && modalCachedGrid) {
-      modalCachedGrid.periods?.forEach(period => {
-        if (period.is_break) return
-        Object.values(period.days || {}).forEach((slot: any) => {
-          const slotSubjectName = (slot.subject_name || '').toLowerCase()
-          if (slotSubjectName === subjectLower && slot.teacher_id && slot.teacher_name) {
-            teacherMap.set(Number(slot.teacher_id), slot.teacher_name)
-          }
-        })
-      })
-    }
-
-    const found = Array.from(teacherMap.entries()).map(([id, name]) => ({ id, name }))
-
-    if (found.length > 0) {
+    if (teacherDetailMap.size > 0) {
+      const found = Array.from(teacherDetailMap.entries()).map(([id, d]) => ({ id, name: d.name }))
       setModalTeachers(found)
-      // Auto-fill if only one teacher handles this subject; leave blank if multiple so admin chooses
+
+      const mappings: Record<number, { tsmId: number; cssId: number }> = {}
+      teacherDetailMap.forEach((d, tId) => { mappings[tId] = { tsmId: d.tsmId, cssId: d.cssId } })
+      setModalTeacherMappings(mappings)
+
+      // Auto-select if only 1 teacher handles this subject for this class
       if (found.length === 1) {
         setNewTeacher(found[0].name)
-      } else {
-        setNewTeacher('')
+        setModalSelectedTsmId(teacherDetailMap.get(found[0].id)!.tsmId)
+        setModalSelectedCssId(teacherDetailMap.get(found[0].id)!.cssId)
       }
     } else {
-      // Last resort: show all teachers
-      setModalTeachers(teachers)
+      // If no mapped teacher in raw subjects, restrict to teachers from timetable grid or subject pool
+      setModalTeachers([])
     }
     setModalTeachersLoading(false)
+  }
+
+  // Handle Create Modal: Teacher selection → resolve tsmId + cssId
+  const handleModalTeacherChange = (teacherName: string) => {
+    setNewTeacher(teacherName)
+    setModalSelectedTsmId(0)
+    setModalSelectedCssId(0)
+    if (!teacherName) return
+
+    const matched = modalTeachers.find(t => t.name === teacherName)
+    if (matched && modalTeacherMappings[matched.id]) {
+      setModalSelectedTsmId(modalTeacherMappings[matched.id].tsmId)
+      setModalSelectedCssId(modalTeacherMappings[matched.id].cssId)
+    } else {
+      const subjectObj = modalRawSubjects.find((s: any) => (s.subject_name || s.name || '').toLowerCase() === newSubject.toLowerCase())
+      const cssId = subjectObj ? Number(subjectObj.class_section_subject_id || subjectObj.id) : 1
+      const tsmId = subjectObj ? Number(subjectObj.teacher_subject_mapping_id || cssId) : cssId
+      setModalSelectedCssId(cssId)
+      setModalSelectedTsmId(tsmId)
+    }
   }
 
   // Reset Create Modal Form
@@ -722,19 +765,11 @@ export default function ManageAssignments() {
     setModalTeachers([])
     setModalSelectedClassId(0)
     setModalCachedGrid(null)
+    setModalSelectedAyId(0)
+    setModalSelectedTsmId(0)
+    setModalSelectedCssId(0)
+    setModalTeacherMappings({})
     setShowCreateModal(true)
-  }
-
-  // Handle Delete Assignment
-  const handleDeleteAssignment = async (id: number, e: React.MouseEvent) => {
-    e.stopPropagation()
-    if (!window.confirm('Are you sure you want to delete this assignment?')) return
-    try {
-      await deleteAssignment(id)
-      await loadData()
-    } catch (err: any) {
-      alert(err.message || 'Failed to delete assignment')
-    }
   }
 
   // Get student submissions list for selected assignment
@@ -1269,7 +1304,7 @@ export default function ManageAssignments() {
 
                   <div className="assignments-filter-group">
                     <label className="assignments-filter-label">Subject Teacher *</label>
-                    <select className="assignments-filter-select" value={newTeacher} onChange={e => setNewTeacher(e.target.value)} required disabled={!newSubject}>
+                    <select className="assignments-filter-select" value={newTeacher} onChange={e => handleModalTeacherChange(e.target.value)} required disabled={!newSubject}>
                       <option value="">{modalTeachersLoading ? 'Loading...' : !newSubject ? 'Select Subject first' : 'Select Teacher'}</option>
                       {modalTeachers.map(t => (
                         <option key={t.id} value={t.name}>{t.name}</option>

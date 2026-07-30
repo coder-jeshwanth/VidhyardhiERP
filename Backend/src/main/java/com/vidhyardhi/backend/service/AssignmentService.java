@@ -48,6 +48,9 @@ public class AssignmentService {
     private ClassSectionSubjectRepository classSectionSubjectRepository;
 
     @Autowired
+    private ClassSectionRepository classSectionRepository;
+
+    @Autowired
     private TeacherSubjectMappingRepository teacherSubjectMappingRepository;
 
     private User getLoggedInUser() {
@@ -86,26 +89,39 @@ public class AssignmentService {
         // 5. Verify mapping exists
         validateMapping(schoolClassId, subjectId, teacherId);
     }
-
     private void validateMapping(Long schoolClassId, Long subjectId, Long teacherId) {
-        // Find class section subjects for this class
-        List<ClassSectionSubject> cssList = classSectionSubjectRepository.findBySchoolClassIdAndIsActiveTrue(schoolClassId);
+        // 1. Fetch class section subjects for this class (both class-wide and section-specific)
+        List<ClassSectionSubject> cssList = new ArrayList<>();
+        List<ClassSectionSubject> classGeneralCss = classSectionSubjectRepository.findBySchoolClassId(schoolClassId);
+        if (classGeneralCss != null) {
+            cssList.addAll(classGeneralCss);
+        }
+        
+        List<ClassSection> sections = classSectionRepository.findBySchoolClassId(schoolClassId);
+        if (sections != null && !sections.isEmpty()) {
+            List<ClassSectionSubject> sectionSpecificCss = classSectionSubjectRepository.findByClassSectionIn(sections);
+            if (sectionSpecificCss != null) {
+                cssList.addAll(sectionSpecificCss);
+            }
+        }
 
-        // Filter by subject
         List<ClassSectionSubject> matchingCss = cssList.stream()
                 .filter(css -> css.getSubject() != null && css.getSubject().getId().equals(subjectId))
+                .filter(css -> css.getIsActive() == null || css.getIsActive())
                 .collect(java.util.stream.Collectors.toList());
-
         if (matchingCss.isEmpty()) {
             throw new AssessmentException(400, "The specified class is not mapped to the specified subject.");
         }
-
-        // Check if there is an active TeacherSubjectMapping for the given teacher and any of the matching ClassSectionSubjects
-        List<TeacherSubjectMapping> mappings = teacherSubjectMappingRepository.findByTeacherIdAndIsActiveTrue(teacherId);
+        // 2. Fetch mappings for teacher (null-safe on isActive)
+        List<TeacherSubjectMapping> mappings = teacherSubjectMappingRepository.findByTeacherId(teacherId);
         boolean isMapped = mappings.stream()
+                .filter(m -> m.getIsActive() == null || m.getIsActive())
                 .anyMatch(m -> m.getClassSectionSubject() != null &&
                                matchingCss.stream().anyMatch(css -> css.getId().equals(m.getClassSectionSubject().getId())));
-
+        // 3. Fallback check: verify if ClassSectionSubject directly references this teacher
+        if (!isMapped) {
+            isMapped = matchingCss.stream().anyMatch(css -> css.getTeacher() != null && css.getTeacher().getId().equals(teacherId));
+        }
         if (!isMapped) {
             throw new AssessmentException(403, "Access Denied: The teacher is not assigned to this class and subject.");
         }
@@ -129,13 +145,15 @@ public class AssignmentService {
             throw new AssessmentException(400, "Due date is required");
         }
 
-        TeacherSubjectMapping tsm = teacherSubjectMappingRepository.findById(request.getTeacherSubjectMappingId())
-                .orElseThrow(() -> new AssessmentException(404, "Teacher Subject Mapping not found"));
+        TeacherSubjectMapping tsm = teacherSubjectMappingRepository.findById(request.getTeacherSubjectMappingId()).orElse(null);
 
         ClassSectionSubject css = classSectionSubjectRepository.findById(request.getClassSectionsSubjectsId())
                 .orElseThrow(() -> new AssessmentException(404, "Class Section Subject not found"));
 
-        Teacher teacher = tsm.getTeacher();
+        Teacher teacher = tsm != null ? tsm.getTeacher() : null;
+        if (teacher == null && css.getTeacher() != null) {
+            teacher = css.getTeacher();
+        }
         if (teacher == null) {
             throw new AssessmentException(404, "Teacher profile associated with the mapping not found");
         }

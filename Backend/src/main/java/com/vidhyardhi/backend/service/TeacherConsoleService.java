@@ -118,8 +118,9 @@ public class TeacherConsoleService {
                 // Subjects list
                 List<ClassSectionSubject> cssList = getActiveSubjectsForClass(sc.getId());
                 List<String> subjectsConfig = new ArrayList<>();
+                List<Long> teacherIds = teachers.stream().map(Teacher::getId).collect(Collectors.toList());
                 for (ClassSectionSubject css : cssList) {
-                    if (css.getSubject() != null) {
+                    if (css.getSubject() != null && isTeacherAssignedToCss(teacherIds, css)) {
                         uniqueSubjectIds.add(css.getSubject().getId());
                         if (!subjectsConfig.contains(css.getSubject().getSubjectName())) {
                             subjectsConfig.add(css.getSubject().getSubjectName());
@@ -582,13 +583,12 @@ public class TeacherConsoleService {
                 String parentName = "N/A";
                 String parentPhone = "N/A";
                 for (Parent p : parents) {
-                    if (ParentType.father == p.getParentType() || p.getParentType() == null) {
-                        parentName = p.getParentName() != null ? p.getParentName() : "N/A";
+                    if (p.getParentName() != null && !p.getParentName().trim().isEmpty()) {
+                        parentName = p.getParentName();
                         parentPhone = p.getPhoneNumber() != null ? p.getPhoneNumber() : "N/A";
-                        break;
-                    } else if (ParentType.mother == p.getParentType()) {
-                        parentName = p.getParentName() != null ? p.getParentName() : "N/A";
-                        parentPhone = p.getPhoneNumber() != null ? p.getPhoneNumber() : "N/A";
+                        if (ParentType.father == p.getParentType() || ParentType.guardian == p.getParentType()) {
+                            break; // Include guardian as primary contact if present
+                        }
                     }
                 }
 
@@ -654,12 +654,9 @@ public class TeacherConsoleService {
 
             // Parents info
             List<Parent> parents = parentRepository.findByStudentId(student.getId());
-            String fatherName = "N/A";
-            String fatherPhone = "N/A";
-            String fatherEmail = "N/A";
-            String motherName = "N/A";
-            String motherPhone = "N/A";
-            String motherEmail = "N/A";
+            String fatherName = "N/A", fatherPhone = "N/A", fatherEmail = "N/A";
+            String motherName = "N/A", motherPhone = "N/A", motherEmail = "N/A";
+            String guardianName = "N/A", guardianPhone = "N/A", guardianEmail = "N/A";
 
             for (Parent p : parents) {
                 if (ParentType.father == p.getParentType()) {
@@ -670,6 +667,10 @@ public class TeacherConsoleService {
                     motherName = p.getParentName() != null ? p.getParentName() : "N/A";
                     motherPhone = p.getPhoneNumber() != null ? p.getPhoneNumber() : "N/A";
                     motherEmail = p.getEmail() != null ? p.getEmail() : "N/A";
+                } else if (ParentType.guardian == p.getParentType()) {
+                    guardianName = p.getParentName() != null ? p.getParentName() : "N/A";
+                    guardianPhone = p.getPhoneNumber() != null ? p.getPhoneNumber() : "N/A";
+                    guardianEmail = p.getEmail() != null ? p.getEmail() : "N/A";
                 }
             }
 
@@ -686,7 +687,10 @@ public class TeacherConsoleService {
                     fatherEmail,
                     motherName,
                     motherPhone,
-                    motherEmail
+                    motherEmail,
+                    guardianName,
+                    guardianPhone,
+                    guardianEmail
             );
 
             return new ApiResponse(200, detailsDto);

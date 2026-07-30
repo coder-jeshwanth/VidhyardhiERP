@@ -55,6 +55,12 @@ export default function Classes() {
   const [academicYears, setAcademicYears] = useState<AcademicYearOption[]>([{ id: 'All', title: 'All Academic Years' }])
   const [searchQuery, setSearchQuery] = useState('')
   const [academicYearFilter, setAcademicYearFilter] = useState<string | number>('All')
+
+  // Top level KPI summary state from Teacher Console API
+  const [apiTotalClasses, setApiTotalClasses] = useState<number>(0)
+  const [apiTotalSubjects, setApiTotalSubjects] = useState<number>(0)
+  const [apiTotalStudents, setApiTotalStudents] = useState<number>(0)
+
   const [loading, setLoading] = useState<boolean>(true)
   const [subjectsLoading, setSubjectsLoading] = useState<boolean>(false)
   const [error, setError] = useState<string | null>(null)
@@ -67,12 +73,10 @@ export default function Classes() {
 
   // Helper to extract teacher name string from backend responses
   const parseAssignedTeacherName = (sub: any): string => {
-    // 1. Direct teacher_name / teacherName / assigned_teacher string
     if (typeof sub.teacher_name === 'string' && sub.teacher_name.trim()) return sub.teacher_name.trim()
     if (typeof sub.teacherName === 'string' && sub.teacherName.trim()) return sub.teacherName.trim()
     if (typeof sub.assigned_teacher === 'string' && sub.assigned_teacher.trim()) return sub.assigned_teacher.trim()
 
-    // 2. assignedTeachers / assigned_teachers / teachers array (from TeacherConsoleSubjectDto)
     const teachersArr = sub.assignedTeachers || sub.assigned_teachers || sub.teachers || sub.subject_teachers
     if (Array.isArray(teachersArr) && teachersArr.length > 0) {
       const names = teachersArr.map((t: any) => {
@@ -87,7 +91,6 @@ export default function Classes() {
       if (names.length > 0) return names.join(', ')
     }
 
-    // 3. teacher_name as object (e.g. { first_name, last_name })
     if (sub.teacher_name && typeof sub.teacher_name === 'object') {
       const f = sub.teacher_name.first_name || sub.teacher_name.firstName || ''
       const l = sub.teacher_name.last_name || sub.teacher_name.lastName || ''
@@ -98,12 +101,9 @@ export default function Classes() {
     return ''
   }
 
-  // Fetch initial Academic Years and Classes from Teacher Console APIs
-  const loadData = async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      // 1. Fetch Teacher Academic Years
+  // 1. Fetch Academic Years
+  useEffect(() => {
+    const fetchAYs = async () => {
       try {
         const ayRes = await getTeacherAcademicYears()
         const ayList = Array.isArray(ayRes) ? ayRes : (ayRes.data || [])
@@ -120,10 +120,27 @@ export default function Classes() {
       } catch (e) {
         console.warn('Could not fetch teacher academic years:', e)
       }
+    }
+    fetchAYs()
+  }, [])
 
-      // 2. Fetch Teacher Classes
-      const clsRes = await getTeacherClasses()
+  // 2. Fetch Teacher Classes & Summary KPIs: GET /api/v1/teacher/console/classes?academicYearId={id}
+  const loadData = async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const clsRes = await getTeacherClasses(academicYearFilter)
       const payload = clsRes.data || clsRes
+
+      // Store top-level API metrics directly from TeacherConsoleClassesResponseDto
+      const tClasses = Number(payload.totalClasses ?? payload.total_classes ?? 0)
+      const tSubjects = Number(payload.totalSubjects ?? payload.total_subjects ?? 0)
+      const tStudents = Number(payload.totalStudents ?? payload.total_students ?? 0)
+
+      setApiTotalClasses(tClasses)
+      setApiTotalSubjects(tSubjects)
+      setApiTotalStudents(tStudents)
+
       const clsList = Array.isArray(payload) ? payload : (payload.classes || payload.classDtos || [])
       
       if (Array.isArray(clsList)) {
@@ -165,7 +182,7 @@ export default function Classes() {
 
   useEffect(() => {
     loadData()
-  }, [])
+  }, [academicYearFilter])
 
   // Handle Class Row Click: Fetch Subjects from /api/v1/teacher/console/class/{classId}/subjects
   const handleClassClick = async (cls: TeacherClassData) => {
@@ -174,7 +191,6 @@ export default function Classes() {
     setSubjectSearchQuery('')
     setSubjectsLoading(true)
 
-    // Pre-populate with embedded details if present
     if (cls.subjectDetails && cls.subjectDetails.length > 0) {
       setSelectedClassSubjects(cls.subjectDetails)
     } else {
@@ -248,9 +264,29 @@ export default function Classes() {
     academicYearFilter === 'All' || String(c.academic_year_id) === String(academicYearFilter)
   )
 
-  const totalClasses = classesForSelectedAY.length
-  const totalSubjects = Array.from(new Set(classesForSelectedAY.flatMap(cls => cls.subjects || []))).length
-  const totalStudents = classesForSelectedAY.reduce((acc, cls) => acc + cls.studentCount, 0)
+  // Option 3: Compute distinct unique subjects handled by the logged-in teacher across all assigned classes
+  const myHandledSubjectNames = new Set<string>()
+  classesForSelectedAY.forEach(cls => {
+    (cls.subjectDetails || []).forEach(sd => {
+      if (sd.subject_name && isSubjectTeacher(sd.teacher_name)) {
+        myHandledSubjectNames.add(sd.subject_name.trim().toLowerCase())
+      }
+    })
+    // Also include string subject names if listed
+    ;(cls.subjects || []).forEach(s => {
+      if (typeof s === 'string' && s.trim()) {
+        myHandledSubjectNames.add(s.trim().toLowerCase())
+      }
+    })
+  })
+
+  const computedClasses = classesForSelectedAY.length
+  const computedDistinctSubjects = myHandledSubjectNames.size
+  const computedStudents = classesForSelectedAY.reduce((acc, cls) => acc + cls.studentCount, 0)
+
+  const displayTotalClasses = apiTotalClasses > 0 ? apiTotalClasses : computedClasses
+  const displayTotalSubjects = apiTotalSubjects > 0 ? apiTotalSubjects : computedDistinctSubjects
+  const displayTotalStudents = apiTotalStudents > 0 ? apiTotalStudents : computedStudents
 
   return (
     <div className="manage-users-container">
@@ -263,7 +299,7 @@ export default function Classes() {
             </div>
             <div className="stat-card-content">
               <span className="stat-card-title">Total Classes</span>
-              <span className="stat-card-value">{totalClasses}</span>
+              <span className="stat-card-value">{displayTotalClasses}</span>
             </div>
           </div>
         </div>
@@ -274,7 +310,7 @@ export default function Classes() {
           </div>
           <div className="stat-card-content">
             <span className="stat-card-title">Total Subjects</span>
-            <span className="stat-card-value">{totalSubjects}</span>
+            <span className="stat-card-value">{displayTotalSubjects}</span>
           </div>
         </div>
 
@@ -284,7 +320,7 @@ export default function Classes() {
           </div>
           <div className="stat-card-content">
             <span className="stat-card-title">Total Number of Students</span>
-            <span className="stat-card-value">{totalStudents}</span>
+            <span className="stat-card-value">{displayTotalStudents}</span>
           </div>
         </div>
       </div>
@@ -455,7 +491,7 @@ export default function Classes() {
           )}
         </div>
       ) : (
-        /* LEVEL 1: MAIN CLASSES TABLE (Subjects Config Column Removed) */
+        /* LEVEL 1: MAIN CLASSES TABLE */
         <>
           <div className="manage-users-header">
             <div className="manage-users-actions" style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap', width: '100%' }}>

@@ -119,8 +119,9 @@ export const getTeacherAcademicYears = async (): Promise<any> => {
   return data.data || data;
 };
 
-export const getTeacherClasses = async (): Promise<any> => {
-  const response = await authenticatedFetch('/api/v1/teacher/console/classes');
+export const getTeacherClasses = async (academicYearId?: number | string): Promise<any> => {
+  const query = academicYearId && academicYearId !== 'All' ? `?academicYearId=${academicYearId}` : '';
+  const response = await authenticatedFetch(`/api/v1/teacher/console/classes${query}`);
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.message || 'Failed to fetch teacher classes');

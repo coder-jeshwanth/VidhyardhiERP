@@ -56,7 +56,7 @@ export default function TeacherLayout({ children, username }: TeacherLayoutProps
     { label: 'Assessment', path: '/teacher/assessment', icon: FileEdit },
     { label: 'Marks', path: '/teacher/marks', icon: FileText },
     { label: 'Timetable', path: '/teacher/timetable', icon: CalendarDays },
-    { label: 'Leave Approval', path: '/teacher/leave-approval', icon: ClipboardCheck },
+    // { label: 'Leave Approval', path: '/teacher/leave-approval', icon: ClipboardCheck },
   ]
 
   const handleLogout = async () => {

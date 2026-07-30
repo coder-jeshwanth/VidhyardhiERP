@@ -1119,6 +1119,7 @@ public class TeacherConsoleService {
                     dto.setSubjectId(subject.getId());
                     dto.setIsAccepting(a.getIsAccepting());
                     dto.setIsEditable(true);
+                    dto.setAcademicYearId(a.getAcademicYear() != null ? a.getAcademicYear().getId() : null);
 
                     dtos.add(dto);
                 }
@@ -1206,6 +1207,7 @@ public class TeacherConsoleService {
                     dto.setSubjectId(subject.getId());
                     dto.setIsAccepting(a.getIsAccepting());
                     dto.setIsEditable(isEditable);
+                    dto.setAcademicYearId(a.getAcademicYear() != null ? a.getAcademicYear().getId() : null);
 
                     dtos.add(dto);
                 }
@@ -1435,6 +1437,13 @@ public class TeacherConsoleService {
                     .filter(sc -> sc.getClassTeacher() != null && teacherIds.contains(sc.getClassTeacher().getId()))
                     .findFirst().orElse(null);
 
+            if (classTeacherClass == null) {
+                // Fallback: search across any academic year
+                classTeacherClass = schoolClassRepository.findAll().stream()
+                        .filter(sc -> sc.getClassTeacher() != null && teacherIds.contains(sc.getClassTeacher().getId()))
+                        .findFirst().orElse(null);
+            }
+
             String classTeacherRole = classTeacherClass != null ? classTeacherClass.getName() : "None";
             boolean hasClassTimetable = classTeacherClass != null;
 
@@ -1442,38 +1451,56 @@ public class TeacherConsoleService {
                 throw new TeacherConsoleException(403, "Access Denied: You are not a Class Teacher in this academic year. Whole class timetable is restricted to class teachers only.");
             }
 
-            // Determine targetClassId to fetch TimePeriods
+            // Determine targetClassId and actualAcademicYearId to fetch TimePeriods
             Long targetClassId = null;
+            Long actualAcademicYearId = academicYearId;
             if (mode.equalsIgnoreCase("class")) {
-                targetClassId = classTeacherClass.getId();
+                if (classTeacherClass != null) {
+                    targetClassId = classTeacherClass.getId();
+                    if (classTeacherClass.getAcademicYear() != null) {
+                        actualAcademicYearId = classTeacherClass.getAcademicYear().getId();
+                    }
+                }
             } else {
                 // Find first class they teach in
                 List<TimetableSlot> slots = timetableSlotRepository.findAll().stream()
-                        .filter(s -> s.getTeacher() != null && teacherIds.contains(s.getTeacher().getId()))
+                        .filter(s -> {
+                            Teacher t = resolveTeacherForSlot(s, s.getSchoolClass() != null ? s.getSchoolClass().getId() : null);
+                            return t != null && teacherIds.contains(t.getId());
+                        })
                         .filter(s -> s.getSchoolClass() != null && s.getSchoolClass().getAcademicYear() != null && s.getSchoolClass().getAcademicYear().getId().equals(academicYearId))
                         .collect(Collectors.toList());
                 if (!slots.isEmpty()) {
                     targetClassId = slots.get(0).getSchoolClass().getId();
+                    if (slots.get(0).getSchoolClass().getAcademicYear() != null) {
+                        actualAcademicYearId = slots.get(0).getSchoolClass().getAcademicYear().getId();
+                    }
                 } else if (classTeacherClass != null) {
                     targetClassId = classTeacherClass.getId();
+                    if (classTeacherClass.getAcademicYear() != null) {
+                        actualAcademicYearId = classTeacherClass.getAcademicYear().getId();
+                    }
                 }
             }
 
+            final Long finalAcademicYearId = actualAcademicYearId;
+            final SchoolClass finalClassTeacherClass = classTeacherClass;
+
             List<TimePeriod> timePeriods = new ArrayList<>();
             if (targetClassId != null) {
-                timePeriods = timePeriodRepository.findBySchoolClassIdAndAcademicYearIdOrderBySequenceOrderAsc(targetClassId, academicYearId);
+                timePeriods = timePeriodRepository.findBySchoolClassIdAndAcademicYearIdOrderBySequenceOrderAsc(targetClassId, finalAcademicYearId);
             }
             if (timePeriods.isEmpty()) {
                 // Fallback: load any active periods for this academic year
                 timePeriods = timePeriodRepository.findAll().stream()
-                        .filter(p -> p.getAcademicYear() != null && p.getAcademicYear().getId().equals(academicYearId))
+                        .filter(p -> p.getAcademicYear() != null && p.getAcademicYear().getId().equals(finalAcademicYearId))
                         .sorted(Comparator.comparing(TimePeriod::getSequenceOrder))
                         .collect(Collectors.toList());
             }
 
             // Fetch timetable slots
             List<TimetableSlot> allSlots = timetableSlotRepository.findAll().stream()
-                    .filter(s -> s.getSchoolClass() != null && s.getSchoolClass().getAcademicYear() != null && s.getSchoolClass().getAcademicYear().getId().equals(academicYearId))
+                    .filter(s -> s.getSchoolClass() != null && s.getSchoolClass().getAcademicYear() != null && s.getSchoolClass().getAcademicYear().getId().equals(finalAcademicYearId))
                     .collect(Collectors.toList());
 
             List<TimetablePeriodRowDto> periodRows = new ArrayList<>();
@@ -1487,11 +1514,14 @@ public class TeacherConsoleService {
             List<TimetableSlot> filteredSlots;
             if (mode.equalsIgnoreCase("class")) {
                 filteredSlots = allSlots.stream()
-                        .filter(s -> s.getSchoolClass().getId().equals(classTeacherClass.getId()))
+                        .filter(s -> finalClassTeacherClass != null && s.getSchoolClass().getId().equals(finalClassTeacherClass.getId()))
                         .collect(Collectors.toList());
             } else {
                 filteredSlots = allSlots.stream()
-                        .filter(s -> s.getTeacher() != null && teacherIds.contains(s.getTeacher().getId()))
+                        .filter(s -> {
+                            Teacher t = resolveTeacherForSlot(s, s.getSchoolClass() != null ? s.getSchoolClass().getId() : null);
+                            return t != null && teacherIds.contains(t.getId());
+                        })
                         .collect(Collectors.toList());
             }
 
@@ -1534,8 +1564,9 @@ public class TeacherConsoleService {
                             String subjectName = slot.getClassSectionSubject() != null && slot.getClassSectionSubject().getSubject() != null ?
                                     slot.getClassSectionSubject().getSubject().getSubjectName() : "N/A";
                             String teacherName = "N/A";
-                            if (slot.getTeacher() != null && slot.getTeacher().getUser() != null) {
-                                User tu = slot.getTeacher().getUser();
+                            Teacher slotTeacher = resolveTeacherForSlot(slot, slot.getSchoolClass() != null ? slot.getSchoolClass().getId() : null);
+                            if (slotTeacher != null && slotTeacher.getUser() != null) {
+                                User tu = slotTeacher.getUser();
                                 teacherName = ((tu.getFirstName() != null ? tu.getFirstName() : "") + " " + 
                                                (tu.getLastName() != null ? tu.getLastName() : "")).trim();
                             }
@@ -1699,5 +1730,52 @@ public class TeacherConsoleService {
         } catch (Exception ex) {
             throw new TeacherConsoleException(500, "Error fetching assessment timetable: " + ex.getMessage());
         }
+    }
+
+    private Teacher resolveTeacherForSlot(TimetableSlot s, Long classId) {
+        if (s == null) return null;
+
+        // 1. Direct slot teacher
+        if (s.getTeacher() != null) {
+            return s.getTeacher();
+        }
+
+        ClassSectionSubject css = s.getClassSectionSubject();
+        if (css != null) {
+            // 2. Query TeacherSubjectMapping by css.getId()
+            List<TeacherSubjectMapping> mappings = teacherSubjectMappingRepository.findByClassSectionSubjectId(css.getId());
+            if (mappings != null && !mappings.isEmpty()) {
+                for (TeacherSubjectMapping m : mappings) {
+                    if (m.getTeacher() != null && !Boolean.FALSE.equals(m.getIsActive())) {
+                        return m.getTeacher();
+                    }
+                }
+            }
+
+            // 3. Fallback: Query TeacherSubjectMapping across all CSS matching classId and subjectId
+            if (css.getSubject() != null && classId != null) {
+                Long subId = css.getSubject().getId();
+                List<ClassSectionSubject> classCssList = classSectionSubjectRepository.findBySchoolClassId(classId);
+                List<ClassSectionSubject> matchingCss = classCssList.stream()
+                        .filter(c -> c.getSubject() != null && c.getSubject().getId().equals(subId))
+                        .collect(Collectors.toList());
+
+                if (!matchingCss.isEmpty()) {
+                    List<TeacherSubjectMapping> fallbackMappings = teacherSubjectMappingRepository.findByClassSectionSubjectIn(matchingCss);
+                    for (TeacherSubjectMapping m : fallbackMappings) {
+                        if (m.getTeacher() != null && !Boolean.FALSE.equals(m.getIsActive())) {
+                            return m.getTeacher();
+                        }
+                    }
+                }
+            }
+
+            // 4. Fallback: Direct teacher on ClassSectionSubject
+            if (css.getTeacher() != null) {
+                return css.getTeacher();
+            }
+        }
+
+        return null;
     }
 }

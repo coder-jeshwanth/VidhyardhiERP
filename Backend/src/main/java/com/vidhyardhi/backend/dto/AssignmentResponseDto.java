@@ -47,6 +47,9 @@ public class AssignmentResponseDto {
 
     private String status;
 
+    @JsonProperty("academic_year_id")
+    private Long academicYearId;
+
     public AssignmentResponseDto() {}
 
     public AssignmentResponseDto(Long id, String title, String className, String subjectName, String teacherName, LocalDate dueDate, long submittedCount, long totalStudents, double submissionPercentage, String status) {
@@ -108,4 +111,7 @@ public class AssignmentResponseDto {
 
     public Boolean getIsEditable() { return isEditable != null ? isEditable : false; }
     public void setIsEditable(Boolean isEditable) { this.isEditable = isEditable; }
+
+    public Long getAcademicYearId() { return academicYearId; }
+    public void setAcademicYearId(Long academicYearId) { this.academicYearId = academicYearId; }
 }

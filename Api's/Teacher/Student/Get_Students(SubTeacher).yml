@@ -1,11 +1,11 @@
 info:
-  name: getClassSubjectsAndTeachers
+  name: Get_Students(SubTeacher)
   type: http
-  seq: 3
+  seq: 1
 
 http:
   method: GET
-  url: http://localhost:8081/api/v1/teacher/console/class/1/subjects
+  url: http://localhost:8081/api/v1/teacher/console/students/class/1/roster
   auth:
     type: bearer
     token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJrcmlzaG5hQGdtYWlsLmNvbSIsInJvbGUiOiJUZWFjaGVyIiwiaWF0IjoxNzg1MTU0OTQ5LCJleHAiOjIxMDA1MTQ5NDl9.jTIeRZ9h2W8pHQz9sj7DRXzNu66u20cvbQlJf0rCVOJoC3VHiTjsgOfcJ9u78DHsZD0yMb6GCOLtX78KbiRrjg

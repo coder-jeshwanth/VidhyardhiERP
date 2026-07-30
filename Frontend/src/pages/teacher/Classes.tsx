@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { 
   Search, 
   BookOpen, 
@@ -9,8 +9,18 @@ import {
   UserCheck,
   ArrowLeft,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Loader2,
+  Crown,
+  Award
 } from 'lucide-react'
+
+import { getUserName } from '../../utils/apiService'
+import { 
+  getTeacherAcademicYears, 
+  getTeacherClasses, 
+  getTeacherClassSubjects 
+} from '../../utils/classesAndSubjects'
 
 import '../../styles/admin/ManageUsers.css'
 import '../../styles/admin/Classes.css'
@@ -19,111 +29,208 @@ export interface ClassSubjectDetail {
   id: number
   subject_name: string
   teacher_name?: string | null
+  assignedTeachers?: string[]
 }
 
 export interface TeacherClassData {
   id: number
   name: string
-  academic_year_id: number
-  academic_year_title: string
-  class_teacher: string
+  academic_year_id?: number
+  academic_year_title?: string
+  class_teacher?: string
   subjects: string[]
   studentCount: number
-  subjectDetails: ClassSubjectDetail[]
+  subjectDetails?: ClassSubjectDetail[]
 }
 
-// Default mock data for design preview (No Admin APIs called)
-// TODO: Replace with Teacher-specific backend API calls when backend endpoint is ready
-const MOCK_TEACHER_CLASSES: TeacherClassData[] = [
-  {
-    id: 1,
-    name: 'Class 6',
-    academic_year_id: 1,
-    academic_year_title: '2025 - 2026',
-    class_teacher: 'Nikil R',
-    subjects: ['Mathematics', 'Science', 'English', 'Kannada'],
-    studentCount: 32,
-    subjectDetails: [
-      { id: 101, subject_name: 'Mathematics', teacher_name: 'Nikil R' },
-      { id: 102, subject_name: 'Science', teacher_name: 'Sunita Sharma' },
-      { id: 103, subject_name: 'English', teacher_name: 'Rahul V' },
-      { id: 104, subject_name: 'Kannada', teacher_name: 'Anand Kumar' }
-    ]
-  },
-  {
-    id: 2,
-    name: 'Class 7',
-    academic_year_id: 1,
-    academic_year_title: '2025 - 2026',
-    class_teacher: 'Sunita Sharma',
-    subjects: ['Mathematics', 'Social Studies', 'Telugu', 'Hindi'],
-    studentCount: 30,
-    subjectDetails: [
-      { id: 201, subject_name: 'Mathematics', teacher_name: 'Nikil R' },
-      { id: 202, subject_name: 'Social Studies', teacher_name: 'Priya Reddy' },
-      { id: 203, subject_name: 'Telugu', teacher_name: 'Venkatesh Rao' },
-      { id: 204, subject_name: 'Hindi', teacher_name: 'Meena Kumari' }
-    ]
-  },
-  {
-    id: 3,
-    name: 'Class 8',
-    academic_year_id: 1,
-    academic_year_title: '2025 - 2026',
-    class_teacher: 'Priya Reddy',
-    subjects: ['Physics', 'Chemistry', 'Mathematics', 'Computer Science'],
-    studentCount: 34,
-    subjectDetails: [
-      { id: 301, subject_name: 'Physics', teacher_name: 'Priya Reddy' },
-      { id: 302, subject_name: 'Chemistry', teacher_name: 'Sunita Sharma' },
-      { id: 303, subject_name: 'Mathematics', teacher_name: 'Nikil R' },
-      { id: 304, subject_name: 'Computer Science', teacher_name: 'Amit Patel' }
-    ]
-  },
-  {
-    id: 4,
-    name: 'Class 9',
-    academic_year_id: 2,
-    academic_year_title: '2026 - 2027',
-    class_teacher: 'Rahul V',
-    subjects: ['Mathematics', 'Biology', 'English', 'History'],
-    studentCount: 28,
-    subjectDetails: [
-      { id: 401, subject_name: 'Mathematics', teacher_name: 'Nikil R' },
-      { id: 402, subject_name: 'Biology', teacher_name: 'Dr. Ramesh' },
-      { id: 403, subject_name: 'English', teacher_name: 'Rahul V' },
-      { id: 404, subject_name: 'History', teacher_name: 'Kavita Roy' }
-    ]
-  }
-]
-
-const MOCK_ACADEMIC_YEARS = [
-  { id: 'All', title: 'All Academic Years' },
-  { id: '1', title: '2025 - 2026' },
-  { id: '2', title: '2026 - 2027' }
-]
+export interface AcademicYearOption {
+  id: string | number
+  title: string
+}
 
 export default function Classes() {
-  const [classesList] = useState<TeacherClassData[]>(MOCK_TEACHER_CLASSES)
+  const loggedInUserName = getUserName() || ''
+
+  const [classesList, setClassesList] = useState<TeacherClassData[]>([])
+  const [academicYears, setAcademicYears] = useState<AcademicYearOption[]>([{ id: 'All', title: 'All Academic Years' }])
   const [searchQuery, setSearchQuery] = useState('')
-  const [academicYearFilter, setAcademicYearFilter] = useState('All')
-  
+  const [academicYearFilter, setAcademicYearFilter] = useState<string | number>('All')
+  const [loading, setLoading] = useState<boolean>(true)
+  const [subjectsLoading, setSubjectsLoading] = useState<boolean>(false)
+  const [error, setError] = useState<string | null>(null)
+
   // Level 2: Selected Class Detail View State
   const [selectedClassDetail, setSelectedClassDetail] = useState<TeacherClassData | null>(null)
+  const [selectedClassSubjects, setSelectedClassSubjects] = useState<ClassSubjectDetail[]>([])
   const [subjectSearchQuery, setSubjectSearchQuery] = useState('')
   const [currentSubjectPage, setCurrentSubjectPage] = useState(1)
+
+  // Helper to extract teacher name string from backend responses
+  const parseAssignedTeacherName = (sub: any): string => {
+    // 1. Direct teacher_name / teacherName / assigned_teacher string
+    if (typeof sub.teacher_name === 'string' && sub.teacher_name.trim()) return sub.teacher_name.trim()
+    if (typeof sub.teacherName === 'string' && sub.teacherName.trim()) return sub.teacherName.trim()
+    if (typeof sub.assigned_teacher === 'string' && sub.assigned_teacher.trim()) return sub.assigned_teacher.trim()
+
+    // 2. assignedTeachers / assigned_teachers / teachers array (from TeacherConsoleSubjectDto)
+    const teachersArr = sub.assignedTeachers || sub.assigned_teachers || sub.teachers || sub.subject_teachers
+    if (Array.isArray(teachersArr) && teachersArr.length > 0) {
+      const names = teachersArr.map((t: any) => {
+        if (typeof t === 'string') return t.trim()
+        if (t.teacherName || t.teacher_name) return String(t.teacherName || t.teacher_name).trim()
+        if (t.name) return String(t.name).trim()
+        if (t.first_name || t.firstName) {
+          return `${t.first_name || t.firstName} ${t.last_name || t.lastName || ''}`.trim()
+        }
+        return ''
+      }).filter(Boolean)
+      if (names.length > 0) return names.join(', ')
+    }
+
+    // 3. teacher_name as object (e.g. { first_name, last_name })
+    if (sub.teacher_name && typeof sub.teacher_name === 'object') {
+      const f = sub.teacher_name.first_name || sub.teacher_name.firstName || ''
+      const l = sub.teacher_name.last_name || sub.teacher_name.lastName || ''
+      const full = `${f} ${l}`.trim()
+      if (full) return full
+    }
+
+    return ''
+  }
+
+  // Fetch initial Academic Years and Classes from Teacher Console APIs
+  const loadData = async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      // 1. Fetch Teacher Academic Years
+      try {
+        const ayRes = await getTeacherAcademicYears()
+        const ayList = Array.isArray(ayRes) ? ayRes : (ayRes.data || [])
+        if (Array.isArray(ayList) && ayList.length > 0) {
+          const mappedAy: AcademicYearOption[] = [
+            { id: 'All', title: 'All Academic Years' },
+            ...ayList.map((ay: any) => ({
+              id: ay.id,
+              title: ay.academic_year || ay.title || ay.name || `Year ${ay.id}`
+            }))
+          ]
+          setAcademicYears(mappedAy)
+        }
+      } catch (e) {
+        console.warn('Could not fetch teacher academic years:', e)
+      }
+
+      // 2. Fetch Teacher Classes
+      const clsRes = await getTeacherClasses()
+      const payload = clsRes.data || clsRes
+      const clsList = Array.isArray(payload) ? payload : (payload.classes || payload.classDtos || [])
+      
+      if (Array.isArray(clsList)) {
+        const mappedClasses: TeacherClassData[] = clsList.map((c: any) => {
+          const rawSubjs = c.subjects || c.subject_names || c.subjectsConfig || []
+          const subjectsArray = Array.isArray(rawSubjs) 
+            ? rawSubjs.map((s: any) => typeof s === 'string' ? s : (s.subject_name || s.name || 'Subject'))
+            : []
+
+          const rawDetails = c.subject_details || c.subjectDetails || c.subjects || []
+          const subjectDetailsMapped: ClassSubjectDetail[] = Array.isArray(rawDetails)
+            ? rawDetails.map((sub: any, idx: number) => ({
+                id: Number(sub.id || sub.subject_id || sub.subjectId || idx + 1),
+                subject_name: sub.subject_name || sub.name || sub.subjectName || `Subject ${idx + 1}`,
+                teacher_name: parseAssignedTeacherName(sub) || null
+              }))
+            : []
+
+          return {
+            id: Number(c.id || c.class_id || c.classId),
+            name: c.class_name || c.name || c.className || `Class ${c.id}`,
+            academic_year_id: c.academic_year_id || c.academicYearId,
+            academic_year_title: c.academic_year_title || c.academicYearTitle || c.academic_year || '2025 - 2026',
+            class_teacher: c.class_teacher || c.classTeacher || c.classTeacherName || c.teacher_name || 'Unassigned',
+            subjects: subjectsArray,
+            studentCount: Number(c.total_students || c.student_count || c.studentCount || c.studentsInClass || 0),
+            subjectDetails: subjectDetailsMapped
+          }
+        })
+        setClassesList(mappedClasses)
+      }
+    } catch (err: any) {
+      console.error('Error loading teacher classes:', err)
+      setError(err.message || 'Failed to load classes')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadData()
+  }, [])
+
+  // Handle Class Row Click: Fetch Subjects from /api/v1/teacher/console/class/{classId}/subjects
+  const handleClassClick = async (cls: TeacherClassData) => {
+    setSelectedClassDetail(cls)
+    setCurrentSubjectPage(1)
+    setSubjectSearchQuery('')
+    setSubjectsLoading(true)
+
+    // Pre-populate with embedded details if present
+    if (cls.subjectDetails && cls.subjectDetails.length > 0) {
+      setSelectedClassSubjects(cls.subjectDetails)
+    } else {
+      setSelectedClassSubjects([])
+    }
+
+    try {
+      const subRes = await getTeacherClassSubjects(cls.id)
+      const payload = subRes.data || subRes
+      const subList = Array.isArray(payload) ? payload : (payload.subjects || payload.subjectDtos || [])
+
+      if (Array.isArray(subList)) {
+        const mappedSubjects: ClassSubjectDetail[] = subList.map((sub: any, idx: number) => {
+          const tName = parseAssignedTeacherName(sub)
+          return {
+            id: Number(sub.id || sub.subject_id || sub.subjectId || idx + 1),
+            subject_name: sub.subject_name || sub.name || sub.subjectName || `Subject ${idx + 1}`,
+            teacher_name: tName || null
+          }
+        })
+        setSelectedClassSubjects(mappedSubjects)
+      }
+    } catch (err) {
+      console.warn(`Could not fetch subjects for class ${cls.id} from teacher console API:`, err)
+    } finally {
+      setSubjectsLoading(false)
+    }
+  }
+
+  // Helper check if teacher is class teacher for a class
+  const isClassTeacher = (classTeacherName?: string): boolean => {
+    if (!classTeacherName || !loggedInUserName) return false
+    const ctLower = classTeacherName.toLowerCase().trim()
+    const userLower = loggedInUserName.toLowerCase().trim()
+    if (!ctLower || ctLower === 'unassigned' || ctLower === 'none') return false
+    return ctLower.includes(userLower) || userLower.includes(ctLower)
+  }
+
+  // Helper check if teacher is subject teacher for a subject
+  const isSubjectTeacher = (subTeacherName?: string | null): boolean => {
+    if (!subTeacherName || !loggedInUserName) return false
+    const stLower = subTeacherName.toLowerCase().trim()
+    const userLower = loggedInUserName.toLowerCase().trim()
+    return stLower.includes(userLower) || userLower.includes(stLower)
+  }
 
   // Filtered List based on Search & Academic Year Dropdown
   const filteredClasses = classesList.filter(c => {
     const q = searchQuery.toLowerCase().trim()
-    const matchesSearch = c.name.toLowerCase().includes(q) || c.class_teacher.toLowerCase().includes(q)
+    const matchesSearch = c.name.toLowerCase().includes(q) || (c.class_teacher || '').toLowerCase().includes(q)
     const matchesAY = academicYearFilter === 'All' || String(c.academic_year_id) === String(academicYearFilter)
     return matchesSearch && matchesAY
   })
 
-  // Filtered Class Subjects for the selected class detail view
-  const classSubjectDetails = selectedClassDetail ? selectedClassDetail.subjectDetails : []
-  const filteredClassSubjects = classSubjectDetails.filter(sub => {
+  // Filtered Class Subjects for Level 2 view
+  const filteredClassSubjects = selectedClassSubjects.filter(sub => {
     const q = subjectSearchQuery.toLowerCase().trim()
     const subName = (sub.subject_name || '').toLowerCase()
     const tName = (sub.teacher_name || '').toLowerCase()
@@ -147,7 +254,7 @@ export default function Classes() {
 
   return (
     <div className="manage-users-container">
-      {/* 3 KPI Metric Cards (Matching Admin Design) */}
+      {/* 3 KPI Metric Cards */}
       <div className="stats-cards-container">
         <div className="stat-card total-classes-card">
           <div className="stat-card-left" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
@@ -203,7 +310,7 @@ export default function Classes() {
                   <UserCheck size={13} /> Class Teacher: {selectedClassDetail.class_teacher || 'Unassigned'}
                 </span>
                 <span className="meta-badge green">
-                  <BookOpen size={13} /> {classSubjectDetails.length} Total Subjects
+                  <BookOpen size={13} /> {selectedClassSubjects.length} Total Subjects
                 </span>
               </div>
             </div>
@@ -223,57 +330,82 @@ export default function Classes() {
           </div>
 
           <div className="users-table-wrapper">
-            <table className="users-table">
-              <thead>
-                <tr>
-                  <th style={{ textAlign: 'left' }}>Subject Name</th>
-                  <th style={{ textAlign: 'left' }}>Assigned Teacher</th>
-                </tr>
-              </thead>
-              <tbody>
-                {currentClassSubjects.length > 0 ? (
-                  currentClassSubjects.map((sub, idx) => (
-                    <tr key={sub.id || idx}>
-                      <td style={{ textAlign: 'left' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                          <div className="user-avatar-placeholder" style={{ backgroundColor: '#5F3568', color: '#fff', width: '34px', height: '34px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: '13.5px' }}>
-                            {sub.subject_name ? sub.subject_name.charAt(0) : 'S'}
-                          </div>
-                          <span className="user-name" style={{ fontWeight: 600, color: '#1e293b', fontSize: '14px' }}>
-                            {sub.subject_name}
-                          </span>
-                        </div>
-                      </td>
-                      <td style={{ textAlign: 'left' }}>
-                        {sub.teacher_name ? (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <div style={{ width: '28px', height: '28px', borderRadius: '50%', backgroundColor: 'rgba(95, 53, 104, 0.1)', color: '#5F3568', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: '12px' }}>
-                              {sub.teacher_name.charAt(0)}
+            {subjectsLoading ? (
+              <div style={{ textAlign: 'center', padding: '48px', color: '#64748b' }}>
+                <Loader2 size={32} style={{ animation: 'spin 1s linear infinite', color: '#5F3568', marginBottom: '12px' }} />
+                <p>Loading class subjects...</p>
+              </div>
+            ) : (
+              <table className="users-table">
+                <thead>
+                  <tr>
+                    <th style={{ textAlign: 'left' }}>Subject Name</th>
+                    <th style={{ textAlign: 'left' }}>Assigned Teacher</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {currentClassSubjects.length > 0 ? (
+                    currentClassSubjects.map((sub, idx) => {
+                      const isTaughtByMe = isSubjectTeacher(sub.teacher_name)
+                      return (
+                        <tr 
+                          key={sub.id || idx}
+                          style={isTaughtByMe ? {
+                            backgroundColor: 'rgba(95, 53, 104, 0.06)',
+                            borderLeft: '4px solid #5F3568'
+                          } : {}}
+                        >
+                          <td style={{ textAlign: 'left' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                              <div className="user-avatar-placeholder" style={{ backgroundColor: isTaughtByMe ? '#5F3568' : '#818cf8', color: '#fff', width: '34px', height: '34px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: '13.5px' }}>
+                                {sub.subject_name ? sub.subject_name.charAt(0) : 'S'}
+                              </div>
+                              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                  <span className="user-name" style={{ fontWeight: 600, color: '#1e293b', fontSize: '14px' }}>
+                                    {sub.subject_name}
+                                  </span>
+                                  {isTaughtByMe && (
+                                    <span style={{ background: '#5F3568', color: '#fff', fontSize: '11px', fontWeight: 600, padding: '2px 8px', borderRadius: '10px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                      <Award size={12} /> Taught By You
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
                             </div>
-                            <span style={{ fontWeight: 600, color: '#5F3568', fontSize: '13.5px' }}>
-                              {sub.teacher_name}
-                            </span>
-                          </div>
-                        ) : (
-                          <span style={{ color: '#94a3b8', fontStyle: 'italic', fontSize: '13px' }}>
-                            Unassigned
-                          </span>
-                        )}
+                          </td>
+                          <td style={{ textAlign: 'left' }}>
+                            {sub.teacher_name ? (
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <div style={{ width: '28px', height: '28px', borderRadius: '50%', backgroundColor: isTaughtByMe ? 'rgba(95, 53, 104, 0.2)' : 'rgba(99, 102, 241, 0.1)', color: '#5F3568', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: '12px' }}>
+                                  {sub.teacher_name.charAt(0)}
+                                </div>
+                                <span style={{ fontWeight: 600, color: isTaughtByMe ? '#5F3568' : '#334155', fontSize: '13.5px' }}>
+                                  {sub.teacher_name}
+                                </span>
+                              </div>
+                            ) : (
+                              <span style={{ color: '#94a3b8', fontStyle: 'italic', fontSize: '13px' }}>
+                                Unassigned
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })
+                  ) : (
+                    <tr>
+                      <td colSpan={2} style={{ textAlign: 'center', padding: '32px', color: '#64748b' }}>
+                        No subjects mapped for {selectedClassDetail.name}.
                       </td>
                     </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={2} style={{ textAlign: 'center', padding: '32px', color: '#64748b' }}>
-                      No subjects mapped for {selectedClassDetail.name}.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                  )}
+                </tbody>
+              </table>
+            )}
           </div>
 
-          {filteredClassSubjects.length > 0 && (
+          {!subjectsLoading && filteredClassSubjects.length > 0 && (
             <div className="users-pagination" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '20px', padding: '12px 16px', background: '#fff', borderRadius: '10px', border: '1px solid rgba(0,0,0,0.06)' }}>
               <div style={{ fontSize: '13.5px', color: '#64748b' }}>
                 Showing {indexOfFirstSubject + 1} to {Math.min(indexOfLastSubject, filteredClassSubjects.length)} of {filteredClassSubjects.length} subjects
@@ -323,7 +455,7 @@ export default function Classes() {
           )}
         </div>
       ) : (
-        /* LEVEL 1: MAIN CLASSES TABLE (Matching Admin Design) */
+        /* LEVEL 1: MAIN CLASSES TABLE (Subjects Config Column Removed) */
         <>
           <div className="manage-users-header">
             <div className="manage-users-actions" style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap', width: '100%' }}>
@@ -351,7 +483,7 @@ export default function Classes() {
                   onChange={(e) => setAcademicYearFilter(e.target.value)}
                   className="academic-filter-select"
                 >
-                  {MOCK_ACADEMIC_YEARS.map(ay => (
+                  {academicYears.map(ay => (
                     <option key={ay.id} value={ay.id}>{ay.title}</option>
                   ))}
                 </select>
@@ -360,71 +492,89 @@ export default function Classes() {
           </div>
 
           <div className="users-table-wrapper">
-            <table className="users-table">
-              <thead>
-                <tr>
-                  <th>Class Name</th>
-                  {academicYearFilter === 'All' && <th>Academic Year</th>}
-                  <th>Class Teacher</th>
-                  <th>Subjects Config</th>
-                  <th>Total Students</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredClasses.length > 0 ? (
-                  filteredClasses.map(cls => (
-                    <tr 
-                      key={cls.id} 
-                      className="clickable-class-row" 
-                      onClick={() => { setSelectedClassDetail(cls); setCurrentSubjectPage(1); }}
-                      title="Click to view class subjects"
-                    >
-                      <td>
-                        <div className="user-cell">
-                          <span className="user-name class-link-text">{cls.name}</span>
-                        </div>
-                      </td>
-                      {academicYearFilter === 'All' && (
-                        <td>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13.5px', color: '#475569' }}>
-                            <Calendar size={14} style={{ color: '#5F3568' }} />
-                            <span>{cls.academic_year_title || '2025 - 2026'}</span>
-                          </div>
-                        </td>
-                      )}
-                      <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13.5px', color: '#4b5563' }}>
-                          <UserCheck size={14} style={{ color: '#5F3568' }} />
-                          <span>{cls.class_teacher || 'Unassigned'}</span>
-                        </div>
-                      </td>
-                      <td>
-                        <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-                          {cls.subjects.slice(0, 3).map(s => (
-                            <span key={s} className="subject-pill-tag">{s}</span>
-                          ))}
-                          {cls.subjects.length > 3 && (
-                            <span className="subject-pill-tag more">+{cls.subjects.length - 3}</span>
+            {loading ? (
+              <div style={{ textAlign: 'center', padding: '48px', color: '#64748b' }}>
+                <Loader2 size={32} style={{ animation: 'spin 1s linear infinite', color: '#5F3568', marginBottom: '12px' }} />
+                <p>Loading teacher classes...</p>
+              </div>
+            ) : error ? (
+              <div style={{ textAlign: 'center', padding: '36px', color: '#ef4444' }}>
+                <p>{error}</p>
+                <button 
+                  onClick={loadData}
+                  style={{ marginTop: '12px', padding: '8px 16px', borderRadius: '6px', background: '#5F3568', color: '#fff', border: 'none', cursor: 'pointer' }}
+                >
+                  Retry
+                </button>
+              </div>
+            ) : (
+              <table className="users-table">
+                <thead>
+                  <tr>
+                    <th>Class Name</th>
+                    {academicYearFilter === 'All' && <th>Academic Year</th>}
+                    <th>Class Teacher</th>
+                    <th>Total Students</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredClasses.length > 0 ? (
+                    filteredClasses.map(cls => {
+                      const isMyClass = isClassTeacher(cls.class_teacher)
+                      return (
+                        <tr 
+                          key={cls.id} 
+                          className="clickable-class-row" 
+                          onClick={() => handleClassClick(cls)}
+                          title="Click to view class subjects"
+                          style={isMyClass ? {
+                            backgroundColor: 'rgba(95, 53, 104, 0.06)',
+                            borderLeft: '4px solid #5F3568'
+                          } : {}}
+                        >
+                          <td>
+                            <div className="user-cell">
+                              <span className="user-name class-link-text" style={{ fontWeight: isMyClass ? 700 : 600 }}>{cls.name}</span>
+                              {isMyClass && (
+                                <span style={{ background: '#5F3568', color: '#fff', fontSize: '11px', fontWeight: 600, padding: '2px 8px', borderRadius: '10px', display: 'inline-flex', alignItems: 'center', gap: '4px', marginLeft: '8px' }}>
+                                  <Crown size={12} /> Class Teacher
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          {academicYearFilter === 'All' && (
+                            <td>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13.5px', color: '#475569' }}>
+                                <Calendar size={14} style={{ color: '#5F3568' }} />
+                                <span>{cls.academic_year_title || '2025 - 2026'}</span>
+                              </div>
+                            </td>
                           )}
-                        </div>
-                      </td>
-                      <td>
-                        <div className="total-students-cell">
-                          <Users size={14} style={{ color: '#059669' }} />
-                          <span>{cls.studentCount} Students</span>
-                        </div>
+                          <td>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13.5px', color: isMyClass ? '#5F3568' : '#4b5563', fontWeight: isMyClass ? 700 : 500 }}>
+                              <UserCheck size={14} style={{ color: '#5F3568' }} />
+                              <span>{cls.class_teacher || 'Unassigned'}</span>
+                            </div>
+                          </td>
+                          <td>
+                            <div className="total-students-cell">
+                              <Users size={14} style={{ color: '#059669' }} />
+                              <span>{cls.studentCount} Students</span>
+                            </div>
+                          </td>
+                        </tr>
+                      )
+                    })
+                  ) : (
+                    <tr>
+                      <td colSpan={academicYearFilter === 'All' ? 4 : 3} style={{ textAlign: 'center', padding: '36px', color: '#6b7280' }}>
+                        No classes found for the selected criteria.
                       </td>
                     </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={academicYearFilter === 'All' ? 5 : 4} style={{ textAlign: 'center', padding: '36px', color: '#6b7280' }}>
-                      No classes found.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                  )}
+                </tbody>
+              </table>
+            )}
           </div>
         </>
       )}

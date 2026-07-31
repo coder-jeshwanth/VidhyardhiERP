@@ -159,6 +159,63 @@ const getDayOfWeek = (dateStr?: string): string => {
   return isNaN(d.getTime()) ? 'Exam Day' : d.toLocaleDateString('en-US', { weekday: 'long' });
 };
 
+// Helper to group multiple raw assessment records by assessment ID and title into 1 card with class tabs
+const groupRawAssessments = (rawRows: any[], ayMap: { [id: string]: string }): TeacherAssessmentRow[] => {
+  const map = new Map<string, TeacherAssessmentRow>();
+
+  rawRows.forEach((a: any) => {
+    const idNum = Number(a.id || a.assessment_id);
+    const titleStr = a.assessment_title || a.assessmentTitle || a.title || a.assessment_name || a.name || 'Assessment Exam';
+    const ayStr = a.academic_year_name || a.academicYearName || a.academicYear || ayMap[String(a.academic_year_id || a.academicYearId)] || '2025 - 2026';
+    const groupKey = `${idNum}_${titleStr}_${ayStr}`;
+
+    const clsName = a.class_name || a.className || a.class || 'All Classes';
+    const clsId = a.class_id || a.classId;
+
+    const apiSlots = a.timetableSlots || a.timetable_slots || [];
+    const mappedSlots = Array.isArray(apiSlots) && apiSlots.length > 0
+      ? apiSlots.map((s: any) => ({
+          subject: s.subject || s.subjectName || s.subject_name || 'Subject',
+          date: s.date || a.schedule_date || a.scheduleDate || 'Scheduled Date',
+          day: s.day || getDayOfWeek(s.date),
+          timeSlot: s.timeSlot || s.time_slot || '09:00 AM - 12:00 PM',
+          maxMarks: Number(s.maxMarks ?? s.max_marks ?? a.max_marks ?? a.maxMarks ?? 100)
+        }))
+      : [];
+
+    const existing = map.get(groupKey);
+    if (existing) {
+      if (clsName && !existing.classesList.includes(clsName)) {
+        existing.classesList.push(clsName);
+      }
+      if (mappedSlots.length > 0) {
+        if (!existing.timetableSlots || existing.timetableSlots.length === 0) {
+          existing.timetableSlots = mappedSlots;
+        }
+      }
+    } else {
+      map.set(groupKey, {
+        id: idNum,
+        title: titleStr,
+        academicYear: ayStr,
+        academicYearId: a.academic_year_id || a.academicYearId,
+        className: clsName,
+        classId: clsId,
+        subjectName: a.subject_name || a.subjectName || a.subject || 'All Subjects',
+        scheduleDate: a.schedule_date || a.scheduleDate || a.start_date || 'Scheduled',
+        startDate: a.start_date || a.startDate,
+        endDate: a.end_date || a.endDate,
+        maxMarks: Number(a.max_marks ?? a.maxMarks ?? 100),
+        status: a.status || 'Active',
+        classesList: clsName.includes(',') ? clsName.split(',').map((s: string) => s.trim()) : [clsName],
+        timetableSlots: mappedSlots
+      });
+    }
+  });
+
+  return Array.from(map.values());
+};
+
 // 1. API: GET /api/v1/teacher/console/assessments?academicYearId=1&classId=1&subjectId=1
 export const getTeacherAssessments = async (
   academicYearId?: number | string,
@@ -214,44 +271,17 @@ export const getTeacherAssessments = async (
       const rawRows = payload.assessments || payload.rows || (Array.isArray(payload) ? payload : []);
 
       if (Array.isArray(rawRows) && rawRows.length > 0) {
-        const mapped: TeacherAssessmentRow[] = rawRows.map((a: any) => ({
-          id: Number(a.id || a.assessment_id),
-          title: a.assessment_title || a.assessmentTitle || a.title || a.assessment_name || a.name || 'Assessment Exam',
-          academicYear: a.academic_year_name || a.academicYearName || a.academicYear || ayMap[String(a.academic_year_id || a.academicYearId)] || '2025 - 2026',
-          academicYearId: a.academic_year_id || a.academicYearId,
-          className: a.class_name || a.className || a.class || 'All Classes',
-          subjectName: a.subject_name || a.subjectName || a.subject || 'All Subjects',
-          scheduleDate: a.schedule_date || a.scheduleDate || a.start_date || 'Scheduled',
-          startDate: a.start_date || a.startDate,
-          endDate: a.end_date || a.endDate,
-          maxMarks: Number(a.max_marks ?? a.maxMarks ?? 100),
-          status: a.status || 'Active',
-          classesList: [a.class_name || a.className || 'All Classes'],
-          timetableSlots: [
-            {
-              subject: a.subject_name || a.subjectName || 'Subject Exam',
-              date: a.schedule_date || a.scheduleDate || 'Scheduled Date',
-              day: getDayOfWeek(a.schedule_date || a.scheduleDate),
-              timeSlot: '09:00 AM - 12:00 PM',
-              maxMarks: Number(a.max_marks ?? a.maxMarks ?? 100),
-              roomNo: 'Exam Hall'
-            }
-          ]
-        }));
+        const mapped = groupRawAssessments(rawRows, ayMap);
 
         let filtered = mapped;
         if (academicYearId && academicYearId !== 'All') {
           filtered = filtered.filter(r => !r.academicYearId || String(r.academicYearId) === String(academicYearId));
         }
 
-        const totalSched = Number(payload.total_scheduled ?? payload.totalScheduled ?? filtered.length);
-        const upcoming = Number(payload.upcoming_exams ?? payload.upcomingExams ?? filtered.filter(r => r.status === 'Upcoming' || r.status === 'Active').length);
-        const completed = Number(payload.completed_assessments ?? payload.completedAssessments ?? filtered.filter(r => r.status === 'Completed').length);
-
         return {
-          totalScheduled: totalSched,
-          upcomingExams: upcoming,
-          completedAssessments: completed,
+          totalScheduled: filtered.length,
+          upcomingExams: filtered.filter(r => r.status === 'Upcoming' || r.status === 'Active').length,
+          completedAssessments: filtered.filter(r => r.status === 'Completed').length,
           assessments: filtered,
           rows: filtered
         };
@@ -270,30 +300,7 @@ export const getTeacherAssessments = async (
       const payload = json.data || json;
       const rawRows = payload.assessments || payload.rows || (Array.isArray(payload) ? payload : []);
       if (Array.isArray(rawRows)) {
-        const rows: TeacherAssessmentRow[] = rawRows.map((a: any) => ({
-          id: Number(a.id || a.assessment_id),
-          title: a.assessment_title || a.assessmentTitle || a.title || a.assessment_name || a.name || 'Assessment Exam',
-          academicYear: a.academic_year_name || a.academicYearName || a.academicYear || ayMap[String(a.academic_year_id || a.academicYearId)] || '2025 - 2026',
-          academicYearId: a.academic_year_id || a.academicYearId,
-          className: a.class_name || a.className || a.class || 'All Classes',
-          subjectName: a.subject_name || a.subjectName || a.subject || 'All Subjects',
-          scheduleDate: a.schedule_date || a.scheduleDate || a.start_date || 'Scheduled',
-          startDate: a.start_date || a.startDate,
-          endDate: a.end_date || a.endDate,
-          maxMarks: Number(a.max_marks ?? a.maxMarks ?? 100),
-          status: a.status || 'Active',
-          classesList: [a.class_name || a.className || 'All Classes'],
-          timetableSlots: [
-            {
-              subject: a.subject_name || a.subjectName || 'Subject Exam',
-              date: a.schedule_date || a.scheduleDate || 'Scheduled Date',
-              day: getDayOfWeek(a.schedule_date || a.scheduleDate),
-              timeSlot: '09:00 AM - 12:00 PM',
-              maxMarks: Number(a.max_marks ?? a.maxMarks ?? 100),
-              roomNo: 'Exam Hall'
-            }
-          ]
-        }));
+        const rows = groupRawAssessments(rawRows, ayMap);
 
         return {
           totalScheduled: rows.length,
@@ -435,18 +442,34 @@ export interface AssessmentTimetableResponse {
   className?: string;
   academic_year?: string;
   academicYear?: string;
+  academic_year_name?: string;
+  assessment_type?: string;
   type?: string;
   status?: string;
+  schedule?: {
+    date: string;
+    day?: string;
+    subject?: string;
+    subject_name?: string;
+    subjectName?: string;
+    time_slot?: string;
+    timeSlot?: string;
+    max_marks?: number;
+    maxMarks?: number;
+  }[];
   schedule_slots?: {
     date: string;
-    day: string;
-    subject_name: string;
-    time_slot: string;
-    max_marks: number;
+    day?: string;
+    subject_name?: string;
+    subjectName?: string;
+    time_slot?: string;
+    timeSlot?: string;
+    max_marks?: number;
+    maxMarks?: number;
   }[];
   scheduleSlots?: {
     date: string;
-    day: string;
+    day?: string;
     subjectName?: string;
     subject_name?: string;
     timeSlot?: string;

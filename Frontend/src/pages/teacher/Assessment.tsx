@@ -66,6 +66,7 @@ export default function Assessment() {
 
   // Viewing Timetable Modal State
   const [viewingTimetable, setViewingTimetable] = useState<TeacherAssessmentRow | null>(null)
+  const [selectedModalClassTab, setSelectedModalClassTab] = useState<string>('6th Standard')
 
   // 1. Initial Load: Academic Years & Classes
   // Auto-select the active (first) academic year so data is scoped to teacher's AY
@@ -194,32 +195,59 @@ export default function Assessment() {
     )
   })
 
-  const openTimetableModal = async (assessment: TeacherAssessmentRow) => {
-    setViewingTimetable(assessment)
-    const targetClassId = assessment.classId || (selectedClassId !== 'All' ? selectedClassId : 1)
+  const fetchTimetableForClassTab = async (assessmentId: number, classId: number | string, className: string) => {
     try {
-      const res = await getTeacherAssessmentTimetable(assessment.id, targetClassId)
-      if (res) {
-        const slots = res.scheduleSlots || res.schedule_slots || []
-        if (Array.isArray(slots) && slots.length > 0) {
-          setViewingTimetable(prev => prev ? {
+      const res = await getTeacherAssessmentTimetable(assessmentId, classId)
+      const slots = res.schedule || res.scheduleSlots || res.schedule_slots || []
+      if (Array.isArray(slots)) {
+        setViewingTimetable(prev => {
+          if (!prev) return null
+          return {
             ...prev,
             title: res.assessmentTitle || res.assessment_title || prev.title,
-            className: res.className || res.class_name || prev.className,
-            academicYear: res.academicYear || res.academic_year || prev.academicYear,
+            className: className,
+            academicYear: res.academicYear || res.academic_year || res.academic_year_name || prev.academicYear,
             timetableSlots: slots.map((s: any) => ({
-              subject: s.subjectName || s.subject_name || 'Subject',
+              subject: s.subject || s.subjectName || s.subject_name || 'Subject',
               date: s.date,
               day: s.day,
-              timeSlot: s.timeSlot || s.time_slot || '09:00 AM - 12:00 PM',
-              maxMarks: Number(s.maxMarks || s.max_marks || prev.maxMarks)
+              timeSlot: s.time_slot || s.timeSlot || '09:00 AM - 12:00 PM',
+              maxMarks: Number(s.max_marks ?? s.maxMarks ?? prev.maxMarks ?? 100)
             }))
-          } : null)
-        }
+          }
+        })
       }
     } catch (e) {
       console.warn('Could not fetch assessment timetable details from API:', e)
     }
+  }
+
+  const openTimetableModal = async (assessment: TeacherAssessmentRow) => {
+    setViewingTimetable(assessment)
+    const initialClass = (assessment.classesList && assessment.classesList.length > 0)
+      ? assessment.classesList[0]
+      : (assessment.className || '6th Standard')
+    setSelectedModalClassTab(initialClass)
+
+    const matchedClass = classList.find(c => {
+      const cName = String(c.name || '').toLowerCase().trim();
+      const targetName = String(initialClass).toLowerCase().trim();
+      return cName === targetName || cName.includes(targetName) || targetName.includes(cName);
+    })
+    const targetClassId = matchedClass?.id || assessment.classId || (selectedClassId !== 'All' ? selectedClassId : 12)
+    fetchTimetableForClassTab(assessment.id, targetClassId, initialClass)
+  }
+
+  const handleClassTabClick = (clsName: string) => {
+    setSelectedModalClassTab(clsName)
+    if (!viewingTimetable) return
+    const matchedClass = classList.find(c => {
+      const cName = String(c.name || '').toLowerCase().trim();
+      const targetName = String(clsName).toLowerCase().trim();
+      return cName === targetName || cName.includes(targetName) || targetName.includes(cName);
+    })
+    const targetClassId = matchedClass?.id || viewingTimetable.classId || 12
+    fetchTimetableForClassTab(viewingTimetable.id, targetClassId, clsName)
   }
 
   return (
@@ -484,101 +512,204 @@ export default function Assessment() {
         </div>
       )}
 
-      {/* FULL EXAMINATION TIMETABLE SCHEDULE MODAL (MATCHES ADMIN MATRIX GRID EXACTLY) */}
-      {viewingTimetable && (
-        <div className="layout-modal-overlay" onClick={() => setViewingTimetable(null)}>
-          <div className="layout-modal-card class-modal-card" style={{ maxWidth: '820px', borderRadius: '16px', overflow: 'hidden' }} onClick={e => e.stopPropagation()}>
-            <div className="layout-modal-header" style={{ background: '#5F3568', color: '#ffffff', padding: '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div className="modal-header-title" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <CalendarDays size={22} style={{ color: '#ffffff' }} />
-                <h3 style={{ margin: 0, color: '#ffffff', fontSize: '18px', fontWeight: 700 }}>
-                  {viewingTimetable.title} — Examination Timetable Schedule
-                </h3>
-              </div>
-              <button className="layout-modal-close" onClick={() => setViewingTimetable(null)} style={{ background: 'rgba(255,255,255,0.2)', border: 'none', color: '#fff', borderRadius: '50%', width: '30px', height: '30px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <X size={18} />
-              </button>
-            </div>
+      {/* FULL EXAMINATION TIMETABLE SCHEDULE MODAL (FETCHES LIVE API TIMETABLE) */}
+      {viewingTimetable && (() => {
+        let availableClasses: string[] = [];
+        if (viewingTimetable.classesList && viewingTimetable.classesList.length > 0) {
+          availableClasses = viewingTimetable.classesList.flatMap(c => c.split(',').map(s => s.trim()));
+        } else if (viewingTimetable.className) {
+          availableClasses = viewingTimetable.className.split(',').map(s => s.trim());
+        }
+        availableClasses = Array.from(new Set(availableClasses)).filter(Boolean);
+        if (availableClasses.length === 0) availableClasses = ['6th Standard'];
 
-            <div className="layout-modal-body" style={{ padding: '24px', background: '#f8fafc' }}>
-              {/* Header Info Box */}
-              <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '16px 20px', marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-                <div>
-                  <h4 style={{ margin: '0 0 4px 0', fontSize: '16.5px', color: '#1e293b', fontWeight: 700 }}>
-                    Class: {viewingTimetable.className}
-                  </h4>
-                  <span style={{ fontSize: '13px', color: '#64748b' }}>
-                    Academic Year: <strong>{viewingTimetable.academicYear}</strong> &bull; Schedule Range: <strong>{viewingTimetable.scheduleDate}</strong>
+        const rawSlots = viewingTimetable.timetableSlots || [];
+        const activeClassSlots: { subject: string; date: string; day: string; timeSlot: string; maxMarks: number }[] = [];
+
+        rawSlots.forEach((slot: any) => {
+          if (slot.subject && slot.subject.includes(',')) {
+            const subs = slot.subject.split(',').map((s: string) => s.trim()).filter(Boolean);
+            
+            let startDateObj: Date | null = null;
+            if (slot.date && slot.date.includes(' to ')) {
+              const startPart = slot.date.split(' to ')[0].trim();
+              const p = startPart.split('-').map(Number);
+              if (p.length === 3) startDateObj = new Date(p[0], p[1] - 1, p[2]);
+            } else if (slot.date && slot.date.includes('-')) {
+              const p = slot.date.split('-').map(Number);
+              if (p.length === 3) startDateObj = new Date(p[0], p[1] - 1, p[2]);
+            }
+
+            subs.forEach((subName: string, subIdx: number) => {
+              let dateStr = slot.date || 'Scheduled Date';
+              let dayStr = slot.day || 'Exam Day';
+
+              if (startDateObj) {
+                const curDate = new Date(startDateObj);
+                curDate.setDate(startDateObj.getDate() + subIdx);
+                const yyyy = curDate.getFullYear();
+                const mm = String(curDate.getMonth() + 1).padStart(2, '0');
+                const dd = String(curDate.getDate()).padStart(2, '0');
+                dateStr = `${yyyy}-${mm}-${dd}`;
+                dayStr = curDate.toLocaleDateString('en-US', { weekday: 'long' });
+              }
+
+              activeClassSlots.push({
+                subject: subName,
+                date: dateStr,
+                day: dayStr,
+                timeSlot: slot.timeSlot && slot.timeSlot !== 'N/A' ? slot.timeSlot : '09:00 AM - 12:00 PM',
+                maxMarks: Number(slot.maxMarks || viewingTimetable.maxMarks || 100)
+              });
+            });
+          } else {
+            activeClassSlots.push({
+              subject: slot.subject || 'Subject',
+              date: slot.date || 'Scheduled Date',
+              day: slot.day || 'Exam Day',
+              timeSlot: slot.timeSlot || '09:00 AM - 12:00 PM',
+              maxMarks: Number(slot.maxMarks || viewingTimetable.maxMarks || 100)
+            });
+          }
+        });
+
+        return (
+          <div className="layout-modal-overlay" onClick={() => setViewingTimetable(null)}>
+            <div className="layout-modal-card class-modal-card" style={{ maxWidth: '920px', width: '90%', borderRadius: '16px', overflow: 'hidden' }} onClick={e => e.stopPropagation()}>
+              <div className="layout-modal-header" style={{ background: '#ffffff', color: '#1e293b', padding: '20px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #e2e8f0' }}>
+                <div className="modal-header-title" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <CalendarDays size={22} style={{ color: '#5F3568' }} />
+                  <h3 style={{ margin: 0, color: '#1e293b', fontSize: '19px', fontWeight: 700 }}>
+                    {viewingTimetable.title} — Assessment Schedule
+                  </h3>
+                </div>
+                <button className="layout-modal-close" onClick={() => setViewingTimetable(null)} style={{ background: '#f1f5f9', border: 'none', color: '#64748b', borderRadius: '50%', width: '32px', height: '32px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="layout-modal-body" style={{ padding: '24px', background: '#ffffff' }}>
+                {/* TARGET CLASS / STANDARD SEGMENTED TABS BAR */}
+                <div style={{ marginBottom: '24px' }}>
+                  <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748b', letterSpacing: '0.6px', textTransform: 'uppercase', marginBottom: '8px' }}>
+                    TARGET CLASS / STANDARD:
+                  </div>
+                  <div style={{ background: '#f1f5f9', padding: '6px', borderRadius: '12px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    {availableClasses.map(cls => {
+                      const isActive = cls === selectedModalClassTab;
+                      return (
+                        <button
+                          key={cls}
+                          type="button"
+                          onClick={() => handleClassTabClick(cls)}
+                          style={{
+                            padding: '8px 22px',
+                            borderRadius: '8px',
+                            border: 'none',
+                            fontSize: '13.5px',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            transition: 'all 0.2s ease',
+                            background: isActive ? '#5F3568' : 'transparent',
+                            color: isActive ? '#ffffff' : '#475569',
+                            boxShadow: isActive ? '0 2px 8px rgba(95, 53, 104, 0.3)' : 'none'
+                          }}
+                        >
+                          {cls}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* TIMETABLE SCHEDULE HEADER TITLE */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+                  <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: '#1e293b' }}>
+                    {selectedModalClassTab} — Examination Timetable Schedule
+                  </h3>
+                  <span style={{ fontSize: '12px', fontWeight: 600, color: '#64748b', background: '#f1f5f9', padding: '5px 14px', borderRadius: '12px' }}>
+                    Read-Only View
                   </span>
                 </div>
-                <span className="status-badge" style={{
-                  padding: '5px 14px',
-                  borderRadius: '16px',
-                  fontSize: '12px',
-                  fontWeight: 700,
-                  background: viewingTimetable.status === 'Completed' ? '#dcfce7' : '#e0f2fe',
-                  color: viewingTimetable.status === 'Completed' ? '#15803d' : '#0369a1'
-                }}>
-                  {viewingTimetable.status}
-                </span>
+
+                {/* READ-ONLY EXAMINATION TIMETABLE TABLE */}
+                <div style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.03)' }}>
+                  {activeClassSlots.length > 0 ? (
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13.5px' }}>
+                      <thead>
+                        <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569', textAlign: 'left', fontWeight: 700 }}>
+                          <th style={{ padding: '14px 20px', width: '160px' }}>Date</th>
+                          <th style={{ padding: '14px 20px', width: '130px' }}>Day</th>
+                          <th style={{ padding: '14px 20px', width: '220px' }}>Exam Duration</th>
+                          <th style={{ padding: '14px 20px' }}>Subject Assigned</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {activeClassSlots.map((slot, idx) => (
+                          <tr key={idx} style={{ borderBottom: '1px solid #f1f5f9', background: idx % 2 === 0 ? '#ffffff' : '#fafafa' }}>
+                            <td style={{ padding: '14px 20px', fontWeight: 600, color: '#1e293b' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <Calendar size={15} style={{ color: '#5F3568' }} />
+                                <span>{slot.date}</span>
+                              </div>
+                            </td>
+                            <td style={{ padding: '14px 20px', color: '#475569', fontWeight: 500 }}>
+                              {slot.day}
+                            </td>
+                            <td style={{ padding: '14px 20px', color: '#334155', fontWeight: 600 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <Clock size={15} style={{ color: '#5F3568' }} />
+                                <span>{slot.timeSlot}</span>
+                              </div>
+                            </td>
+                            <td style={{ padding: '14px 20px' }}>
+                              <div style={{ 
+                                display: 'flex', 
+                                alignItems: 'center', 
+                                justifyContent: 'space-between', 
+                                background: '#fcf8fe', 
+                                border: '1px solid #f0e6f5', 
+                                borderRadius: '8px', 
+                                padding: '8px 14px' 
+                              }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                  <span style={{ color: '#94a3b8', fontSize: '12px', fontWeight: 700 }}>:::</span>
+                                  <span style={{ fontWeight: 700, color: '#1e293b', fontSize: '14px' }}>{slot.subject}</span>
+                                </div>
+                                <span style={{ 
+                                  background: 'rgba(95, 53, 104, 0.08)', 
+                                  color: '#5F3568', 
+                                  border: '1px solid rgba(95, 53, 104, 0.15)',
+                                  padding: '3px 12px', 
+                                  borderRadius: '12px', 
+                                  fontSize: '12px', 
+                                  fontWeight: 700 
+                                }}>
+                                  {slot.maxMarks} Marks
+                                </span>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  ) : (
+                    <div style={{ padding: '36px', textAlign: 'center', color: '#64748b' }}>
+                      No examination timetable slots configured for {selectedModalClassTab}.
+                    </div>
+                  )}
+                </div>
               </div>
 
-              {/* TIMETABLE SCHEDULE TABLE GRID */}
-              <div style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13.5px' }}>
-                  <thead>
-                    <tr style={{ background: '#f1f5f9', borderBottom: '1px solid #cbd5e1', color: '#475569', textAlign: 'left', fontWeight: 700 }}>
-                      <th style={{ padding: '12px 16px', width: '140px' }}>Exam Date</th>
-                      <th style={{ padding: '12px 16px', width: '120px' }}>Day</th>
-                      <th style={{ padding: '12px 16px', width: '200px' }}>Exam Duration</th>
-                      <th style={{ padding: '12px 16px' }}>Subject Assigned</th>
-                      <th style={{ padding: '12px 16px', width: '110px', textAlign: 'center' }}>Max Marks</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(viewingTimetable.timetableSlots && viewingTimetable.timetableSlots.length > 0 ? viewingTimetable.timetableSlots : [
-                      {
-                        subject: viewingTimetable.subjectName,
-                        date: viewingTimetable.scheduleDate,
-                        day: 'Scheduled Day',
-                        timeSlot: '09:00 AM - 12:00 PM',
-                        maxMarks: viewingTimetable.maxMarks
-                      }
-                    ]).map((slot, idx) => (
-                      <tr key={idx} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                        <td style={{ padding: '12px 16px', fontWeight: 600, color: '#1e293b' }}>
-                          {slot.date}
-                        </td>
-                        <td style={{ padding: '12px 16px', color: '#64748b' }}>
-                          {slot.day}
-                        </td>
-                        <td style={{ padding: '12px 16px', color: '#475569', fontWeight: 500 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <Clock size={14} style={{ color: '#5F3568' }} />
-                            <span>{slot.timeSlot}</span>
-                          </div>
-                        </td>
-                        <td style={{ padding: '12px 16px', fontWeight: 700, color: '#5F3568' }}>
-                          {slot.subject}
-                        </td>
-                        <td style={{ padding: '12px 16px', textAlign: 'center', fontWeight: 700, color: '#10b981' }}>
-                          {slot.maxMarks} Marks
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="layout-modal-footer" style={{ padding: '16px 24px', background: '#fff', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end' }}>
+                <button className="modal-cancel-btn" onClick={() => setViewingTimetable(null)} style={{ padding: '9px 24px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#f8fafc', cursor: 'pointer', fontWeight: 600, fontSize: '13.5px', color: '#475569' }}>
+                  Close
+                </button>
               </div>
-            </div>
-
-            <div className="layout-modal-footer" style={{ padding: '16px 24px', background: '#fff', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end' }}>
-              <button className="modal-cancel-btn" onClick={() => setViewingTimetable(null)} style={{ padding: '9px 22px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#f8fafc', cursor: 'pointer', fontWeight: 600, fontSize: '13.5px' }}>
-                Close
-              </button>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   )
 }

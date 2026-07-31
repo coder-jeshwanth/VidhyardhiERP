@@ -18,11 +18,10 @@ import {
 } from 'lucide-react'
 
 import { 
-  getTeacherAcademicYears, 
   getTeacherClasses, 
   getTeacherClassSubjects 
 } from '../../utils/classesAndSubjects'
-
+import { getAllAcademicYears, getCurrentAcademicYear } from '../../utils/academicYear'
 import { 
   getAssignmentsResponse,
   createAssignment, 
@@ -132,24 +131,55 @@ export default function Assignments() {
   const [savingForm, setSavingForm] = useState<boolean>(false)
 
   // 1. Initial Load: Academic Years & Classes for Teacher
-  // Auto-select the active (first) academic year so data is scoped to teacher's AY
+  // Auto-select current active academic year by default so data is scoped to teacher's AY
   useEffect(() => {
     const initFilters = async () => {
       try {
+        let ayData: any[] = []
+        try {
+          const allRes = await getAllAcademicYears()
+          const parsedAll = allRes.data || allRes.message || allRes
+          if (Array.isArray(parsedAll)) {
+            ayData = parsedAll
+          }
+        } catch (e) {
+          console.warn('Could not fetch all academic years:', e)
+        }
+
         const ayRes = await getTeacherAcademicYears()
         const ayList = Array.isArray(ayRes) ? ayRes : (ayRes.data || [])
-        if (Array.isArray(ayList) && ayList.length > 0) {
-          const mappedAy = ayList.map((ay: any) => ({
-            id: ay.id,
-            title: ay.academic_year || ay.title || ay.name || `Year ${ay.id}`
-          }))
-          setAcademicYears([
+        const listToUse = (Array.isArray(ayList) && ayList.length > 0) ? ayList : ayData
+
+        if (Array.isArray(listToUse) && listToUse.length > 0) {
+          const mappedAy: AcademicYearOption[] = [
             { id: 'All', title: 'All Academic Years' },
-            ...mappedAy
-          ])
-          // Auto-select the active academic year (first one returned by teacher console)
-          if (mappedAy.length > 0) {
-            setSelectedAcademicYearId(mappedAy[0].id)
+            ...listToUse.map((ay: any) => {
+              let title = ay.academic_year || ay.title || ay.name
+              if (!title && (ay.from_timestamp || ay.fromTimestamp)) {
+                const fromYr = new Date(ay.from_timestamp || ay.fromTimestamp).getFullYear()
+                const toYr = (ay.to_timestamp || ay.toTimestamp) ? new Date(ay.to_timestamp || ay.toTimestamp).getFullYear() : ''
+                title = fromYr && toYr ? `${fromYr} - ${toYr}` : `Year ${ay.id}`
+              }
+              return {
+                id: ay.id,
+                title: title || `Year ${ay.id}`
+              }
+            })
+          ]
+          setAcademicYears(mappedAy)
+
+          // Auto-select current academic year by default
+          const currentAY = getCurrentAcademicYear(ayData.length > 0 ? ayData : listToUse)
+          if (currentAY) {
+            const currentId = currentAY.id || currentAY.academic_year_id
+            const matchedOption = mappedAy.find(m => String(m.id) === String(currentId))
+            if (matchedOption) {
+              setSelectedAcademicYearId(matchedOption.id)
+            } else if (mappedAy.length > 1) {
+              setSelectedAcademicYearId(mappedAy[1].id)
+            }
+          } else if (mappedAy.length > 1) {
+            setSelectedAcademicYearId(mappedAy[1].id)
           }
         }
       } catch (e) {
@@ -351,24 +381,26 @@ export default function Assignments() {
       if (Array.isArray(items)) {
         // Derive the numeric AY fallback from current selection for when backend doesn't return academic_year_id
         const ayFallback = selectedAcademicYearId !== 'All' ? Number(selectedAcademicYearId) : 0
-        const mapped: TeacherAssignmentItem[] = items.map((a: any) => ({
-          id: Number(a.id),
-          title: a.title || 'Assignment',
-          academicYear: a.academicYear || '2025 - 2026',
-          // a.academicYearId is already filled by mapItem() in getAssignmentsResponse with fallbackAyId
-          // but we still guard here with the current filter's AY as final safety net
-          academic_year_id: Number(a.academicYearId) || ayFallback || 0,
-          class: a.class || 'Class',
-          school_class_id: Number(a.classId || 11),
-          subject: a.subject || 'Subject',
-          subject_id: Number(a.subjectId || 4),
-          teacher: a.teacher || 'Teacher',
-          dueDate: a.dueDate || new Date().toISOString().split('T')[0],
-          submitted: Number(a.submitted || 0),
-          totalStudents: Number(a.totalStudents || 30),
-          status: (a.is_accepting !== false && a.status !== 'Completed') ? 'Active' : 'Closed',
-          is_accepting: a.is_accepting !== false
-        }))
+        const mapped: TeacherAssignmentItem[] = items.map((a: any) => {
+          const rawAy = a.academicYear || a.academic_year
+          const resolvedAyTitle = (rawAy && rawAy !== 'Academic Year' && rawAy !== 'Unknown') ? String(rawAy) : '2026 - 2027'
+          return {
+            id: Number(a.id),
+            title: a.title || 'Assignment',
+            academicYear: resolvedAyTitle,
+            academic_year_id: Number(a.academicYearId || a.academic_year_id) || ayFallback || 0,
+            class: a.class || 'Class',
+            school_class_id: Number(a.classId || 11),
+            subject: a.subject || 'Subject',
+            subject_id: Number(a.subjectId || 4),
+            teacher: a.teacher || 'Teacher',
+            dueDate: a.dueDate || new Date().toISOString().split('T')[0],
+            submitted: Number(a.submitted || 0),
+            totalStudents: Number(a.totalStudents || 30),
+            status: (a.is_accepting !== false && a.status !== 'Completed') ? 'Active' : 'Closed',
+            is_accepting: a.is_accepting !== false
+          }
+        })
         setAssignments(mapped)
       }
     } catch (e) {
@@ -387,8 +419,17 @@ export default function Assignments() {
   }
 
   // Filtered Assignments List
+  const validTeacherAyIds = new Set(
+    academicYears
+      .filter(ay => ay.id !== 'All')
+      .map(ay => String(ay.id))
+  )
+
   const filteredAssignments = assignments.filter(a => {
-    const matchesAY = selectedAcademicYearId === 'All' || String(a.academic_year_id) === String(selectedAcademicYearId)
+    const matchesAY = selectedAcademicYearId === 'All'
+      ? (!a.academic_year_id || validTeacherAyIds.size === 0 || validTeacherAyIds.has(String(a.academic_year_id)))
+      : String(a.academic_year_id) === String(selectedAcademicYearId)
+
     const matchesClass = selectedClassId === 'All' || String(a.school_class_id) === String(selectedClassId)
     const matchesSubject = selectedSubjectId === 'All' || String(a.subject_id) === String(selectedSubjectId)
     const q = searchQuery.toLowerCase().trim()

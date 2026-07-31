@@ -1,4 +1,5 @@
 import { authenticatedFetch } from './apiService';
+import { API_CONFIG } from './apiConfig';
 
 export interface DaySlot {
   slot_id?: number;
@@ -224,7 +225,7 @@ export const getTeacherConsoleTimetable = async (
 
     if (!Array.isArray(classList) || classList.length === 0) {
       try {
-        const allClsRes = await authenticatedFetch('/api/v1/admin/class-name/all');
+        const allClsRes = await authenticatedFetch(API_CONFIG.ENDPOINTS.CLASS.GET_ALL || '/api/v1/admin/class-name/all');
         if (allClsRes.ok) {
           const allJson = await allClsRes.json();
           const raw = allJson.data || allJson;

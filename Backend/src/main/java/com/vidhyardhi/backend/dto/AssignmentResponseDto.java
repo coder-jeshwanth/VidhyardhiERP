@@ -50,6 +50,9 @@ public class AssignmentResponseDto {
     @JsonProperty("academic_year_id")
     private Long academicYearId;
 
+    @JsonProperty("academic_year")
+    private String academicYear;
+
     public AssignmentResponseDto() {}
 
     public AssignmentResponseDto(Long id, String title, String className, String subjectName, String teacherName, LocalDate dueDate, long submittedCount, long totalStudents, double submissionPercentage, String status) {
@@ -114,4 +117,7 @@ public class AssignmentResponseDto {
 
     public Long getAcademicYearId() { return academicYearId; }
     public void setAcademicYearId(Long academicYearId) { this.academicYearId = academicYearId; }
+
+    public String getAcademicYear() { return academicYear; }
+    public void setAcademicYear(String academicYear) { this.academicYear = academicYear; }
 }

@@ -236,14 +236,15 @@ export default function ManageAssignments() {
         const ayRes = await getAllAcademicYears()
         const ayData = ayRes.data || ayRes.message || (Array.isArray(ayRes) ? ayRes : [])
         if (Array.isArray(ayData) && ayData.length > 0) {
-          const mapped = ayData.map((ay: any) => ({
-            id: Number(ay.id),
+          const mapped = ayData.map((ay: any, idx: number) => ({
+            id: Number(ay.academic_year_id || ay.id || (idx + 1)),
             title: formatAyTitle(ay)
           }))
           setAcademicYears(mapped)
           const currentAy = getCurrentAcademicYear(ayData)
-          if (currentAy && currentAy.id) {
-            setSelectedAcademicYearId(Number(currentAy.id))
+          const currentAyId = currentAy ? Number(currentAy.academic_year_id || currentAy.id) : 0
+          if (currentAyId) {
+            setSelectedAcademicYearId(currentAyId)
           } else if (mapped.length > 0) {
             setSelectedAcademicYearId(mapped[0].id)
           }

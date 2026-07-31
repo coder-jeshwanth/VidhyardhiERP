@@ -104,7 +104,7 @@ export const getAssignmentsResponse = async (
     is_accepting: Boolean(a.is_accepting ?? a.isAccepting ?? true)
   });
 
-  // 1. Try Teacher Console Endpoint first
+  // 1. Fetch Teacher Console Assignments Endpoint
   try {
     const response = await authenticatedFetch(teacherUrl);
     if (response.ok) {
@@ -112,18 +112,16 @@ export const getAssignmentsResponse = async (
       const payload = json.data || json;
       const rawList = Array.isArray(payload) ? payload : (payload.assignments || payload.rows || []);
 
-      if (Array.isArray(rawList) && rawList.length > 0) {
-        const mappedList = rawList.map((a: any) => mapItem(a, academicYearId));
-        return {
-          totalAssignments: Number(payload.total_assignments ?? payload.totalAssignments ?? mappedList.length),
-          activeAssignments: Number(payload.active_assignments ?? payload.activeAssignments ?? mappedList.filter(a => a.status === 'Active').length),
-          completedAssignments: Number(payload.completed_assignments ?? payload.completedAssignments ?? mappedList.filter(a => a.status === 'Completed').length),
-          assignments: mappedList
-        };
-      }
+      const mappedList = Array.isArray(rawList) ? rawList.map((a: any) => mapItem(a, academicYearId)) : [];
+      return {
+        totalAssignments: Number(payload.total_assignments ?? payload.totalAssignments ?? mappedList.length),
+        activeAssignments: Number(payload.active_assignments ?? payload.activeAssignments ?? mappedList.filter(a => a.status === 'Active').length),
+        completedAssignments: Number(payload.completed_assignments ?? payload.completedAssignments ?? mappedList.filter(a => a.status === 'Completed').length),
+        assignments: mappedList
+      };
     }
   } catch (err) {
-    console.warn('Error querying teacher console assignments, trying base overview fallback:', err);
+    console.warn('Error querying teacher console assignments:', err);
   }
 
   // 2. Fallback to /api/v1/assignments/overview WITH filters
@@ -134,44 +132,16 @@ export const getAssignmentsResponse = async (
       const payload = json.data || json;
       const rawList = Array.isArray(payload) ? payload : (payload.assignments || payload.rows || []);
 
-      if (Array.isArray(rawList) && rawList.length > 0) {
-        const mappedList = rawList.map((a: any) => mapItem(a, academicYearId));
-        return {
-          totalAssignments: Number(payload.total_assignments ?? payload.totalAssignments ?? mappedList.length),
-          activeAssignments: Number(payload.active_assignments ?? payload.activeAssignments ?? mappedList.filter(a => a.status === 'Active').length),
-          completedAssignments: Number(payload.completed_assignments ?? payload.completedAssignments ?? mappedList.filter(a => a.status === 'Completed').length),
-          assignments: mappedList
-        };
-      }
+      const mappedList = Array.isArray(rawList) ? rawList.map((a: any) => mapItem(a, academicYearId)) : [];
+      return {
+        totalAssignments: Number(payload.total_assignments ?? payload.totalAssignments ?? mappedList.length),
+        activeAssignments: Number(payload.active_assignments ?? payload.activeAssignments ?? mappedList.filter(a => a.status === 'Active').length),
+        completedAssignments: Number(payload.completed_assignments ?? payload.completedAssignments ?? mappedList.filter(a => a.status === 'Completed').length),
+        assignments: mappedList
+      };
     }
   } catch (err) {
-    console.warn('Error fetching filtered overview assignments, trying unfiltered fallback:', err);
-  }
-
-  // 3. Final fallback — fetch ALL assignments (no AY/class/subject filter) and let client-side filter handle it.
-  // This handles cases where the backend doesn't return academic_year_id in the DTO,
-  // causing AY-filtered API calls to return 0 results even though data exists.
-  try {
-    const response = await authenticatedFetch(baseOverviewAllUrl);
-    if (response.ok) {
-      const json = await response.json();
-      const payload = json.data || json;
-      const rawList = Array.isArray(payload) ? payload : (payload.assignments || payload.rows || []);
-
-      if (Array.isArray(rawList) && rawList.length > 0) {
-        // Tag each item with the requested AY so client-side filter can match it.
-        // The client-side filteredAssignments in the component will apply class/subject/search filters.
-        const mappedList = rawList.map((a: any) => mapItem(a, academicYearId));
-        return {
-          totalAssignments: mappedList.length,
-          activeAssignments: mappedList.filter(a => a.status === 'Active').length,
-          completedAssignments: mappedList.filter(a => a.status === 'Completed').length,
-          assignments: mappedList
-        };
-      }
-    }
-  } catch (err) {
-    console.error('Error fetching base overview assignments (unfiltered):', err);
+    console.warn('Error fetching filtered overview assignments:', err);
   }
 
   return {
@@ -204,7 +174,7 @@ export interface CreateTeacherAssignmentPayload {
 }
 
 export const createAssignment = async (payload: CreateTeacherAssignmentPayload): Promise<any> => {
-  const response = await authenticatedFetch('/api/v1/teacher/console/assignments/new', {
+  const response = await authenticatedFetch('/api/v1/assignments/new', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({

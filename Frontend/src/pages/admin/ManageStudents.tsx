@@ -469,16 +469,17 @@ export default function ManageStudents() {
         const res = await getAllAcademicYears()
         const data = res.data || res.message || res
         if (Array.isArray(data) && data.length > 0) {
-          const mapped: DropdownOption[] = data.map((ay: any) => {
+          const mapped: DropdownOption[] = data.map((ay: any, idx: number) => {
+            const ayId = Number(ay.academic_year_id || ay.id || (idx + 1))
             const fromYear = ay.from_timestamp ? new Date(ay.from_timestamp).getFullYear() : ''
             const toYear = ay.to_timestamp ? new Date(ay.to_timestamp).getFullYear() : ''
-            const label = (fromYear && toYear) ? `${fromYear} - ${toYear}` : `AY ${ay.id}`
-            return { id: Number(ay.id), label }
+            const label = (fromYear && toYear) ? `${fromYear} - ${toYear}` : `AY ${ayId}`
+            return { id: ayId, label }
           })
           setAcademicYearsList(mapped)
           const currentYear = getCurrentAcademicYear(data)
           if (currentYear) {
-            const mappedCurrent = mapped.find(m => m.id === Number(currentYear.id || currentYear.academic_year_id))
+            const mappedCurrent = mapped.find(m => m.id === Number(currentYear.academic_year_id || currentYear.id))
             if (mappedCurrent) {
               setSelectedAcademicYear(String(mappedCurrent.id))
               setPromoteFromAcademicYear(Number(mappedCurrent.id))

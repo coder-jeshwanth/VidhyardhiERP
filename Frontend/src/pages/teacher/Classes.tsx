@@ -21,9 +21,11 @@ import {
   getTeacherClasses, 
   getTeacherClassSubjects 
 } from '../../utils/classesAndSubjects'
+import { getAllAcademicYears, getCurrentAcademicYear } from '../../utils/academicYear'
 
 import '../../styles/admin/ManageUsers.css'
 import '../../styles/admin/Classes.css'
+import '../../styles/teacher/Classes.css'
 
 export interface ClassSubjectDetail {
   id: number
@@ -101,21 +103,56 @@ export default function Classes() {
     return ''
   }
 
-  // 1. Fetch Academic Years
+  // 1. Fetch Academic Years & Default to Current Academic Year
   useEffect(() => {
     const fetchAYs = async () => {
       try {
+        let ayData: any[] = []
+        try {
+          const allRes = await getAllAcademicYears()
+          const parsedAll = allRes.data || allRes.message || allRes
+          if (Array.isArray(parsedAll)) {
+            ayData = parsedAll
+          }
+        } catch (e) {
+          console.warn('Could not fetch all academic years:', e)
+        }
+
         const ayRes = await getTeacherAcademicYears()
         const ayList = Array.isArray(ayRes) ? ayRes : (ayRes.data || [])
-        if (Array.isArray(ayList) && ayList.length > 0) {
+        const listToUse = (Array.isArray(ayList) && ayList.length > 0) ? ayList : ayData
+
+        if (Array.isArray(listToUse) && listToUse.length > 0) {
           const mappedAy: AcademicYearOption[] = [
             { id: 'All', title: 'All Academic Years' },
-            ...ayList.map((ay: any) => ({
-              id: ay.id,
-              title: ay.academic_year || ay.title || ay.name || `Year ${ay.id}`
-            }))
+            ...listToUse.map((ay: any) => {
+              let title = ay.academic_year || ay.title || ay.name
+              if (!title && (ay.from_timestamp || ay.fromTimestamp)) {
+                const fromYr = new Date(ay.from_timestamp || ay.fromTimestamp).getFullYear()
+                const toYr = (ay.to_timestamp || ay.toTimestamp) ? new Date(ay.to_timestamp || ay.toTimestamp).getFullYear() : ''
+                title = fromYr && toYr ? `${fromYr} - ${toYr}` : `Year ${ay.id}`
+              }
+              return {
+                id: ay.id,
+                title: title || `Year ${ay.id}`
+              }
+            })
           ]
           setAcademicYears(mappedAy)
+
+          // Auto-select current academic year by default
+          const currentAY = getCurrentAcademicYear(ayData.length > 0 ? ayData : listToUse)
+          if (currentAY) {
+            const currentId = currentAY.id || currentAY.academic_year_id
+            const matchedOption = mappedAy.find(m => String(m.id) === String(currentId))
+            if (matchedOption) {
+              setAcademicYearFilter(matchedOption.id)
+            } else if (mappedAy.length > 1) {
+              setAcademicYearFilter(mappedAy[1].id)
+            }
+          } else if (mappedAy.length > 1) {
+            setAcademicYearFilter(mappedAy[1].id)
+          }
         }
       } catch (e) {
         console.warn('Could not fetch teacher academic years:', e)
@@ -162,8 +199,8 @@ export default function Classes() {
           return {
             id: Number(c.id || c.class_id || c.classId),
             name: c.class_name || c.name || c.className || `Class ${c.id}`,
-            academic_year_id: c.academic_year_id || c.academicYearId,
-            academic_year_title: c.academic_year_title || c.academicYearTitle || c.academic_year || '2025 - 2026',
+            academic_year_id: c.academic_year_id || c.academicYearId || (academicYearFilter !== 'All' ? Number(academicYearFilter) : undefined),
+            academic_year_title: c.academic_year_title || c.academicYearTitle || c.academic_year || c.academicYear || '2026 - 2027',
             class_teacher: c.class_teacher || c.classTeacher || c.classTeacherName || c.teacher_name || 'Unassigned',
             subjects: subjectsArray,
             studentCount: Number(c.total_students || c.student_count || c.studentCount || c.studentsInClass || 0),
@@ -241,7 +278,7 @@ export default function Classes() {
   const filteredClasses = classesList.filter(c => {
     const q = searchQuery.toLowerCase().trim()
     const matchesSearch = c.name.toLowerCase().includes(q) || (c.class_teacher || '').toLowerCase().includes(q)
-    const matchesAY = academicYearFilter === 'All' || String(c.academic_year_id) === String(academicYearFilter)
+    const matchesAY = academicYearFilter === 'All' || !c.academic_year_id || String(c.academic_year_id) === String(academicYearFilter)
     return matchesSearch && matchesAY
   })
 
@@ -261,7 +298,7 @@ export default function Classes() {
   const currentClassSubjects = filteredClassSubjects.slice(indexOfFirstSubject, indexOfLastSubject)
 
   const classesForSelectedAY = classesList.filter(c => 
-    academicYearFilter === 'All' || String(c.academic_year_id) === String(academicYearFilter)
+    academicYearFilter === 'All' || !c.academic_year_id || String(c.academic_year_id) === String(academicYearFilter)
   )
 
   // Option 3: Compute distinct unique subjects handled by the logged-in teacher across all assigned classes
@@ -290,17 +327,15 @@ export default function Classes() {
 
   return (
     <div className="manage-users-container">
-      {/* 3 KPI Metric Cards */}
-      <div className="stats-cards-container">
-        <div className="stat-card total-classes-card">
-          <div className="stat-card-left" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <div className="stat-card-icon-wrapper primary">
-              <Layers className="stat-card-icon" />
-            </div>
-            <div className="stat-card-content">
-              <span className="stat-card-title">Total Classes</span>
-              <span className="stat-card-value">{displayTotalClasses}</span>
-            </div>
+      {/* 3 KPI Metric Cards (Equal Width) */}
+      <div className="stats-cards-container equal-width-cards">
+        <div className="stat-card">
+          <div className="stat-card-icon-wrapper primary">
+            <Layers className="stat-card-icon" />
+          </div>
+          <div className="stat-card-content">
+            <span className="stat-card-title">Total Classes</span>
+            <span className="stat-card-value">{displayTotalClasses}</span>
           </div>
         </div>
 

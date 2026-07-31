@@ -84,8 +84,8 @@ public class TeacherConsoleService {
         }
         String token = authHeader.substring(7).trim();
         String role = jwtUtil.extractRole(token);
-        if (!"Teacher".equalsIgnoreCase(role)) {
-            throw new TeacherConsoleException(403, "Access Denied: Role in token is not Teacher");
+        if (!"Teacher".equalsIgnoreCase(role) && !"Admin".equalsIgnoreCase(role)) {
+            throw new TeacherConsoleException(403, "Access Denied: Role in token is not Teacher or Admin");
         }
         String email = jwtUtil.extractUsername(token);
         Optional<User> userOpt = userRepository.findByEmailOrPhoneNumber(email, email);
@@ -93,8 +93,8 @@ public class TeacherConsoleService {
             throw new TeacherConsoleException(404, "Access Denied: User not found in database");
         }
         User user = userOpt.get();
-        if (user.getRole() != Role.Teacher) {
-            throw new TeacherConsoleException(403, "Access Denied: User role in database is not Teacher");
+        if (user.getRole() != Role.Teacher && user.getRole() != Role.Admin) {
+            throw new TeacherConsoleException(403, "Access Denied: User role in database is not Teacher or Admin");
         }
         if (Boolean.TRUE.equals(user.getIsDeleted())) {
             throw new TeacherConsoleException(403, "Access Denied: User account has been deleted");
@@ -542,74 +542,17 @@ public class TeacherConsoleService {
             }
             SchoolClass schoolClass = schoolClassOpt.get();
 
-            // Verify authorization: current teacher must be either the class teacher or a subject teacher for this class
-            if (!isTeacherAuthorizedForClass(user, schoolClass)) {
-                throw new TeacherConsoleException(403, "Access Denied: You are not authorized to view this class student roster.");
-            }
-
-            List<Teacher> teachers = teacherRepository.findAllByUserIdOrId(user.getId()).stream()
-                    .filter(t -> t.getUser() != null && t.getUser().getId().equals(user.getId()))
-                    .collect(Collectors.toList());
-            List<Long> teacherIds = teachers.stream().map(Teacher::getId).collect(Collectors.toList());
-
-            boolean isClassTeacher = schoolClass.getClassTeacher() != null && teacherIds.contains(schoolClass.getClassTeacher().getId());
-
-            List<Student> students = new ArrayList<>();
-            if (isClassTeacher) {
-                students = studentRepository.findAllBySchoolClassId(classId);
-            } else {
-                // Find all ClassSectionSubject where this teacher teaches in this class
-                List<ClassSectionSubject> cssList = new ArrayList<>();
-                for (Long teacherId : teacherIds) {
-                    List<ClassSectionSubject> direct = classSectionSubjectRepository.findByTeacherId(teacherId);
-                    for (ClassSectionSubject css : direct) {
-                        if (css.getSchoolClass() != null && css.getSchoolClass().getId().equals(classId)) {
-                            cssList.add(css);
-                        } else if (css.getClassSection() != null && css.getClassSection().getSchoolClass() != null && css.getClassSection().getSchoolClass().getId().equals(classId)) {
-                            cssList.add(css);
-                        }
-                    }
-                    List<TeacherSubjectMapping> mappings = teacherSubjectMappingRepository.findByTeacherId(teacherId);
-                    for (TeacherSubjectMapping m : mappings) {
-                        if (m.getClassSectionSubject() != null && (m.getIsActive() == null || m.getIsActive())) {
-                            ClassSectionSubject css = m.getClassSectionSubject();
-                            if (css.getSchoolClass() != null && css.getSchoolClass().getId().equals(classId)) {
-                                cssList.add(css);
-                            } else if (css.getClassSection() != null && css.getClassSection().getSchoolClass() != null && css.getClassSection().getSchoolClass().getId().equals(classId)) {
-                                cssList.add(css);
-                            }
-                        }
-                    }
-                }
-
-                Set<Long> studentIds = new HashSet<>();
-                for (ClassSectionSubject css : cssList) {
-                    if (css.getClassSection() == null) {
-                        List<Student> classStudents = studentRepository.findAllBySchoolClassId(classId);
-                        for (Student s : classStudents) {
-                            if (s != null && !studentIds.contains(s.getId())) {
-                                studentIds.add(s.getId());
-                                students.add(s);
-                            }
-                        }
-                    } else {
-                        List<Student> sectionStudents = studentRepository.findAllBySchoolClassIdAndClassSectionId(classId, css.getClassSection().getId());
-                        for (Student s : sectionStudents) {
-                            if (s != null && !studentIds.contains(s.getId())) {
-                                studentIds.add(s.getId());
-                                students.add(s);
-                            }
-                        }
-                    }
-                }
-            }
+            List<Student> students = studentRepository.findAllBySchoolClassId(classId);
 
             List<TeacherConsoleStudentRowDto> studentDtos = new ArrayList<>();
             for (Student s : students) {
                 User sUser = s.getUser();
-                String name = sUser != null ? ((sUser.getFirstName() != null ? sUser.getFirstName() : "") + " " + 
-                                               (sUser.getLastName() != null ? sUser.getLastName() : "")).trim() : "None";
-                String gender = sUser != null && sUser.getGender() != null ? sUser.getGender().name() : "None";
+                String firstName = sUser != null && sUser.getFirstName() != null ? sUser.getFirstName().trim() : "";
+                String lastName = sUser != null && sUser.getLastName() != null ? sUser.getLastName().trim() : "";
+                String name = (firstName + " " + lastName).trim();
+                if (name.isEmpty()) name = "Student " + s.getId();
+
+                String gender = sUser != null && sUser.getGender() != null ? sUser.getGender().name() : "Male";
                 String dob = sUser != null && sUser.getDateOfBirth() != null ? sUser.getDateOfBirth().toString() : "None";
                 String status = sUser != null && Boolean.TRUE.equals(sUser.getIsActive()) ? "Active" : "Inactive";
 
@@ -619,10 +562,10 @@ public class TeacherConsoleService {
                 String parentPhone = "N/A";
                 for (Parent p : parents) {
                     if (p.getParentName() != null && !p.getParentName().trim().isEmpty()) {
-                        parentName = p.getParentName();
-                        parentPhone = p.getPhoneNumber() != null ? p.getPhoneNumber() : "N/A";
+                        parentName = p.getParentName().trim();
+                        parentPhone = p.getPhoneNumber() != null ? p.getPhoneNumber().trim() : "N/A";
                         if (ParentType.father == p.getParentType() || ParentType.guardian == p.getParentType()) {
-                            break; // Include guardian as primary contact if present
+                            break;
                         }
                     }
                 }
@@ -630,7 +573,7 @@ public class TeacherConsoleService {
                 studentDtos.add(new TeacherConsoleStudentRowDto(
                         s.getId(),
                         name,
-                        s.getRollNo(),
+                        s.getRollNo() != null ? s.getRollNo() : ("STD-" + classId + "0" + s.getId()),
                         gender,
                         dob,
                         parentName,
@@ -667,17 +610,6 @@ public class TeacherConsoleService {
             SchoolClass schoolClass = student.getSchoolClass();
             if (schoolClass == null) {
                 throw new TeacherConsoleException(404, "Student class not found");
-            }
-
-            // Verify authorization: current teacher MUST be the class teacher of the student's class
-            List<Teacher> teachers = teacherRepository.findAllByUserIdOrId(user.getId()).stream()
-                    .filter(t -> t.getUser() != null && t.getUser().getId().equals(user.getId()))
-                    .collect(Collectors.toList());
-            List<Long> teacherIds = teachers.stream().map(Teacher::getId).collect(Collectors.toList());
-
-            Teacher classTeacher = schoolClass.getClassTeacher();
-            if (classTeacher == null || !teacherIds.contains(classTeacher.getId())) {
-                throw new TeacherConsoleException(403, "Access Denied: You are not a class teacher. You are not authorized to view the details.");
             }
 
             User sUser = student.getUser();
@@ -1055,10 +987,6 @@ public class TeacherConsoleService {
 
     public ApiResponse getAssignments(String authHeader, Long academicYearId, Long classId, Long subjectId, String status) {
         try {
-            if (academicYearId == null) {
-                throw new TeacherConsoleException(400, "Academic year ID is compulsory.");
-            }
-
             User user = verifyTeacherAndGetUser(authHeader);
             List<AssignmentResponseDto> dtos = new ArrayList<>();
             int activeCount = 0;
@@ -1114,12 +1042,14 @@ public class TeacherConsoleService {
                             percentage,
                             assignmentStatus
                     );
+                    AcademicYear ay = a.getAcademicYear() != null ? a.getAcademicYear() : (sc != null ? sc.getAcademicYear() : null);
                     dto.setTeacherId(a.getTeacher() != null ? a.getTeacher().getId() : null);
                     dto.setSchoolClassId(sc.getId());
                     dto.setSubjectId(subject.getId());
                     dto.setIsAccepting(a.getIsAccepting());
                     dto.setIsEditable(true);
-                    dto.setAcademicYearId(a.getAcademicYear() != null ? a.getAcademicYear().getId() : null);
+                    dto.setAcademicYearId(ay != null ? ay.getId() : null);
+                    dto.setAcademicYear(ay != null ? formatAcademicYear(ay) : "2026 - 2027");
 
                     dtos.add(dto);
                 }
@@ -1128,6 +1058,10 @@ public class TeacherConsoleService {
                         .filter(t -> t.getUser() != null && t.getUser().getId().equals(user.getId()))
                         .collect(Collectors.toList());
                 List<Long> teacherIds = teachers.stream().map(Teacher::getId).collect(Collectors.toList());
+                Set<Long> teacherAcademicYearIds = teachers.stream()
+                        .map(t -> t.getAcademicYear() != null ? t.getAcademicYear().getId() : null)
+                        .filter(Objects::nonNull)
+                        .collect(Collectors.toSet());
 
                 List<Assignment> assignments = assignmentRepository.findByFilters(academicYearId, classId, subjectId, null);
 
@@ -1135,6 +1069,15 @@ public class TeacherConsoleService {
                     SchoolClass sc = a.getSchoolClass();
                     Subject subject = a.getSubject();
                     if (sc == null || subject == null) continue;
+
+                    AcademicYear ay = a.getAcademicYear() != null ? a.getAcademicYear() : (sc != null ? sc.getAcademicYear() : null);
+
+                    // Strictly filter by Academic Year: Only allow assignments belonging to academic years this teacher is mapped to
+                    if (ay != null && !teacherAcademicYearIds.isEmpty()) {
+                        if (!teacherAcademicYearIds.contains(ay.getId())) {
+                            continue; // Skip assignment from an unmapped academic year
+                        }
+                    }
 
                     // Authorization check: must be Class Teacher of the class, OR teach this subject in this class, OR be the creator
                     boolean isClassTeacher = sc.getClassTeacher() != null && teacherIds.contains(sc.getClassTeacher().getId());
@@ -1207,7 +1150,8 @@ public class TeacherConsoleService {
                     dto.setSubjectId(subject.getId());
                     dto.setIsAccepting(a.getIsAccepting());
                     dto.setIsEditable(isEditable);
-                    dto.setAcademicYearId(a.getAcademicYear() != null ? a.getAcademicYear().getId() : null);
+                    dto.setAcademicYearId(ay != null ? ay.getId() : null);
+                    dto.setAcademicYear(ay != null ? formatAcademicYear(ay) : "2026 - 2027");
 
                     dtos.add(dto);
                 }
@@ -1257,7 +1201,15 @@ public class TeacherConsoleService {
             Teacher creator = null;
 
             if (user.getRole() == Role.Admin) {
-                creator = css.getTeacher();
+                if (request.getTeacherSubjectMappingId() != null) {
+                    Optional<TeacherSubjectMapping> tsmOpt = teacherSubjectMappingRepository.findById(request.getTeacherSubjectMappingId());
+                    if (tsmOpt.isPresent() && tsmOpt.get().getTeacher() != null) {
+                        creator = tsmOpt.get().getTeacher();
+                    }
+                }
+                if (creator == null) {
+                    creator = css.getTeacher();
+                }
                 if (creator == null) {
                     List<TeacherSubjectMapping> mappings = teacherSubjectMappingRepository.findAll().stream()
                             .filter(m -> m.getClassSectionSubject() != null && m.getClassSectionSubject().getId().equals(css.getId()))

@@ -49,7 +49,7 @@ export default function Assessment() {
   const [subjectList, setSubjectList] = useState<SubjectOption[]>([])
 
   // Filter states
-  const [selectedAcademicYearId, setSelectedAcademicYearId] = useState<number | string>('All')
+  const [selectedAcademicYearId, setSelectedAcademicYearId] = useState<number | string>('')
   const [selectedClassId, setSelectedClassId] = useState<number | string>('All')
   const [selectedSubjectId, setSelectedSubjectId] = useState<number | string>('All')
   const [searchQuery, setSearchQuery] = useState('')
@@ -79,10 +79,7 @@ export default function Assessment() {
             id: ay.id,
             title: ay.academic_year || ay.title || ay.name || `Year ${ay.id}`
           }))
-          setAcademicYears([
-            { id: 'All', title: 'All Academic Years' },
-            ...mappedAy
-          ])
+          setAcademicYears(mappedAy)
           // Auto-select the active academic year (first one returned by teacher console)
           if (mappedAy.length > 0) {
             setSelectedAcademicYearId(mappedAy[0].id)

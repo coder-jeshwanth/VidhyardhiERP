@@ -98,7 +98,6 @@ export default function Assignments() {
   // Dynamic Options for Filters
   const [academicYears, setAcademicYears] = useState<AcademicYearOption[]>([])
   const [classList, setClassList] = useState<ClassOption[]>([])
-  const [subjectList, setSubjectList] = useState<SubjectOption[]>([])
 
   // Modal Dynamic Options
   const [modalClassList, setModalClassList] = useState<ClassOption[]>([])
@@ -107,7 +106,6 @@ export default function Assignments() {
   // Filters State
   const [selectedAcademicYearId, setSelectedAcademicYearId] = useState<number | string>('')
   const [selectedClassId, setSelectedClassId] = useState<number | string>('All')
-  const [selectedSubjectId, setSelectedSubjectId] = useState<number | string>('All')
   const [searchQuery, setSearchQuery] = useState('')
 
   // Detail Submissions Filter & Search State
@@ -202,38 +200,6 @@ export default function Assignments() {
     }
     fetchClassesForAY()
   }, [selectedAcademicYearId])
-
-  // 3. Cascading: Fetch Toolbar Subjects when Class Filter changes
-  useEffect(() => {
-    const fetchSubjectsForClass = async () => {
-      if (!selectedClassId || selectedClassId === 'All') {
-        setSubjectList([])
-        setSelectedSubjectId('All')
-        return
-      }
-
-      try {
-        const subRes = await getTeacherClassSubjects(Number(selectedClassId))
-        const payload = subRes.data || subRes
-        const subList = Array.isArray(payload) ? payload : (payload.subjects || payload.subjectDtos || [])
-        if (Array.isArray(subList) && subList.length > 0) {
-          const mappedSub = subList.map((s: any) => ({
-            id: Number(s.id || s.subject_id || s.subjectId || s.classSectionSubjectId || s.class_section_subject_id),
-            name: s.subject_name || s.name || s.subjectName || 'Subject'
-          }))
-          setSubjectList(mappedSub)
-        } else {
-          setSubjectList([])
-        }
-        setSelectedSubjectId('All')
-      } catch (e) {
-        console.warn(`Error loading subjects for class ${selectedClassId}:`, e)
-        setSubjectList([])
-        setSelectedSubjectId('All')
-      }
-    }
-    fetchSubjectsForClass()
-  }, [selectedClassId])
 
   // 4. Modal Cascading: Fetch Modal Classes when Modal Academic Year changes
   useEffect(() => {
@@ -351,7 +317,7 @@ export default function Assignments() {
   const loadAssignmentsData = async () => {
     setLoading(true)
     try {
-      const res = await getAssignmentsResponse(selectedAcademicYearId, selectedClassId, selectedSubjectId)
+      const res = await getAssignmentsResponse(selectedAcademicYearId, selectedClassId, 'All')
       const items = res.assignments || []
       if (Array.isArray(items)) {
         // Derive the numeric AY fallback from current selection for when backend doesn't return academic_year_id
@@ -387,7 +353,7 @@ export default function Assignments() {
 
   useEffect(() => {
     loadAssignmentsData()
-  }, [selectedAcademicYearId, selectedClassId, selectedSubjectId])
+  }, [selectedAcademicYearId, selectedClassId])
 
   const handleLoadDataClick = () => {
     loadAssignmentsData()
@@ -397,10 +363,9 @@ export default function Assignments() {
   const filteredAssignments = assignments.filter(a => {
     const matchesAY = !selectedAcademicYearId || selectedAcademicYearId === 'All' || String(a.academic_year_id) === String(selectedAcademicYearId)
     const matchesClass = selectedClassId === 'All' || String(a.school_class_id) === String(selectedClassId)
-    const matchesSubject = selectedSubjectId === 'All' || String(a.subject_id) === String(selectedSubjectId)
     const q = searchQuery.toLowerCase().trim()
     const matchesSearch = !q || a.title.toLowerCase().includes(q) || a.class.toLowerCase().includes(q) || a.subject.toLowerCase().includes(q)
-    return matchesAY && matchesClass && matchesSubject && matchesSearch
+    return matchesAY && matchesClass && matchesSearch
   })
 
   // Open Assignment Submissions Detail View Page
@@ -635,21 +600,6 @@ export default function Assignments() {
                   <option value="All">All Classes</option>
                   {classList.map(c => (
                     <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '150px' }}>
-                <label style={{ fontSize: '12.5px', fontWeight: 600, color: '#64748b' }}>Subject</label>
-                <select 
-                  className="assignments-filter-select" 
-                  value={selectedSubjectId} 
-                  onChange={e => setSelectedSubjectId(e.target.value)}
-                  style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13.5px', background: '#fff' }}
-                >
-                  <option value="All">All Subjects</option>
-                  {subjectList.map(s => (
-                    <option key={s.id} value={s.id}>{s.name}</option>
                   ))}
                 </select>
               </div>

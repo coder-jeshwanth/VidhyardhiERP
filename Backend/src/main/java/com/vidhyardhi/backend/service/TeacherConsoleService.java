@@ -1572,29 +1572,10 @@ public class TeacherConsoleService {
             final Long finalAcademicYearId = actualAcademicYearId;
             final SchoolClass finalClassTeacherClass = classTeacherClass;
 
-            List<TimePeriod> timePeriods = new ArrayList<>();
-            if (targetClassId != null) {
-                timePeriods = timePeriodRepository.findBySchoolClassIdAndAcademicYearIdOrderBySequenceOrderAsc(targetClassId, finalAcademicYearId);
-            }
-            if (timePeriods.isEmpty()) {
-                // Fallback: load any active periods for this academic year
-                timePeriods = timePeriodRepository.findAll().stream()
-                        .filter(p -> p.getAcademicYear() != null && p.getAcademicYear().getId().equals(finalAcademicYearId))
-                        .sorted(Comparator.comparing(TimePeriod::getSequenceOrder))
-                        .collect(Collectors.toList());
-            }
-
-            // Fetch timetable slots
+            // Fetch timetable slots first
             List<TimetableSlot> allSlots = timetableSlotRepository.findAll().stream()
                     .filter(s -> s.getSchoolClass() != null && s.getSchoolClass().getAcademicYear() != null && s.getSchoolClass().getAcademicYear().getId().equals(finalAcademicYearId))
                     .collect(Collectors.toList());
-
-            List<TimetablePeriodRowDto> periodRows = new ArrayList<>();
-            int totalWorkload = 0;
-            int todayWorkload = 0;
-
-            // Today's day of week
-            java.time.DayOfWeek todayDay = LocalDate.now().getDayOfWeek();
 
             // We filter slots relevant to the current mode
             List<TimetableSlot> filteredSlots;
@@ -1610,6 +1591,40 @@ public class TeacherConsoleService {
                         })
                         .collect(Collectors.toList());
             }
+
+            // Resolve timePeriods
+            List<TimePeriod> timePeriods = new ArrayList<>();
+            if (targetClassId != null) {
+                timePeriods = timePeriodRepository.findBySchoolClassIdAndAcademicYearIdOrderBySequenceOrderAsc(targetClassId, finalAcademicYearId);
+            }
+
+            // Also collect any periods from scheduled slots to handle reference class periods
+            for (TimetableSlot slot : filteredSlots) {
+                if (slot.getTimePeriod() != null) {
+                    final TimePeriod slotPeriod = slot.getTimePeriod();
+                    if (timePeriods.stream().noneMatch(tp -> tp.getId().equals(slotPeriod.getId()))) {
+                        timePeriods.add(slotPeriod);
+                    }
+                }
+            }
+
+            // Sort periods by sequence order
+            timePeriods.sort(Comparator.comparing(TimePeriod::getSequenceOrder));
+
+            if (timePeriods.isEmpty()) {
+                // Fallback: load any active periods for this academic year
+                timePeriods = timePeriodRepository.findAll().stream()
+                        .filter(p -> p.getAcademicYear() != null && p.getAcademicYear().getId().equals(finalAcademicYearId))
+                        .sorted(Comparator.comparing(TimePeriod::getSequenceOrder))
+                        .collect(Collectors.toList());
+            }
+
+            List<TimetablePeriodRowDto> periodRows = new ArrayList<>();
+            int totalWorkload = 0;
+            int todayWorkload = 0;
+
+            // Today's day of week
+            java.time.DayOfWeek todayDay = LocalDate.now().getDayOfWeek();
 
             // Calculate workload metrics
             totalWorkload = filteredSlots.size();

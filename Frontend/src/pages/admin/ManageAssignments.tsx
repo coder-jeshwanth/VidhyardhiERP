@@ -75,6 +75,7 @@ export default function ManageAssignments() {
   const [newClass, setNewClass] = useState('')
   const [newSubject, setNewSubject] = useState('')
   const [newTeacher, setNewTeacher] = useState('')
+  const [newTeacherId, setNewTeacherId] = useState<number>(0)
   const [newDueDate, setNewDueDate] = useState('')
   const [creating, setCreating] = useState(false)
 
@@ -557,15 +558,14 @@ export default function ManageAssignments() {
     let tsmId = modalSelectedTsmId
     let cssId = modalSelectedCssId
 
-    if ((!tsmId || !cssId) && newTeacher) {
-      const matchedT = modalTeachers.find(t => t.name === newTeacher)
-      if (matchedT && modalTeacherMappings[matchedT.id]) {
-        tsmId = tsmId || modalTeacherMappings[matchedT.id].tsmId
-        cssId = cssId || modalTeacherMappings[matchedT.id].cssId
-      }
+    // Resolve teacher ID from dropdown selection
+    let teacherId = newTeacherId
+    if (!teacherId && newTeacher) {
+      const matchedT = modalTeachers.find(t => t.name === newTeacher || t.id === Number(newTeacher))
+      if (matchedT) teacherId = matchedT.id
     }
 
-    if (!newTitle.trim() || !ayId || !newClass || !newSubject || !newTeacher || !newDueDate) {
+    if (!newTitle.trim() || !ayId || !newClass || !newSubject || (!newTeacher && !teacherId) || !newDueDate) {
       alert('Please fill in all required fields (Academic Year, Class, Subject, Teacher, Title, Due Date).')
       return
     }
@@ -582,6 +582,7 @@ export default function ManageAssignments() {
       await createAdminAssignment({
         title: newTitle.trim(),
         academic_year_id: ayId,
+        teacher_id: teacherId || undefined,
         teacher_subject_mapping_id: tsmId,
         class_sections_subjects_id: cssId,
         due_date: newDueDate
@@ -592,6 +593,7 @@ export default function ManageAssignments() {
       setNewClass('')
       setNewSubject('')
       setNewTeacher('')
+      setNewTeacherId(0)
       setNewDueDate('')
       setModalSelectedAyId(0)
       setModalSelectedTsmId(0)
@@ -693,6 +695,7 @@ export default function ManageAssignments() {
   const handleModalSubjectChange = (subjectName: string) => {
     setNewSubject(subjectName)
     setNewTeacher('')
+    setNewTeacherId(0)
     setModalSelectedTsmId(0)
     setModalSelectedCssId(0)
     setModalTeacherMappings({})
@@ -733,6 +736,7 @@ export default function ManageAssignments() {
       // Auto-select if only 1 teacher handles this subject for this class
       if (found.length === 1) {
         setNewTeacher(found[0].name)
+        setNewTeacherId(found[0].id)
         setModalSelectedTsmId(teacherDetailMap.get(found[0].id)!.tsmId)
         setModalSelectedCssId(teacherDetailMap.get(found[0].id)!.cssId)
       }
@@ -743,23 +747,34 @@ export default function ManageAssignments() {
     setModalTeachersLoading(false)
   }
 
-  // Handle Create Modal: Teacher selection → resolve tsmId + cssId
-  const handleModalTeacherChange = (teacherName: string) => {
-    setNewTeacher(teacherName)
-    setModalSelectedTsmId(0)
-    setModalSelectedCssId(0)
-    if (!teacherName) return
+  // Handle Create Modal: Teacher selection → resolve tsmId + cssId & store selected teacher ID
+  const handleModalTeacherChange = (teacherVal: string) => {
+    if (!teacherVal) {
+      setNewTeacher('')
+      setNewTeacherId(0)
+      setModalSelectedTsmId(0)
+      setModalSelectedCssId(0)
+      return
+    }
 
-    const matched = modalTeachers.find(t => t.name === teacherName)
-    if (matched && modalTeacherMappings[matched.id]) {
-      setModalSelectedTsmId(modalTeacherMappings[matched.id].tsmId)
-      setModalSelectedCssId(modalTeacherMappings[matched.id].cssId)
+    const teacherNumId = Number(teacherVal)
+    const matched = modalTeachers.find(t => t.id === teacherNumId || t.name === teacherVal)
+    if (matched) {
+      setNewTeacher(matched.name)
+      setNewTeacherId(matched.id)
+      if (modalTeacherMappings[matched.id]) {
+        setModalSelectedTsmId(modalTeacherMappings[matched.id].tsmId)
+        setModalSelectedCssId(modalTeacherMappings[matched.id].cssId)
+      } else {
+        const subjectObj = modalRawSubjects.find((s: any) => (s.subject_name || s.name || '').toLowerCase() === newSubject.toLowerCase())
+        const cssId = subjectObj ? Number(subjectObj.class_section_subject_id || subjectObj.id) : 1
+        const tsmId = subjectObj ? Number(subjectObj.teacher_subject_mapping_id || cssId) : cssId
+        setModalSelectedCssId(cssId)
+        setModalSelectedTsmId(tsmId)
+      }
     } else {
-      const subjectObj = modalRawSubjects.find((s: any) => (s.subject_name || s.name || '').toLowerCase() === newSubject.toLowerCase())
-      const cssId = subjectObj ? Number(subjectObj.class_section_subject_id || subjectObj.id) : 1
-      const tsmId = subjectObj ? Number(subjectObj.teacher_subject_mapping_id || cssId) : cssId
-      setModalSelectedCssId(cssId)
-      setModalSelectedTsmId(tsmId)
+      setNewTeacher(teacherVal)
+      setNewTeacherId(isNaN(teacherNumId) ? 0 : teacherNumId)
     }
   }
 
@@ -904,7 +919,7 @@ export default function ManageAssignments() {
                 >
                   <option value="All">All Subjects</option>
                   {subjects.map(s => (
-                    <option key={s.id} value={s.name}>{s.name}</option>
+                    <option key={s.id} value={s.id}>{s.name}</option>
                   ))}
                 </select>
               </div>
@@ -919,7 +934,7 @@ export default function ManageAssignments() {
                   >
                     <option value="All">All Teachers</option>
                     {filterTeachers.map(t => (
-                      <option key={t.id} value={t.name}>{t.name}</option>
+                      <option key={t.id} value={t.id}>{t.name}</option>
                     ))}
                   </select>
                 </div>
@@ -1316,10 +1331,10 @@ export default function ManageAssignments() {
 
                   <div className="assignments-filter-group">
                     <label className="assignments-filter-label">Subject Teacher *</label>
-                    <select className="assignments-filter-select" value={newTeacher} onChange={e => handleModalTeacherChange(e.target.value)} required disabled={!newSubject}>
+                    <select className="assignments-filter-select" value={newTeacherId || newTeacher} onChange={e => handleModalTeacherChange(e.target.value)} required disabled={!newSubject}>
                       <option value="">{modalTeachersLoading ? 'Loading...' : !newSubject ? 'Select Subject first' : 'Select Teacher'}</option>
                       {modalTeachers.map(t => (
-                        <option key={t.id} value={t.name}>{t.name}</option>
+                        <option key={t.id} value={t.id}>{t.name}</option>
                       ))}
                     </select>
                   </div>

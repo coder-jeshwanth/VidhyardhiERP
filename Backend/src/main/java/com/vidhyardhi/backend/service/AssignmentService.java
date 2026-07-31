@@ -66,9 +66,8 @@ public class AssignmentService {
     private void verifyAssignmentPermission(Long schoolClassId, Long subjectId, Long teacherId) {
         User user = getLoggedInUser();
 
-        // 1. Admin role always allowed (subject mapping check still runs)
+        // 1. Admin role always allowed
         if (user.getRole() == com.vidhyardhi.backend.enums.Role.Admin) {
-            validateMapping(schoolClassId, subjectId, teacherId);
             return;
         }
 
@@ -89,6 +88,7 @@ public class AssignmentService {
         // 5. Verify mapping exists
         validateMapping(schoolClassId, subjectId, teacherId);
     }
+
     private void validateMapping(Long schoolClassId, Long subjectId, Long teacherId) {
         // 1. Fetch class section subjects for this class (both class-wide and section-specific)
         List<ClassSectionSubject> cssList = new ArrayList<>();
@@ -135,9 +135,6 @@ public class AssignmentService {
         if (request.getAcademicYearId() == null) {
             throw new AssessmentException(400, "Academic year is required");
         }
-        if (request.getTeacherSubjectMappingId() == null) {
-            throw new AssessmentException(400, "Teacher Subject Mapping ID is required");
-        }
         if (request.getClassSectionsSubjectsId() == null) {
             throw new AssessmentException(400, "Class Sections Subjects ID is required");
         }
@@ -145,17 +142,31 @@ public class AssignmentService {
             throw new AssessmentException(400, "Due date is required");
         }
 
-        TeacherSubjectMapping tsm = teacherSubjectMappingRepository.findById(request.getTeacherSubjectMappingId()).orElse(null);
+        Teacher teacher = null;
+        if (request.getTeacherId() != null) {
+            teacher = teacherRepository.findById(request.getTeacherId()).orElse(null);
+        }
+
+        TeacherSubjectMapping tsm = null;
+        if (request.getTeacherSubjectMappingId() != null) {
+            tsm = teacherSubjectMappingRepository.findById(request.getTeacherSubjectMappingId()).orElse(null);
+        }
+
+        if (teacher == null && tsm != null) {
+            teacher = tsm.getTeacher();
+        }
 
         ClassSectionSubject css = classSectionSubjectRepository.findById(request.getClassSectionsSubjectsId())
                 .orElseThrow(() -> new AssessmentException(404, "Class Section Subject not found"));
 
-        Teacher teacher = tsm != null ? tsm.getTeacher() : null;
         if (teacher == null && css.getTeacher() != null) {
             teacher = css.getTeacher();
         }
+        if (teacher == null && request.getTeacherSubjectMappingId() != null) {
+            teacher = teacherRepository.findById(request.getTeacherSubjectMappingId()).orElse(null);
+        }
         if (teacher == null) {
-            throw new AssessmentException(404, "Teacher profile associated with the mapping not found");
+            throw new AssessmentException(404, "Teacher profile associated with the specified ID not found");
         }
 
         SchoolClass schoolClass = css.getSchoolClass();
@@ -209,10 +220,18 @@ public class AssignmentService {
         if (teacherSubjectMappingId != null) {
             TeacherSubjectMapping tsm = teacherSubjectMappingRepository.findById(teacherSubjectMappingId).orElse(null);
             if (tsm != null && tsm.getClassSectionSubject() != null) {
-                resolvedAcademicYearId = tsm.getClassSectionSubject().getAcademicYear() != null ? tsm.getClassSectionSubject().getAcademicYear().getId() : null;
-                resolvedClassId = tsm.getClassSectionSubject().getSchoolClass() != null ? tsm.getClassSectionSubject().getSchoolClass().getId() : null;
-                resolvedSubjectId = tsm.getClassSectionSubject().getSubject() != null ? tsm.getClassSectionSubject().getSubject().getId() : null;
+                if (academicYearId == null && tsm.getClassSectionSubject().getAcademicYear() != null) {
+                    resolvedAcademicYearId = tsm.getClassSectionSubject().getAcademicYear().getId();
+                }
+                if (classId == null && tsm.getClassSectionSubject().getSchoolClass() != null) {
+                    resolvedClassId = tsm.getClassSectionSubject().getSchoolClass().getId();
+                }
+                if (subjectId == null && tsm.getClassSectionSubject().getSubject() != null) {
+                    resolvedSubjectId = tsm.getClassSectionSubject().getSubject().getId();
+                }
                 resolvedTeacherId = tsm.getTeacher() != null ? tsm.getTeacher().getId() : null;
+            } else {
+                resolvedTeacherId = teacherSubjectMappingId;
             }
         }
 

@@ -1,5 +1,6 @@
 package com.vidhyardhi.backend.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.LocalDate;
 
@@ -8,12 +9,15 @@ public class UpdateAssignmentRequest {
     private String title;
 
     @JsonProperty("due_date")
+    @JsonAlias({"dueDate", "due_date"})
     private LocalDate dueDate;
 
     @JsonProperty("teacher_id")
+    @JsonAlias({"teacherId", "teacher_id"})
     private Long teacherId;
 
     @JsonProperty("is_accepting")
+    @JsonAlias({"isAccepting", "is_accepting"})
     private Boolean isAccepting;
 
     public UpdateAssignmentRequest() {}

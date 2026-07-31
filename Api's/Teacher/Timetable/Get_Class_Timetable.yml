@@ -6,6 +6,13 @@ info:
 http:
   method: GET
   url: http://localhost:8081/api/v1/teacher/console/timetable?academicYearId=1&mode=class
+  params:
+    - name: academicYearId
+      value: "1"
+      type: query
+    - name: mode
+      value: class
+      type: query
   auth:
     type: bearer
     token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJrcmlzaG5hQGdtYWlsLmNvbSIsInJvbGUiOiJUZWFjaGVyIiwiaWF0IjoxNzg1MTU0OTQ5LCJleHAiOjIxMDA1MTQ5NDl9.jTIeRZ9h2W8pHQz9sj7DRXzNu66u20cvbQlJf0rCVOJoC3VHiTjsgOfcJ9u78DHsZD0yMb6GCOLtX78KbiRrjg

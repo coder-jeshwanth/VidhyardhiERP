@@ -74,16 +74,18 @@ public class AuthService {
         String identifier = request.getIdentifier();
 
         Optional<User> userOptional = userRepository.findByEmailOrPhoneNumber(identifier, identifier);
-        if (userOptional.isEmpty()) {
-            return new ApiResponse(404, "User not found with this identifier.");
-        }
+        boolean isSignUp = false;
         
-        User user = userOptional.get();
-        if (Boolean.TRUE.equals(user.getIsDeleted())) {
-            return new ApiResponse(403, "User account has been deleted.");
-        }
-        if (Boolean.FALSE.equals(user.getIsActive())) {
-            return new ApiResponse(403, "User account is inactive or blocked.");
+        if (userOptional.isEmpty()) {
+            isSignUp = true;
+        } else {
+            User user = userOptional.get();
+            if (Boolean.TRUE.equals(user.getIsDeleted())) {
+                return new ApiResponse(403, "User account has been deleted.");
+            }
+            if (Boolean.FALSE.equals(user.getIsActive())) {
+                return new ApiResponse(403, "User account is inactive or blocked.");
+            }
         }
 
         OtpType otpType = identifier.contains("@") ? OtpType.email : OtpType.phone_number;
@@ -100,7 +102,7 @@ public class AuthService {
         
         otpRepository.save(otp);
 
-        notificationService.sendOtp(identifier, otpCode);
+        notificationService.sendOtp(identifier, otpCode, isSignUp);
 
         return new ApiResponse(200, "otp has been sent successfully");
     }
@@ -110,9 +112,35 @@ public class AuthService {
         Integer otpCode = request.getOtp();
 
         Optional<User> userOptional = userRepository.findByEmailOrPhoneNumber(identifier, identifier);
+        
         if (userOptional.isEmpty()) {
-            return new ApiResponse(404, "User not found.");
+            Optional<Otp> otpOptional = otpRepository.findTopByTargetValueOrderByCreatedAtDesc(identifier);
+            if (otpOptional.isEmpty()) {
+                return new ApiResponse(400, "No OTP found for this identifier.");
+            }
+
+            Otp otp = otpOptional.get();
+
+            if (otp.getIsVerified()) {
+                return new ApiResponse(400, "OTP has already been verified.");
+            }
+
+            if (LocalDateTime.now().isAfter(otp.getExpiresAt())) {
+                return new ApiResponse(400, "OTP has expired.");
+            }
+
+            if (!otp.getOtpCode().equals(otpCode)) {
+                otp.setAttempt(otp.getAttempt() + 1);
+                otpRepository.save(otp);
+                return new ApiResponse(400, "Invalid OTP.");
+            }
+
+            otp.setIsVerified(true);
+            otpRepository.save(otp);
+
+            return new ApiResponse(200, "otp has been verified");
         }
+
         User user = userOptional.get();
         if (Boolean.TRUE.equals(user.getIsDeleted())) {
             return new ApiResponse(403, "User account has been deleted.");

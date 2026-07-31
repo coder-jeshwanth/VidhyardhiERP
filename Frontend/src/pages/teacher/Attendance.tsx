@@ -74,10 +74,11 @@ export default function Attendance() {
 
   // Filters state
   const [selectedAcademicYearId, setSelectedAcademicYearId] = useState<number | string>('All')
-  const [selectedClassId, setSelectedClassId] = useState<number | string>('All')
+  const [selectedClassId, setSelectedClassId] = useState<number | string>('')
   const [selectedSubjectId, setSelectedSubjectId] = useState<number | string>('')
   const [selectedPeriodId, setSelectedPeriodId] = useState<number>(0)
   const [periodList, setPeriodList] = useState<SubjectOption[]>([])
+  const [hasLoadedData, setHasLoadedData] = useState<boolean>(false)
 
   // Dynamic Period options based ONLY on real database timetable for selected class, subject & date
   useEffect(() => {
@@ -408,15 +409,38 @@ export default function Attendance() {
     }
   }
 
-  const handleLoadData = () => {
-    loadRosterAndAttendance()
+  const handleLoadData = async () => {
+    setHasLoadedData(true)
+    await loadRosterAndAttendance()
   }
 
-  useEffect(() => {
-    if (activeTab === 'record') {
-      loadRosterAndAttendance()
-    }
-  }, [activeTab, selectedDate, selectedClassId, selectedSubjectId, selectedPeriodId])
+  // Sequential filter selection handlers
+  const handleAcademicYearSelect = (ayId: string | number) => {
+    setSelectedAcademicYearId(ayId)
+    setSelectedClassId('')
+    setSelectedSubjectId('')
+    setHasLoadedData(false)
+    setAllStudentsList([])
+  }
+
+  const handleClassSelect = (classId: string | number) => {
+    setSelectedClassId(classId)
+    setSelectedSubjectId('')
+    setHasLoadedData(false)
+    setAllStudentsList([])
+  }
+
+  const handleSubjectSelect = (subjectId: string | number) => {
+    setSelectedSubjectId(subjectId)
+    setHasLoadedData(false)
+    setAllStudentsList([])
+  }
+
+  const handleDateSelect = (dateVal: string) => {
+    setSelectedDate(dateVal)
+    setHasLoadedData(false)
+    setAllStudentsList([])
+  }
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -810,14 +834,14 @@ export default function Attendance() {
             </div>
           </div>
         ) : (
-          /* Mark/Update Tab Order: Academic Year -> Class -> Subject -> Date -> Load Data (Single Row) */
+          /* Mark/Update Tab Order: Academic Year -> Class -> Subject -> Date -> Load Data (Sequential Selection Flow) */
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: '14px', flexWrap: 'nowrap', width: '100%', overflowX: 'auto' }}>
             {/* 1. Academic Year */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '150px' }}>
               <label style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Academic Year</label>
               <select 
                 value={selectedAcademicYearId}
-                onChange={(e) => setSelectedAcademicYearId(e.target.value)}
+                onChange={(e) => handleAcademicYearSelect(e.target.value)}
                 style={{ padding: '8.5px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', color: '#1e293b', background: '#fff', width: '100%' }}
               >
                 {academicYears.map(ay => (
@@ -826,71 +850,111 @@ export default function Attendance() {
               </select>
             </div>
 
-            {/* 2. Class */}
+            {/* 2. Class (Disabled until Academic Year is selected) */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '140px' }}>
-              <label style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Class</label>
+              <label style={{ fontSize: '12px', fontWeight: 600, color: !selectedAcademicYearId ? '#94a3b8' : '#475569' }}>Class</label>
               <select 
                 value={selectedClassId}
-                onChange={(e) => setSelectedClassId(e.target.value)}
-                style={{ padding: '8.5px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', color: '#1e293b', background: '#fff', width: '100%' }}
+                disabled={!selectedAcademicYearId}
+                onChange={(e) => handleClassSelect(e.target.value)}
+                style={{ 
+                  padding: '8.5px 10px', 
+                  borderRadius: '8px', 
+                  border: '1px solid #cbd5e1', 
+                  fontSize: '13px', 
+                  color: !selectedClassId ? '#94a3b8' : '#1e293b', 
+                  background: !selectedAcademicYearId ? '#f8fafc' : '#fff', 
+                  cursor: !selectedAcademicYearId ? 'not-allowed' : 'pointer', 
+                  width: '100%' 
+                }}
               >
+                <option value="">Select Class</option>
                 {classList.map(c => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </select>
             </div>
 
-            {/* 3. Subject */}
+            {/* 3. Subject (Disabled until Class is selected) */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '150px' }}>
-              <label style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Subject</label>
+              <label style={{ fontSize: '12px', fontWeight: 600, color: (!selectedClassId || selectedClassId === 'All') ? '#94a3b8' : '#475569' }}>Subject</label>
               <select 
                 value={selectedSubjectId}
-                onChange={(e) => setSelectedSubjectId(e.target.value)}
-                style={{ padding: '8.5px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', color: '#1e293b', background: '#fff', width: '100%' }}
+                disabled={!selectedClassId || selectedClassId === 'All'}
+                onChange={(e) => handleSubjectSelect(e.target.value)}
+                style={{ 
+                  padding: '8.5px 10px', 
+                  borderRadius: '8px', 
+                  border: '1px solid #cbd5e1', 
+                  fontSize: '13px', 
+                  color: !selectedSubjectId ? '#94a3b8' : '#1e293b', 
+                  background: (!selectedClassId || selectedClassId === 'All') ? '#f8fafc' : '#fff', 
+                  cursor: (!selectedClassId || selectedClassId === 'All') ? 'not-allowed' : 'pointer', 
+                  width: '100%' 
+                }}
               >
-                {subjectList.length === 0 && <option value="">No Subjects Taught</option>}
+                <option value="">Select Subject</option>
                 {subjectList.map(s => (
                   <option key={s.id} value={s.id}>{s.name}</option>
                 ))}
               </select>
             </div>
 
-            {/* 4. Date */}
+            {/* 4. Date (Disabled until Subject is selected) */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '150px' }}>
-              <label style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Select Date</label>
+              <label style={{ fontSize: '12px', fontWeight: 600, color: (!selectedSubjectId || selectedSubjectId === 'All') ? '#94a3b8' : '#475569' }}>Select Date</label>
               <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
                 <input 
                   type="date" 
                   value={selectedDate}
-                  onChange={(e) => setSelectedDate(e.target.value)}
-                  style={{ padding: '8px 10px 8px 32px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', color: '#1e293b', fontWeight: 500, width: '100%' }}
+                  disabled={!selectedSubjectId || selectedSubjectId === 'All'}
+                  onChange={(e) => handleDateSelect(e.target.value)}
+                  style={{ 
+                    padding: '8px 10px 8px 32px', 
+                    borderRadius: '8px', 
+                    border: '1px solid #cbd5e1', 
+                    fontSize: '13px', 
+                    color: (!selectedSubjectId || selectedSubjectId === 'All') ? '#94a3b8' : '#1e293b', 
+                    fontWeight: 500, 
+                    background: (!selectedSubjectId || selectedSubjectId === 'All') ? '#f8fafc' : '#fff', 
+                    cursor: (!selectedSubjectId || selectedSubjectId === 'All') ? 'not-allowed' : 'pointer', 
+                    width: '100%' 
+                  }}
                 />
-                <Calendar size={15} style={{ position: 'absolute', left: '10px', color: '#5F3568' }} />
+                <Calendar size={15} style={{ position: 'absolute', left: '10px', color: (!selectedSubjectId || selectedSubjectId === 'All') ? '#94a3b8' : '#5F3568' }} />
               </div>
             </div>
 
-            {/* 5. Load Data Button */}
+            {/* 5. Load Data Button with Buffering Feedback */}
             <div style={{ display: 'flex', alignItems: 'flex-end', marginLeft: 'auto' }}>
               <button 
                 onClick={handleLoadData}
-                disabled={rosterLoading}
+                disabled={rosterLoading || !selectedAcademicYearId || !selectedClassId || selectedClassId === 'All' || !selectedSubjectId || selectedSubjectId === 'All' || !selectedDate}
                 style={{
                   padding: '9px 22px',
                   borderRadius: '8px',
                   border: 'none',
-                  background: '#5F3568',
+                  background: (rosterLoading || !selectedAcademicYearId || !selectedClassId || selectedClassId === 'All' || !selectedSubjectId || selectedSubjectId === 'All' || !selectedDate) ? '#cbd5e1' : '#5F3568',
                   color: '#ffffff',
                   fontWeight: 600,
                   fontSize: '13.5px',
-                  cursor: 'pointer',
+                  cursor: (rosterLoading || !selectedAcademicYearId || !selectedClassId || selectedClassId === 'All' || !selectedSubjectId || selectedSubjectId === 'All' || !selectedDate) ? 'not-allowed' : 'pointer',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '6px',
-                  whiteSpace: 'nowrap'
+                  gap: '8px',
+                  whiteSpace: 'nowrap',
+                  boxShadow: rosterLoading ? 'none' : '0 2px 6px rgba(95, 53, 104, 0.2)',
+                  transition: 'all 0.2s ease'
                 }}
               >
-                {rosterLoading ? <Loader2 size={15} style={{ animation: 'spin 1s linear infinite' }} /> : null}
-                <span>Load Data</span>
+                {rosterLoading ? (
+                  <>
+                    <Loader2 size={15} style={{ animation: 'spin 1s linear infinite' }} />
+                    <span>Loading Data...</span>
+                  </>
+                ) : (
+                  <span>Load Data</span>
+                )}
               </button>
             </div>
           </div>
@@ -1115,9 +1179,24 @@ export default function Attendance() {
             /* Student Attendance List Table */
             <div className="users-table-wrapper">
             {rosterLoading ? (
-              <div style={{ textAlign: 'center', padding: '48px', color: '#64748b' }}>
-                <Loader2 size={32} style={{ animation: 'spin 1s linear infinite', color: '#5F3568', marginBottom: '12px' }} />
-                <p>Loading student attendance list...</p>
+              <div style={{ textAlign: 'center', padding: '64px 24px', background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+                <Loader2 size={36} style={{ animation: 'spin 1s linear infinite', color: '#5F3568', marginBottom: '14px' }} />
+                <h4 style={{ margin: '0 0 6px 0', fontSize: '16px', fontWeight: 700, color: '#1e293b' }}>
+                  Loading Class Attendance Session...
+                </h4>
+                <p style={{ margin: 0, fontSize: '13.5px', color: '#64748b' }}>
+                  Fetching student roster and attendance session records from database...
+                </p>
+              </div>
+            ) : !hasLoadedData ? (
+              <div style={{ textAlign: 'center', padding: '56px 24px', background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+                <Calendar size={36} style={{ color: '#5F3568', marginBottom: '12px', opacity: 0.8 }} />
+                <h4 style={{ margin: '0 0 6px 0', fontSize: '16px', fontWeight: 700, color: '#1e293b' }}>
+                  Ready to Load Attendance Session
+                </h4>
+                <p style={{ margin: 0, fontSize: '13.5px', color: '#64748b' }}>
+                  Please select your Academic Year, Class, Subject, and Date above, then click <strong>"Load Data"</strong> to view or update attendance.
+                </p>
               </div>
             ) : (
               <table className="users-table">

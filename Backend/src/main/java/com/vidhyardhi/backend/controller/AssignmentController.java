@@ -9,7 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/v1/assignments")
+@RequestMapping({"/api/v1/admin/assignments", "/api/v1/assignments"})
 public class AssignmentController {
 
     @Autowired

@@ -31,6 +31,8 @@ import {
   type TeacherConsoleStudentMarkRow 
 } from '../../utils/marks'
 
+import { getUserName } from '../../utils/apiService'
+
 import '../../styles/admin/Assessments.css'
 
 export interface AcademicYearOption {
@@ -176,6 +178,28 @@ export default function Marks() {
     fetchClassesForAY()
   }, [selectedAcademicYearId])
 
+  // Helper to parse teacher name from subject payload
+  const parseTeacherName = (s: any): string => {
+    if (typeof s.teacher_name === 'string' && s.teacher_name.trim()) return s.teacher_name.trim()
+    if (typeof s.teacherName === 'string' && s.teacherName.trim()) return s.teacherName.trim()
+    if (typeof s.assigned_teacher === 'string' && s.assigned_teacher.trim()) return s.assigned_teacher.trim()
+
+    const teachersArr = s.assignedTeachers || s.assigned_teachers || s.teachers || s.subject_teachers
+    if (Array.isArray(teachersArr) && teachersArr.length > 0) {
+      const names = teachersArr.map((t: any) => {
+        if (typeof t === 'string') return t.trim()
+        if (t.teacherName || t.teacher_name) return String(t.teacherName || t.teacher_name).trim()
+        if (t.name) return String(t.name).trim()
+        if (t.first_name || t.firstName) {
+          return `${t.first_name || t.firstName} ${t.last_name || t.lastName || ''}`.trim()
+        }
+        return ''
+      }).filter(Boolean)
+      if (names.length > 0) return names.join(', ')
+    }
+    return ''
+  }
+
   // 3. Fetch Subjects when Class selection changes
   useEffect(() => {
     if (!selectedClassId) {
@@ -190,12 +214,24 @@ export default function Marks() {
         const payload = subRes.data || subRes
         const subList = Array.isArray(payload) ? payload : (payload.subjects || payload.subjectDtos || [])
         if (Array.isArray(subList) && subList.length > 0) {
-          const mappedSub = subList.map((s: any) => ({
-            id: Number(s.id || s.subject_id || s.subjectId || s.classSectionSubjectId || s.class_section_subject_id),
+          const currentTeacherName = (getUserName() || '').toLowerCase().trim()
+
+          const handledSubList = subList.filter((s: any) => {
+            const teacherStr = parseTeacherName(s).toLowerCase().trim()
+            if (!teacherStr) return false
+            return currentTeacherName && (teacherStr.includes(currentTeacherName) || currentTeacherName.includes(teacherStr))
+          })
+
+          const mappedSub = handledSubList.map((s: any) => ({
+            id: Number(s.id || s.subject_id || s.subjectId),
             name: s.subject_name || s.name || s.subjectName || 'Subject'
           }))
           setSubjectList(mappedSub)
-          setSelectedSubjectId(mappedSub[0].id)
+          if (mappedSub.length > 0) {
+            setSelectedSubjectId(mappedSub[0].id)
+          } else {
+            setSelectedSubjectId('')
+          }
         } else {
           setSubjectList([])
           setSelectedSubjectId('')
@@ -295,7 +331,12 @@ export default function Marks() {
       }
     } catch (err: any) {
       console.error('Error loading marks data:', err)
-      setStatusMessage({ type: 'error', text: err.message || 'Failed to load student marks' })
+      if (err.message && err.message.toLowerCase().includes('access denied')) {
+        setIsEditable(false)
+        setStatusMessage({ type: 'error', text: 'Read Only View: You are not assigned as the Subject Teacher for this subject in this class.' })
+      } else {
+        setStatusMessage({ type: 'error', text: err.message || 'Failed to load student marks' })
+      }
     } finally {
       setLoading(false)
     }

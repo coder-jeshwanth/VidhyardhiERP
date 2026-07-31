@@ -2,7 +2,27 @@ import { authenticatedFetch } from './apiService';
 import { API_CONFIG } from './apiConfig';
 
 export const getAllAcademicYears = async (): Promise<any> => {
-  const response = await authenticatedFetch(API_CONFIG.ENDPOINTS.ACADEMIC_YEAR.GET_ALL);
+  try {
+    const response = await authenticatedFetch(API_CONFIG.ENDPOINTS.ACADEMIC_YEAR.GET_ALL);
+    if (response.ok) {
+      const data = await response.json();
+      return data;
+    }
+  } catch (e) {
+    console.warn('Primary admin academic year fetch failed, trying fallback route:', e);
+  }
+
+  try {
+    const response = await authenticatedFetch('/api/v1/public/academic-year/all');
+    if (response.ok) {
+      const data = await response.json();
+      return data;
+    }
+  } catch (e) {
+    console.warn('Public academic year fetch failed:', e);
+  }
+
+  const response = await authenticatedFetch('/api/v1/academic-year/all');
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.message || 'Failed to fetch academic years');

@@ -73,19 +73,19 @@ export const getAdminAssignments = async (
   teacherSubjectMappingId?: number | string
 ): Promise<AssignmentItem[]> => {
   const params = new URLSearchParams();
-  if (academicYearId && academicYearId !== 'All' && String(academicYearId) !== '') {
+  if (academicYearId && academicYearId !== 'All' && String(academicYearId) !== '' && !isNaN(Number(academicYearId))) {
     params.append('academicYearId', String(academicYearId));
   }
-  if (classId && classId !== 'All' && String(classId) !== '') {
+  if (classId && classId !== 'All' && String(classId) !== '' && !isNaN(Number(classId))) {
     params.append('classId', String(classId));
   }
-  if (subjectId && subjectId !== 'All' && String(subjectId) !== '') {
+  if (subjectId && subjectId !== 'All' && String(subjectId) !== '' && !isNaN(Number(subjectId))) {
     params.append('subjectId', String(subjectId));
   }
   if (status && status !== 'All Status' && status !== 'All' && status !== '') {
     params.append('status', status);
   }
-  if (teacherSubjectMappingId && String(teacherSubjectMappingId) !== '') {
+  if (teacherSubjectMappingId && teacherSubjectMappingId !== 'All' && String(teacherSubjectMappingId) !== '' && !isNaN(Number(teacherSubjectMappingId))) {
     params.append('teacherSubjectMappingId', String(teacherSubjectMappingId));
   }
 
@@ -98,28 +98,10 @@ export const getAdminAssignments = async (
       const json = await response.json();
       const payload = json.data || json;
       const rawList = Array.isArray(payload) ? payload : (payload.assignments || payload.rows || []);
-      if (Array.isArray(rawList) && rawList.length > 0) {
-        return rawList.map(a => mapAssignmentItem(a, academicYearId));
-      }
+      return (Array.isArray(rawList) ? rawList : []).map(a => mapAssignmentItem(a, academicYearId));
     }
   } catch (err) {
-    console.warn('Filtered admin assignments overview call empty or error, falling back to unfiltered fetch:', err);
-  }
-
-  // Fallback: If filtered request returned 0 items, fetch ALL non-deleted assignments from overview
-  try {
-    const allUrl = ADMIN_API_CONFIG.ASSIGNMENT.OVERVIEW('');
-    const response = await authenticatedFetch(allUrl);
-    if (response.ok) {
-      const json = await response.json();
-      const payload = json.data || json;
-      const rawList = Array.isArray(payload) ? payload : (payload.assignments || payload.rows || []);
-      if (Array.isArray(rawList)) {
-        return rawList.map(a => mapAssignmentItem(a, academicYearId));
-      }
-    }
-  } catch (err) {
-    console.error('Error fetching unfiltered admin assignments overview:', err);
+    console.warn('Error fetching admin assignments overview:', err);
   }
 
   return [];
@@ -130,6 +112,7 @@ export interface CreateAdminAssignmentPayload {
   class_sections_subjects_id: number;
   title: string;
   due_date: string;
+  teacher_id?: number;
   teacher_subject_mapping_id?: number;
 }
 
@@ -139,10 +122,16 @@ export const createAdminAssignment = async (payload: CreateAdminAssignmentPayloa
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
+      academic_year_id: payload.academic_year_id,
+      class_sections_subjects_id: payload.class_sections_subjects_id,
+      title: payload.title,
+      due_date: payload.due_date,
+      teacher_id: payload.teacher_id,
+      teacher_subject_mapping_id: payload.teacher_subject_mapping_id,
       academicYearId: payload.academic_year_id,
       classSectionsSubjectsId: payload.class_sections_subjects_id,
-      title: payload.title,
       dueDate: payload.due_date,
+      teacherId: payload.teacher_id,
       teacherSubjectMappingId: payload.teacher_subject_mapping_id
     }),
   });
@@ -168,9 +157,12 @@ export const updateAdminAssignment = async (id: number | string, payload: Update
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       title: payload.title,
+      due_date: payload.due_date,
       dueDate: payload.due_date,
+      is_accepting: payload.is_accepting,
       isAccepting: payload.is_accepting,
       status: payload.status,
+      teacher_id: payload.teacher_id,
       teacherId: payload.teacher_id
     }),
   });
@@ -272,9 +264,13 @@ export const createTeacherAssignment = async (payload: CreateAdminAssignmentPayl
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
+      academic_year_id: payload.academic_year_id,
+      class_sections_subjects_id: payload.class_sections_subjects_id,
+      title: payload.title,
+      due_date: payload.due_date,
+      teacher_subject_mapping_id: payload.teacher_subject_mapping_id,
       academicYearId: payload.academic_year_id,
       classSectionsSubjectsId: payload.class_sections_subjects_id,
-      title: payload.title,
       dueDate: payload.due_date,
       teacherSubjectMappingId: payload.teacher_subject_mapping_id
     }),

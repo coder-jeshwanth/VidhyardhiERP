@@ -72,20 +72,27 @@ export interface UpdateStudentStatusPayload {
   remarks?: string;
 }
 
-// Helper to attempt teacher console endpoint first, falling back to base attendance path
-const fetchWithFallback = async (teacherUrl: string, fallbackUrl: string, options?: RequestInit) => {
-  let response = await authenticatedFetch(teacherUrl, options);
-  if (!response.ok && response.status === 404) {
-    response = await authenticatedFetch(fallbackUrl, options);
+// Helper to attempt primary attendance endpoint first, falling back to teacher console path if primary fails
+const fetchWithFallback = async (primaryUrl: string, fallbackUrl: string, options?: RequestInit) => {
+  let response = await authenticatedFetch(primaryUrl, options);
+  if (!response.ok) {
+    try {
+      const fallbackResponse = await authenticatedFetch(fallbackUrl, options);
+      if (fallbackResponse.ok) {
+        return fallbackResponse;
+      }
+    } catch {
+      // Return initial response if fallback fails
+    }
   }
   return response;
 };
 
 export const getAttendanceHistory = async (classId: number | string, date: string): Promise<AttendanceHistoryItem[]> => {
-  const teacherUrl = `/api/v1/teacher/console/attendance/history?classId=${classId}&date=${date}`;
-  const fallbackUrl = `/api/v1/attendance/history?classId=${classId}&date=${date}`;
+  const primaryUrl = `/api/v1/attendance/history?classId=${classId}&date=${date}`;
+  const fallbackUrl = `/api/v1/teacher/console/attendance/history?classId=${classId}&date=${date}`;
   
-  const response = await fetchWithFallback(teacherUrl, fallbackUrl);
+  const response = await fetchWithFallback(primaryUrl, fallbackUrl);
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.message || 'Failed to fetch attendance history');
@@ -104,10 +111,10 @@ export const getAttendanceOverview = async (
   if (classId && classId !== 'All') queryParams.append('classId', String(classId));
 
   const qs = queryParams.toString();
-  const teacherUrl = `/api/v1/teacher/console/attendance/overview?${qs}`;
-  const fallbackUrl = `/api/v1/attendance/overview?${qs}`;
+  const primaryUrl = `/api/v1/attendance/overview?${qs}`;
+  const fallbackUrl = `/api/v1/teacher/console/attendance/overview?${qs}`;
 
-  const response = await fetchWithFallback(teacherUrl, fallbackUrl);
+  const response = await fetchWithFallback(primaryUrl, fallbackUrl);
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.message || 'Failed to fetch attendance overview');
@@ -129,10 +136,10 @@ export const getTimetableAttendanceOverview = async (
   });
 
   const qs = queryParams.toString();
-  const teacherUrl = `/api/v1/teacher/console/attendance/timetable-overview?${qs}`;
-  const fallbackUrl = `/api/v1/attendance/timetable-overview?${qs}`;
+  const primaryUrl = `/api/v1/attendance/timetable-overview?${qs}`;
+  const fallbackUrl = `/api/v1/teacher/console/attendance/timetable-overview?${qs}`;
 
-  const response = await fetchWithFallback(teacherUrl, fallbackUrl);
+  const response = await fetchWithFallback(primaryUrl, fallbackUrl);
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.message || 'Failed to fetch timetable attendance overview');
@@ -146,7 +153,7 @@ export const createAttendance = async (payload: CreateAttendancePayload): Promis
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   };
-  const response = await fetchWithFallback('/api/v1/teacher/console/attendance/new', '/api/v1/attendance/new', options);
+  const response = await fetchWithFallback('/api/v1/attendance/new', '/api/v1/teacher/console/attendance/new', options);
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.message || 'Failed to mark attendance');
@@ -160,7 +167,7 @@ export const updateAttendance = async (id: number | string, payload: UpdateAtten
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   };
-  const response = await fetchWithFallback(`/api/v1/teacher/console/attendance/id/${id}`, `/api/v1/attendance/id/${id}`, options);
+  const response = await fetchWithFallback(`/api/v1/attendance/id/${id}`, `/api/v1/teacher/console/attendance/id/${id}`, options);
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.message || 'Failed to update attendance');
@@ -174,7 +181,7 @@ export const updateStudentAttendanceStatus = async (payload: UpdateStudentStatus
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   };
-  const response = await fetchWithFallback('/api/v1/teacher/console/attendance/student-status', '/api/v1/attendance/student-status', options);
+  const response = await fetchWithFallback('/api/v1/attendance/student-status', '/api/v1/teacher/console/attendance/student-status', options);
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.message || 'Failed to update student attendance status');

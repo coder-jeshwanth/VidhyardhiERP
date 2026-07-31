@@ -92,9 +92,19 @@ export const ADMIN_API_CONFIG = {
 
   // Admin Assignment Module
   ASSIGNMENT: {
-    OVERVIEW: (queryString?: string) => `/api/v1/assignments/overview${queryString ? `?${queryString}` : ''}`,
-    CREATE: "/api/v1/assignments/new",
-    UPDATE: (id: number | string) => `/api/v1/assignments/id/${id}`,
-    DELETE: (id: number | string) => `/api/v1/assignments/id/${id}`,
+    OVERVIEW: (queryString?: string) => `/api/v1/admin/assignments/overview${queryString ? `?${queryString}` : ''}`,
+    CREATE: "/api/v1/admin/assignments/new",
+    UPDATE: (id: number | string) => `/api/v1/admin/assignments/id/${id}`,
+    DELETE: (id: number | string) => `/api/v1/admin/assignments/id/${id}`,
+  },
+
+  // Admin Attendance Module
+  ATTENDANCE: {
+    OVERVIEW: (queryString?: string) => `/api/v1/attendance/overview${queryString ? `?${queryString}` : ''}`,
+    HISTORY: (classId: number | string, date: string) => `/api/v1/attendance/history?classId=${classId}&date=${date}`,
+    CREATE: "/api/v1/attendance/new",
+    UPDATE: (id: number | string) => `/api/v1/attendance/id/${id}`,
+    UPDATE_STATUS: "/api/v1/attendance/student-status",
+    TIMETABLE_OVERVIEW: (queryString?: string) => `/api/v1/attendance/timetable-overview${queryString ? `?${queryString}` : ''}`,
   }
 };

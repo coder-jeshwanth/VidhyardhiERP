@@ -26,7 +26,7 @@ public class SecurityConfig {
             .exceptionHandling(exception -> exception.authenticationEntryPoint(jwtAuthenticationEntryPoint))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/v1/add/admin", "/api/v1/send-otp", "/api/v1/verify-otp", "/api/v1/logout").permitAll()
+                .requestMatchers("/api/v1/add/admin", "/api/v1/send-otp", "/api/v1/verify-otp", "/api/v1/logout", "/api/v1/public/**", "/api/v1/academic-year/**").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/admin").authenticated()
                 .requestMatchers("/api/v1/admin/**").hasRole("Admin")
                 .requestMatchers("/api/v1/teacher/**").hasRole("Teacher")

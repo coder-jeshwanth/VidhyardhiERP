@@ -51,12 +51,11 @@ export default function TeacherLayout({ children, username }: TeacherLayoutProps
     { label: 'Dashboard', path: '/teacher/dashboard', icon: LayoutDashboard },
     { label: 'Classes/Subjects', path: '/teacher/classes', icon: BookOpen },
     { label: 'Students', path: '/teacher/students', icon: Users },
+    { label: 'Timetable', path: '/teacher/timetable', icon: CalendarDays },
     { label: 'Attendance', path: '/teacher/attendance', icon: CalendarCheck },
-    { label: 'Assignments', path: '/teacher/assignments', icon: ClipboardCheck },
     { label: 'Assessment', path: '/teacher/assessment', icon: FileEdit },
     { label: 'Marks', path: '/teacher/marks', icon: FileText },
-    { label: 'Timetable', path: '/teacher/timetable', icon: CalendarDays },
-    // { label: 'Leave Approval', path: '/teacher/leave-approval', icon: ClipboardCheck },
+    { label: 'Assignments', path: '/teacher/assignments', icon: ClipboardCheck },
   ]
 
   const handleLogout = async () => {

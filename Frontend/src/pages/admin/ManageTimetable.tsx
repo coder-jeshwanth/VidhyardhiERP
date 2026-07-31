@@ -561,7 +561,7 @@ export default function ManageTimetable() {
             <button
               className="marks-load-btn"
               style={{ width: '100%', padding: '9.5px 14px', justifyContent: 'center', fontWeight: 700 }}
-              onClick={handleLoadData}
+              onClick={() => handleLoadData()}
             >
               Load Data
             </button>

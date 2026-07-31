@@ -5,18 +5,12 @@ import {
   Users, 
   GraduationCap, 
   ShieldCheck, 
-  Calendar, 
   FileText, 
   AlertTriangle, 
   TrendingUp,
   PieChart as PieIcon,
   BarChart3,
-  CalendarRange,
-  ArrowRight,
-  UserCheck,
-  UserX,
-  Award,
-  BookOpen
+  CalendarRange
 } from 'lucide-react'
 import '../../styles/admin/Dashboard.css'
 

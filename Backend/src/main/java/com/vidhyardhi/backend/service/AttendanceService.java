@@ -67,6 +67,10 @@ public class AttendanceService {
                 .orElseThrow(() -> new AttendanceException(404, "Authenticated user not found in the database"));
     }
 
+    private boolean isAssignedSubjectTeacher(Teacher teacher, ClassSectionSubject css) {
+        return isAssignedSubjectTeacher(teacher, css, null);
+    }
+
     private boolean isAssignedSubjectTeacher(Teacher teacher, ClassSectionSubject css, SchoolClass schoolClass) {
         if (teacher == null) return false;
         

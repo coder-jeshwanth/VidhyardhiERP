@@ -24,14 +24,16 @@ import {
 import { 
   getAttendanceOverview, 
   getAttendanceHistory, 
-  getTimetableAttendanceOverview,
   createAttendance, 
   updateAttendance,
   updateStudentAttendanceStatus,
-  type AttendanceOverviewData
+  type AttendanceOverviewData,
+  type AttendanceHistoryItem
 } from '../../utils/attendance'
 
 import { getTeacherClassRoster } from '../../utils/student'
+import { getTeacherConsoleTimetable } from '../../utils/timetable'
+import { getUserName } from '../../utils/apiService'
 
 import '../../styles/admin/Attendance.css'
 
@@ -61,17 +63,6 @@ export interface SubjectOption {
   name: string
 }
 
-const defaultPeriods = [
-  { id: 1, name: 'Period 1 (09:15 - 09:55)' },
-  { id: 2, name: 'Period 2 (09:55 - 10:35)' },
-  { id: 3, name: 'Period 3 (10:35 - 11:15)' },
-  { id: 4, name: 'Period 4 (11:25 - 12:05)' },
-  { id: 5, name: 'Period 5 (12:05 - 12:45)' },
-  { id: 6, name: 'Period 6 (13:15 - 13:55)' },
-  { id: 7, name: 'Period 7 (13:55 - 14:35)' },
-  { id: 8, name: 'Period 8 (14:35 - 15:15)' }
-]
-
 export default function Attendance() {
   const [activeTab, setActiveTab] = useState<'overview' | 'record'>('overview')
   const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0])
@@ -85,7 +76,103 @@ export default function Attendance() {
   const [selectedAcademicYearId, setSelectedAcademicYearId] = useState<number | string>('All')
   const [selectedClassId, setSelectedClassId] = useState<number | string>('All')
   const [selectedSubjectId, setSelectedSubjectId] = useState<number | string>('')
-  const [selectedPeriodId, setSelectedPeriodId] = useState<number>(1)
+  const [selectedPeriodId, setSelectedPeriodId] = useState<number>(0)
+  const [periodList, setPeriodList] = useState<SubjectOption[]>([])
+
+  // Dynamic Period options based ONLY on real database timetable for selected class, subject & date
+  useEffect(() => {
+    const fetchTimetablePeriods = async () => {
+      if (!selectedClassId || selectedClassId === 'All') {
+        setPeriodList([])
+        setSelectedPeriodId(0)
+        return
+      }
+
+      const targetAyId = (selectedAcademicYearId && selectedAcademicYearId !== 'All') ? selectedAcademicYearId : '1'
+
+      // Find selected class name to match against cell.class_name
+      const selectedClsObj = classList.find(c => String(c.id) === String(selectedClassId))
+      const selectedClsName = selectedClsObj ? selectedClsObj.name.toLowerCase().trim() : ''
+
+      // Find selected subject name to match against cell.subject_name
+      const selectedSubObj = subjectList.find(s => String(s.id) === String(selectedSubjectId))
+      const selectedSubName = selectedSubObj ? selectedSubObj.name.toLowerCase().trim() : ''
+
+      try {
+        // Fetch timetable for teacher or class mode
+        const timetableRes = await getTeacherConsoleTimetable(targetAyId, 'teacher')
+        const rawPeriods = timetableRes?.periods || []
+
+        if (Array.isArray(rawPeriods) && rawPeriods.length > 0) {
+          // Calculate day key for selectedDate (e.g. "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+          const dateParts = selectedDate.split('-')
+          let dayKey = 'Fri'
+          if (dateParts.length === 3) {
+            const dateObj = new Date(Number(dateParts[0]), Number(dateParts[1]) - 1, Number(dateParts[2]))
+            if (!isNaN(dateObj.getTime())) {
+              dayKey = dateObj.toLocaleDateString('en-US', { weekday: 'short' })
+            }
+          }
+
+          const mappedPeriods: SubjectOption[] = []
+
+          rawPeriods.forEach((p, idx) => {
+            const isBreak = Boolean(p.is_break || p.isBreak)
+            if (isBreak) return // Skip break periods
+
+            const dayCell = p.days ? p.days[dayKey] : null
+            if (!dayCell) return // No session scheduled on this day
+
+            const cellClsName = (dayCell.class_name || dayCell.className || '').toLowerCase().trim()
+            const subName = dayCell.subject_name || dayCell.subjectName
+            const cellSubName = subName ? subName.toLowerCase().trim() : ''
+
+            // Verify period has a valid subject scheduled
+            if (!subName || subName === 'N/A' || subName === 'Unassigned') {
+              return
+            }
+
+            // Verify cell belongs to the selected class (if selectedClsName is present)
+            if (selectedClsName && cellClsName && !cellClsName.includes(selectedClsName) && !selectedClsName.includes(cellClsName)) {
+              return
+            }
+
+            // Verify cell belongs to the selected subject (if selectedSubName is present)
+            if (selectedSubName && cellSubName && !cellSubName.includes(selectedSubName) && !selectedSubName.includes(cellSubName)) {
+              return
+            }
+
+            const pId = Number(p.period_id || p.periodId || idx + 1)
+            const pName = p.period_name || p.periodName || `Period ${idx + 1}`
+            const pTime = p.time_label || p.timeLabel || ''
+
+            let label = pTime ? `${pName} (${pTime})` : pName
+
+            mappedPeriods.push({
+              id: pId,
+              name: label
+            })
+          })
+
+          setPeriodList(mappedPeriods)
+          if (mappedPeriods.length > 0) {
+            // Auto-fill/select the period if 1 or more periods exist
+            setSelectedPeriodId(mappedPeriods[0].id)
+          } else {
+            setSelectedPeriodId(0)
+          }
+          return
+        }
+      } catch (err) {
+        console.warn('Error fetching timetable periods for attendance:', err)
+      }
+
+      setPeriodList([])
+      setSelectedPeriodId(0)
+    }
+
+    fetchTimetablePeriods()
+  }, [selectedAcademicYearId, selectedClassId, selectedSubjectId, selectedDate, classList, subjectList])
 
   // Overview Data from GET /api/v1/teacher/console/attendance/overview
   const [overviewData, setOverviewData] = useState<AttendanceOverviewData | null>(null)
@@ -194,10 +281,28 @@ export default function Attendance() {
         const payload = subRes.data || subRes
         const subList = Array.isArray(payload) ? payload : (payload.subjects || payload.subjectDtos || [])
         if (Array.isArray(subList) && subList.length > 0) {
-          const mappedSubjects: SubjectOption[] = subList.map((s: any) => ({
-            id: Number(s.id || s.subject_id || s.subjectId || s.classSectionSubjectId || s.class_section_subject_id),
-            name: s.subject_name || s.name || s.subjectName || 'Subject'
-          }))
+          const mappedSubjects: SubjectOption[] = subList.map((s: any) => {
+            const teachersArr = s.assignedTeachers || s.assigned_teachers || s.teachers || []
+            let cssId = s.class_section_subject_id || s.classSectionSubjectId || s.css_id || s.cssId
+            
+            if (Array.isArray(teachersArr) && teachersArr.length > 0) {
+              const currentTeacherName = (getUserName() || '').toLowerCase().trim()
+              const matchedTeacher = teachersArr.find((t: any) => {
+                const tName = (t.teacherName || t.teacher_name || t.name || '').toLowerCase().trim()
+                return currentTeacherName && tName && (tName.includes(currentTeacherName) || currentTeacherName.includes(tName))
+              }) || teachersArr[0]
+
+              if (matchedTeacher) {
+                cssId = matchedTeacher.classSectionSubjectId || matchedTeacher.class_section_subject_id || matchedTeacher.cssId || matchedTeacher.css_id || cssId
+              }
+            }
+
+            return {
+              id: Number(cssId || s.id || s.subject_id || s.subjectId),
+              subject_id: Number(s.id || s.subject_id || s.subjectId),
+              name: s.subject_name || s.name || s.subjectName || 'Subject'
+            }
+          })
           setSubjectList(mappedSubjects)
           if (mappedSubjects.length > 0) {
             setSelectedSubjectId(mappedSubjects[0].id)
@@ -248,16 +353,19 @@ export default function Attendance() {
     setEditingStudentId(null)
     setIsEditingAll(false)
 
+    if (periodList.length === 0) {
+      setAllStudentsList([])
+      setRosterLoading(false)
+      return
+    }
+
     try {
       // 1. Fetch recorded history for class and date: GET /api/v1/teacher/console/attendance/history?classId={id}&date={date}
       const historyItems = await getAttendanceHistory(selectedClassId, selectedDate)
 
-      let matchedRecord = historyItems.find(h => 
-        (selectedPeriodId && Number(h.time_period_id) === Number(selectedPeriodId)) ||
-        (selectedSubjectId && Number(h.class_section_subject_id) === Number(selectedSubjectId))
-      )
-      if (!matchedRecord && historyItems.length > 0) {
-        matchedRecord = historyItems[0]
+      let matchedRecord: AttendanceHistoryItem | undefined = undefined
+      if (selectedPeriodId && selectedPeriodId !== 0) {
+        matchedRecord = historyItems.find(h => Number(h.time_period_id) === Number(selectedPeriodId))
       }
 
       if (matchedRecord && matchedRecord.records && matchedRecord.records.length > 0) {
@@ -273,34 +381,6 @@ export default function Attendance() {
         setAllStudentsList(mappedFromHistory)
         setRosterLoading(false)
         return
-      }
-
-      // 2. Try timetable attendance overview API: GET /api/v1/teacher/console/attendance/timetable-overview
-      if (selectedAcademicYearId && selectedAcademicYearId !== 'All' && selectedSubjectId) {
-        try {
-          const timetableRes = await getTimetableAttendanceOverview(
-            selectedAcademicYearId,
-            selectedClassId,
-            selectedSubjectId,
-            selectedDate
-          )
-          if (timetableRes && Array.isArray(timetableRes.records) && timetableRes.records.length > 0) {
-            setCurrentHeaderId(timetableRes.attendanceId || timetableRes.id || null)
-            const mappedFromTimetable: TeacherStudentAttendanceRecord[] = timetableRes.records.map((r: any) => ({
-              student_id: Number(r.student_id || r.studentId),
-              attendance_id: timetableRes.attendanceId || timetableRes.id,
-              roll_no: r.roll_no || r.rollNo || `STD-${r.student_id}`,
-              student_name: r.student_name || r.studentName || `Student ${r.student_id}`,
-              status: String(r.status).toLowerCase() === 'present' || r.status === true || String(r.status) === '1' ? 'Present' : 'Absent',
-              remarks: r.remarks || ''
-            }))
-            setAllStudentsList(mappedFromTimetable)
-            setRosterLoading(false)
-            return
-          }
-        } catch (timetableErr) {
-          console.warn('Timetable attendance overview not available, falling back to class roster:', timetableErr)
-        }
       }
 
       // 3. Fallback to Class Roster from Teacher Console: GET /api/v1/teacher/console/students/class/{classId}/roster
@@ -432,10 +512,7 @@ export default function Attendance() {
           if (createErr.message && createErr.message.toLowerCase().includes('already recorded')) {
             const history = await getAttendanceHistory(selectedClassId, selectedDate)
             if (history && history.length > 0) {
-              const matched = history.find(h => 
-                (selectedPeriodId && Number(h.time_period_id) === Number(selectedPeriodId)) ||
-                (selectedSubjectId && Number(h.class_section_subject_id) === Number(selectedSubjectId))
-              ) || history[0]
+              const matched = history.find(h => Number(h.time_period_id) === Number(selectedPeriodId))
 
               if (matched && matched.id) {
                 setCurrentHeaderId(matched.id)
@@ -678,7 +755,22 @@ export default function Attendance() {
               </select>
             </div>
 
-            {/* 3. Date */}
+            {/* 3. Subject */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: '160px' }}>
+              <label style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Subject</label>
+              <select 
+                value={selectedSubjectId}
+                onChange={(e) => setSelectedSubjectId(e.target.value)}
+                style={{ padding: '8.5px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13.5px', color: '#1e293b', background: '#fff', width: '100%' }}
+              >
+                <option value="All">All Subjects</option>
+                {subjectList.map(s => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* 4. Date */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: '160px' }}>
               <label style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Select Date</label>
               <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
@@ -718,10 +810,10 @@ export default function Attendance() {
             </div>
           </div>
         ) : (
-          /* Mark/Update Tab Order: Academic Year -> Class -> Subject -> Date -> Period -> Load Data (Single Row) */
+          /* Mark/Update Tab Order: Academic Year -> Class -> Subject -> Date -> Load Data (Single Row) */
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: '14px', flexWrap: 'nowrap', width: '100%', overflowX: 'auto' }}>
             {/* 1. Academic Year */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '140px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '150px' }}>
               <label style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Academic Year</label>
               <select 
                 value={selectedAcademicYearId}
@@ -735,7 +827,7 @@ export default function Attendance() {
             </div>
 
             {/* 2. Class */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '130px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '140px' }}>
               <label style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Class</label>
               <select 
                 value={selectedClassId}
@@ -749,7 +841,7 @@ export default function Attendance() {
             </div>
 
             {/* 3. Subject */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '140px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '150px' }}>
               <label style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Subject</label>
               <select 
                 value={selectedSubjectId}
@@ -764,7 +856,7 @@ export default function Attendance() {
             </div>
 
             {/* 4. Date */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '140px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '150px' }}>
               <label style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Select Date</label>
               <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
                 <input 
@@ -777,33 +869,19 @@ export default function Attendance() {
               </div>
             </div>
 
-            {/* 5. Period */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '150px' }}>
-              <label style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Period</label>
-              <select 
-                value={selectedPeriodId}
-                onChange={(e) => setSelectedPeriodId(Number(e.target.value))}
-                style={{ padding: '8.5px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', color: '#1e293b', background: '#fff', width: '100%' }}
-              >
-                {defaultPeriods.map(p => (
-                  <option key={p.id} value={p.id}>{p.name}</option>
-                ))}
-              </select>
-            </div>
-
-            {/* 6. Load Data Button */}
+            {/* 5. Load Data Button */}
             <div style={{ display: 'flex', alignItems: 'flex-end', marginLeft: 'auto' }}>
               <button 
                 onClick={handleLoadData}
                 disabled={rosterLoading}
                 style={{
-                  padding: '9px 18px',
+                  padding: '9px 22px',
                   borderRadius: '8px',
                   border: 'none',
                   background: '#5F3568',
                   color: '#ffffff',
                   fontWeight: 600,
-                  fontSize: '13px',
+                  fontSize: '13.5px',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
@@ -922,8 +1000,8 @@ export default function Attendance() {
 
           {/* Table Header Controls */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px', flexWrap: 'wrap', gap: '16px' }}>
-            <form onSubmit={handleSearchSubmit} style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, maxWidth: '380px' }}>
-              <div style={{ position: 'relative', width: '100%' }}>
+            <form onSubmit={handleSearchSubmit} style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, maxWidth: '640px' }}>
+              <div style={{ position: 'relative', flex: 1, minWidth: '220px' }}>
                 <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
                 <input 
                   type="text" 
@@ -933,9 +1011,27 @@ export default function Attendance() {
                   style={{ width: '100%', padding: '8px 12px 8px 36px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
                 />
               </div>
-              <button type="submit" style={{ padding: '8px 14px', borderRadius: '8px', border: 'none', background: '#5F3568', color: '#fff', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>
+              <button type="submit" style={{ padding: '8px 14px', borderRadius: '8px', border: 'none', background: '#5F3568', color: '#fff', fontSize: '13px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
                 Search
               </button>
+
+              {/* Period Dropdown next to Search field and Search button */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: '220px' }}>
+                <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#475569', whiteSpace: 'nowrap' }}>Period:</span>
+                <select 
+                  value={selectedPeriodId}
+                  onChange={(e) => setSelectedPeriodId(Number(e.target.value))}
+                  style={{ padding: '7.5px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', color: '#1e293b', background: '#fff', width: '100%' }}
+                >
+                  {periodList.length === 0 ? (
+                    <option value={0}>No Period Scheduled</option>
+                  ) : (
+                    periodList.map(p => (
+                      <option key={p.id} value={p.id}>{p.name}</option>
+                    ))
+                  )}
+                </select>
+              </div>
             </form>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -996,8 +1092,28 @@ export default function Attendance() {
             </div>
           </div>
 
-          {/* Student Attendance List Table */}
-          <div className="users-table-wrapper">
+          {/* NO PERIOD SCHEDULED WARNING BANNER (Placed below Search Controls & Period Dropdown) */}
+          {periodList.length === 0 && selectedClassId && selectedClassId !== 'All' && selectedSubjectId ? (
+            <div style={{
+              padding: '16px 20px',
+              borderRadius: '10px',
+              marginTop: '10px',
+              marginBottom: '10px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px',
+              fontSize: '14px',
+              fontWeight: 600,
+              background: '#fffbe6',
+              color: '#d48806',
+              border: '1px solid #ffe58f'
+            }}>
+              <AlertCircle size={20} style={{ flexShrink: 0 }} />
+              <span>No period scheduled for this subject on this day. Please check the timetable or choose a different date.</span>
+            </div>
+          ) : (
+            /* Student Attendance List Table */
+            <div className="users-table-wrapper">
             {rosterLoading ? (
               <div style={{ textAlign: 'center', padding: '48px', color: '#64748b' }}>
                 <Loader2 size={32} style={{ animation: 'spin 1s linear infinite', color: '#5F3568', marginBottom: '12px' }} />
@@ -1179,6 +1295,7 @@ export default function Attendance() {
               </table>
             )}
           </div>
+          )}
         </div>
       )}
     </div>

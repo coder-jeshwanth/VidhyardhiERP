@@ -67,31 +67,16 @@ public class AttendanceService {
                 .orElseThrow(() -> new AttendanceException(404, "Authenticated user not found in the database"));
     }
 
-    private boolean isAssignedSubjectTeacher(Teacher teacher, ClassSectionSubject css, SchoolClass schoolClass) {
-        if (teacher == null) return false;
-        
-        // 1. Direct assignment on ClassSectionSubject
-        if (css != null && css.getTeacher() != null 
-                && (css.getTeacher().getId().equals(teacher.getId()) 
-                    || (css.getTeacher().getUser() != null && teacher.getUser() != null && css.getTeacher().getUser().getId().equals(teacher.getUser().getId())))) {
+    private boolean isAssignedSubjectTeacher(Teacher teacher, ClassSectionSubject css) {
+        if (css == null) return false;
+        // 1. Direct assignment
+        if (css.getTeacher() != null && css.getTeacher().getId().equals(teacher.getId())) {
             return true;
         }
-
         // 2. Mapping table assignment
         List<TeacherSubjectMapping> mappings = teacherSubjectMappingRepository.findByTeacherId(teacher.getId());
-        if (mappings.isEmpty() && teacher.getUser() != null) {
-            mappings = teacherSubjectMappingRepository.findByTeacherId(teacher.getUser().getId());
-        }
-
         for (TeacherSubjectMapping m : mappings) {
-            if (m.getIsActive() != null && !m.getIsActive()) continue;
-
-            if (css != null && m.getClassSectionSubject() != null && m.getClassSectionSubject().getId().equals(css.getId())) {
-                return true;
-            }
-
-            if (schoolClass != null && m.getClassSectionSubject() != null && m.getClassSectionSubject().getSchoolClass() != null 
-                    && m.getClassSectionSubject().getSchoolClass().getId().equals(schoolClass.getId())) {
+            if (m.getClassSectionSubject() != null && m.getClassSectionSubject().getId().equals(css.getId()) && (m.getIsActive() == null || m.getIsActive())) {
                 return true;
             }
         }
@@ -111,22 +96,16 @@ public class AttendanceService {
             throw new AttendanceException(403, "Access Denied: Only teachers or admins can record attendance");
         }
 
-        // 3. Authenticated Teachers are granted write permission
+        // 3. Find Teacher entity linked to user
         Teacher teacher = teacherRepository.findByUserIdOrId(user.getId())
-                .orElse(null);
+                .orElseThrow(() -> new AttendanceException(403, "Access Denied: Teacher profile not found"));
 
-        if (teacher == null) {
-            return;
+        boolean isClassTeacher = schoolClass.getClassTeacher() != null && schoolClass.getClassTeacher().getId().equals(teacher.getId());
+        boolean isSubjectTeacher = isAssignedSubjectTeacher(teacher, css);
+
+        if (!isClassTeacher && !isSubjectTeacher) {
+            throw new AttendanceException(403, "Access Denied: You are not the assigned Class Teacher or Subject Teacher for this session.");
         }
-
-        boolean isClassTeacher = schoolClass != null && schoolClass.getClassTeacher() != null 
-                && (schoolClass.getClassTeacher().getId().equals(teacher.getId()) 
-                    || (schoolClass.getClassTeacher().getUser() != null && schoolClass.getClassTeacher().getUser().getId().equals(user.getId())));
-
-        boolean isSubjectTeacher = isAssignedSubjectTeacher(teacher, css, schoolClass);
-
-        // All active teachers are authorized to manage class attendance
-        return;
     }
 
     @Transactional

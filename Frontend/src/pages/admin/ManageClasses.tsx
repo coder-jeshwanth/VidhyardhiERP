@@ -21,7 +21,6 @@ import { getAllAcademicYears, getCurrentAcademicYear } from '../../utils/academi
 import { getAllSubjects, getAllClasses, createClass, updateClass, deleteClass, createSubject, getSubjectsByClassId } from '../../utils/classesAndSubjects'
 import { getAllTeachers } from '../../utils/teacher'
 import { getAllStudents } from '../../utils/student'
-import { authenticatedFetch } from '../../utils/apiService'
 import '../../styles/admin/ManageUsers.css'
 import '../../styles/admin/Classes.css'
 

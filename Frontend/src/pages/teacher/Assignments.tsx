@@ -18,10 +18,10 @@ import {
 } from 'lucide-react'
 
 import { 
+  getTeacherAcademicYears,
   getTeacherClasses, 
   getTeacherClassSubjects 
 } from '../../utils/classesAndSubjects'
-import { getAllAcademicYears, getCurrentAcademicYear } from '../../utils/academicYear'
 import { 
   getAssignmentsResponse,
   createAssignment, 
@@ -96,7 +96,7 @@ export default function Assignments() {
   const [selectedAssignment, setSelectedAssignment] = useState<TeacherAssignmentItem | null>(null)
 
   // Dynamic Options for Filters
-  const [academicYears, setAcademicYears] = useState<AcademicYearOption[]>([{ id: 'All', title: 'All Academic Years' }])
+  const [academicYears, setAcademicYears] = useState<AcademicYearOption[]>([])
   const [classList, setClassList] = useState<ClassOption[]>([])
   const [subjectList, setSubjectList] = useState<SubjectOption[]>([])
 
@@ -105,7 +105,7 @@ export default function Assignments() {
   const [modalSubjectList, setModalSubjectList] = useState<SubjectOption[]>([])
 
   // Filters State
-  const [selectedAcademicYearId, setSelectedAcademicYearId] = useState<number | string>('All')
+  const [selectedAcademicYearId, setSelectedAcademicYearId] = useState<number | string>('')
   const [selectedClassId, setSelectedClassId] = useState<number | string>('All')
   const [selectedSubjectId, setSelectedSubjectId] = useState<number | string>('All')
   const [searchQuery, setSearchQuery] = useState('')
@@ -130,60 +130,35 @@ export default function Assignments() {
   const [formError, setFormError] = useState<string>('')
   const [savingForm, setSavingForm] = useState<boolean>(false)
 
-  // 1. Initial Load: Academic Years & Classes for Teacher
-  // Auto-select current active academic year by default so data is scoped to teacher's AY
+  // 1. Initial Load: Teacher Academic Years & Classes via Teacher Console APIs
   useEffect(() => {
     const initFilters = async () => {
       try {
-        let ayData: any[] = []
-        try {
-          const allRes = await getAllAcademicYears()
-          const parsedAll = allRes.data || allRes.message || allRes
-          if (Array.isArray(parsedAll)) {
-            ayData = parsedAll
-          }
-        } catch (e) {
-          console.warn('Could not fetch all academic years:', e)
-        }
-
         const ayRes = await getTeacherAcademicYears()
         const ayList = Array.isArray(ayRes) ? ayRes : (ayRes.data || [])
-        const listToUse = (Array.isArray(ayList) && ayList.length > 0) ? ayList : ayData
 
-        if (Array.isArray(listToUse) && listToUse.length > 0) {
-          const mappedAy: AcademicYearOption[] = [
-            { id: 'All', title: 'All Academic Years' },
-            ...listToUse.map((ay: any) => {
-              let title = ay.academic_year || ay.title || ay.name
-              if (!title && (ay.from_timestamp || ay.fromTimestamp)) {
-                const fromYr = new Date(ay.from_timestamp || ay.fromTimestamp).getFullYear()
-                const toYr = (ay.to_timestamp || ay.toTimestamp) ? new Date(ay.to_timestamp || ay.toTimestamp).getFullYear() : ''
-                title = fromYr && toYr ? `${fromYr} - ${toYr}` : `Year ${ay.id}`
-              }
-              return {
-                id: ay.id,
-                title: title || `Year ${ay.id}`
-              }
-            })
-          ]
+        if (Array.isArray(ayList) && ayList.length > 0) {
+          const mappedAy: AcademicYearOption[] = ayList.map((ay: any) => {
+            let title = ay.academic_year || ay.title || ay.name
+            if (!title && (ay.from_timestamp || ay.fromTimestamp)) {
+              const fromYr = new Date(ay.from_timestamp || ay.fromTimestamp).getFullYear()
+              const toYr = (ay.to_timestamp || ay.toTimestamp) ? new Date(ay.to_timestamp || ay.toTimestamp).getFullYear() : ''
+              title = fromYr && toYr ? `${fromYr} - ${toYr}` : `Year ${ay.id}`
+            }
+            return {
+              id: ay.id,
+              title: title || `Year ${ay.id}`
+            }
+          })
           setAcademicYears(mappedAy)
 
-          // Auto-select current academic year by default
-          const currentAY = getCurrentAcademicYear(ayData.length > 0 ? ayData : listToUse)
-          if (currentAY) {
-            const currentId = currentAY.id || currentAY.academic_year_id
-            const matchedOption = mappedAy.find(m => String(m.id) === String(currentId))
-            if (matchedOption) {
-              setSelectedAcademicYearId(matchedOption.id)
-            } else if (mappedAy.length > 1) {
-              setSelectedAcademicYearId(mappedAy[1].id)
-            }
-          } else if (mappedAy.length > 1) {
-            setSelectedAcademicYearId(mappedAy[1].id)
+          // Select the first specific academic year
+          if (mappedAy.length > 0) {
+            setSelectedAcademicYearId(mappedAy[0].id)
           }
         }
       } catch (e) {
-        console.warn('Error loading academic years for teacher:', e)
+        console.warn('Error loading teacher academic years:', e)
       }
 
       try {
@@ -419,17 +394,8 @@ export default function Assignments() {
   }
 
   // Filtered Assignments List
-  const validTeacherAyIds = new Set(
-    academicYears
-      .filter(ay => ay.id !== 'All')
-      .map(ay => String(ay.id))
-  )
-
   const filteredAssignments = assignments.filter(a => {
-    const matchesAY = selectedAcademicYearId === 'All'
-      ? (!a.academic_year_id || validTeacherAyIds.size === 0 || validTeacherAyIds.has(String(a.academic_year_id)))
-      : String(a.academic_year_id) === String(selectedAcademicYearId)
-
+    const matchesAY = !selectedAcademicYearId || selectedAcademicYearId === 'All' || String(a.academic_year_id) === String(selectedAcademicYearId)
     const matchesClass = selectedClassId === 'All' || String(a.school_class_id) === String(selectedClassId)
     const matchesSubject = selectedSubjectId === 'All' || String(a.subject_id) === String(selectedSubjectId)
     const q = searchQuery.toLowerCase().trim()
@@ -448,7 +414,7 @@ export default function Assignments() {
   // Open Create Modal
   const handleOpenCreateModal = () => {
     setEditingAssignment(null)
-    const defaultAy = academicYears.find(ay => ay.id !== 'All')?.id || 7
+    const defaultAy = academicYears[0]?.id || 7
     setFormAcademicYearId(defaultAy)
     setFormTitle('')
     setFormDueDate('')
@@ -575,9 +541,9 @@ export default function Assignments() {
     return matchesStatus && matchesSearch
   })
 
-  // Stats Calculations
-  const totalAssignmentsCount = assignments.length
-  const activeAssignmentsCount = assignments.filter(a => a.is_accepting).length
+  // Stats Calculations (dynamically synced with active filters)
+  const totalAssignmentsCount = filteredAssignments.length
+  const activeAssignmentsCount = filteredAssignments.filter(a => a.is_accepting && a.status !== 'Closed').length
   const closedAssignmentsCount = totalAssignmentsCount - activeAssignmentsCount
 
   return (

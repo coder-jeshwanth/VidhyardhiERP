@@ -25,6 +25,9 @@ public class AssessmentRowDto {
 
     private String status;
 
+    @JsonProperty("timetableSlots")
+    private java.util.List<TimetableSlotDto> timetableSlots;
+
     public AssessmentRowDto() {}
 
     public AssessmentRowDto(Long id, String assessmentTitle, String academicYearName, String className, String subjectName, String scheduleDate, Integer maxMarks, String status) {
@@ -36,6 +39,18 @@ public class AssessmentRowDto {
         this.scheduleDate = scheduleDate;
         this.maxMarks = maxMarks;
         this.status = status;
+    }
+
+    public AssessmentRowDto(Long id, String assessmentTitle, String academicYearName, String className, String subjectName, String scheduleDate, Integer maxMarks, String status, java.util.List<TimetableSlotDto> timetableSlots) {
+        this.id = id;
+        this.assessmentTitle = assessmentTitle;
+        this.academicYearName = academicYearName;
+        this.className = className;
+        this.subjectName = subjectName;
+        this.scheduleDate = scheduleDate;
+        this.maxMarks = maxMarks;
+        this.status = status;
+        this.timetableSlots = timetableSlots;
     }
 
     public Long getId() { return id; }
@@ -61,4 +76,7 @@ public class AssessmentRowDto {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public java.util.List<TimetableSlotDto> getTimetableSlots() { return timetableSlots; }
+    public void setTimetableSlots(java.util.List<TimetableSlotDto> timetableSlots) { this.timetableSlots = timetableSlots; }
 }

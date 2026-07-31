@@ -58,6 +58,9 @@ public class TeacherConsoleService {
     private AssessmentRepository assessmentRepository;
 
     @Autowired
+    private MappedAssessmentClassRepository mappedAssessmentClassRepository;
+
+    @Autowired
     private GradeRepository gradeRepository;
 
     @Autowired
@@ -84,8 +87,8 @@ public class TeacherConsoleService {
         }
         String token = authHeader.substring(7).trim();
         String role = jwtUtil.extractRole(token);
-        if (!"Teacher".equalsIgnoreCase(role) && !"Admin".equalsIgnoreCase(role)) {
-            throw new TeacherConsoleException(403, "Access Denied: Role in token is not Teacher or Admin");
+        if (!"Teacher".equalsIgnoreCase(role)) {
+            throw new TeacherConsoleException(403, "Access Denied: Role in token is not Teacher");
         }
         String email = jwtUtil.extractUsername(token);
         Optional<User> userOpt = userRepository.findByEmailOrPhoneNumber(email, email);
@@ -93,8 +96,8 @@ public class TeacherConsoleService {
             throw new TeacherConsoleException(404, "Access Denied: User not found in database");
         }
         User user = userOpt.get();
-        if (user.getRole() != Role.Teacher && user.getRole() != Role.Admin) {
-            throw new TeacherConsoleException(403, "Access Denied: User role in database is not Teacher or Admin");
+        if (user.getRole() != Role.Teacher) {
+            throw new TeacherConsoleException(403, "Access Denied: User role in database is not Teacher");
         }
         if (Boolean.TRUE.equals(user.getIsDeleted())) {
             throw new TeacherConsoleException(403, "Access Denied: User account has been deleted");
@@ -542,17 +545,74 @@ public class TeacherConsoleService {
             }
             SchoolClass schoolClass = schoolClassOpt.get();
 
-            List<Student> students = studentRepository.findAllBySchoolClassId(classId);
+            // Verify authorization: current teacher must be either the class teacher or a subject teacher for this class
+            if (!isTeacherAuthorizedForClass(user, schoolClass)) {
+                throw new TeacherConsoleException(403, "Access Denied: You are not authorized to view this class student roster.");
+            }
+
+            List<Teacher> teachers = teacherRepository.findAllByUserIdOrId(user.getId()).stream()
+                    .filter(t -> t.getUser() != null && t.getUser().getId().equals(user.getId()))
+                    .collect(Collectors.toList());
+            List<Long> teacherIds = teachers.stream().map(Teacher::getId).collect(Collectors.toList());
+
+            boolean isClassTeacher = schoolClass.getClassTeacher() != null && teacherIds.contains(schoolClass.getClassTeacher().getId());
+
+            List<Student> students = new ArrayList<>();
+            if (isClassTeacher) {
+                students = studentRepository.findAllBySchoolClassId(classId);
+            } else {
+                // Find all ClassSectionSubject where this teacher teaches in this class
+                List<ClassSectionSubject> cssList = new ArrayList<>();
+                for (Long teacherId : teacherIds) {
+                    List<ClassSectionSubject> direct = classSectionSubjectRepository.findByTeacherId(teacherId);
+                    for (ClassSectionSubject css : direct) {
+                        if (css.getSchoolClass() != null && css.getSchoolClass().getId().equals(classId)) {
+                            cssList.add(css);
+                        } else if (css.getClassSection() != null && css.getClassSection().getSchoolClass() != null && css.getClassSection().getSchoolClass().getId().equals(classId)) {
+                            cssList.add(css);
+                        }
+                    }
+                    List<TeacherSubjectMapping> mappings = teacherSubjectMappingRepository.findByTeacherId(teacherId);
+                    for (TeacherSubjectMapping m : mappings) {
+                        if (m.getClassSectionSubject() != null && (m.getIsActive() == null || m.getIsActive())) {
+                            ClassSectionSubject css = m.getClassSectionSubject();
+                            if (css.getSchoolClass() != null && css.getSchoolClass().getId().equals(classId)) {
+                                cssList.add(css);
+                            } else if (css.getClassSection() != null && css.getClassSection().getSchoolClass() != null && css.getClassSection().getSchoolClass().getId().equals(classId)) {
+                                cssList.add(css);
+                            }
+                        }
+                    }
+                }
+
+                Set<Long> studentIds = new HashSet<>();
+                for (ClassSectionSubject css : cssList) {
+                    if (css.getClassSection() == null) {
+                        List<Student> classStudents = studentRepository.findAllBySchoolClassId(classId);
+                        for (Student s : classStudents) {
+                            if (s != null && !studentIds.contains(s.getId())) {
+                                studentIds.add(s.getId());
+                                students.add(s);
+                            }
+                        }
+                    } else {
+                        List<Student> sectionStudents = studentRepository.findAllBySchoolClassIdAndClassSectionId(classId, css.getClassSection().getId());
+                        for (Student s : sectionStudents) {
+                            if (s != null && !studentIds.contains(s.getId())) {
+                                studentIds.add(s.getId());
+                                students.add(s);
+                            }
+                        }
+                    }
+                }
+            }
 
             List<TeacherConsoleStudentRowDto> studentDtos = new ArrayList<>();
             for (Student s : students) {
                 User sUser = s.getUser();
-                String firstName = sUser != null && sUser.getFirstName() != null ? sUser.getFirstName().trim() : "";
-                String lastName = sUser != null && sUser.getLastName() != null ? sUser.getLastName().trim() : "";
-                String name = (firstName + " " + lastName).trim();
-                if (name.isEmpty()) name = "Student " + s.getId();
-
-                String gender = sUser != null && sUser.getGender() != null ? sUser.getGender().name() : "Male";
+                String name = sUser != null ? ((sUser.getFirstName() != null ? sUser.getFirstName() : "") + " " + 
+                                               (sUser.getLastName() != null ? sUser.getLastName() : "")).trim() : "None";
+                String gender = sUser != null && sUser.getGender() != null ? sUser.getGender().name() : "None";
                 String dob = sUser != null && sUser.getDateOfBirth() != null ? sUser.getDateOfBirth().toString() : "None";
                 String status = sUser != null && Boolean.TRUE.equals(sUser.getIsActive()) ? "Active" : "Inactive";
 
@@ -562,10 +622,10 @@ public class TeacherConsoleService {
                 String parentPhone = "N/A";
                 for (Parent p : parents) {
                     if (p.getParentName() != null && !p.getParentName().trim().isEmpty()) {
-                        parentName = p.getParentName().trim();
-                        parentPhone = p.getPhoneNumber() != null ? p.getPhoneNumber().trim() : "N/A";
+                        parentName = p.getParentName();
+                        parentPhone = p.getPhoneNumber() != null ? p.getPhoneNumber() : "N/A";
                         if (ParentType.father == p.getParentType() || ParentType.guardian == p.getParentType()) {
-                            break;
+                            break; // Include guardian as primary contact if present
                         }
                     }
                 }
@@ -573,7 +633,7 @@ public class TeacherConsoleService {
                 studentDtos.add(new TeacherConsoleStudentRowDto(
                         s.getId(),
                         name,
-                        s.getRollNo() != null ? s.getRollNo() : ("STD-" + classId + "0" + s.getId()),
+                        s.getRollNo(),
                         gender,
                         dob,
                         parentName,
@@ -610,6 +670,17 @@ public class TeacherConsoleService {
             SchoolClass schoolClass = student.getSchoolClass();
             if (schoolClass == null) {
                 throw new TeacherConsoleException(404, "Student class not found");
+            }
+
+            // Verify authorization: current teacher MUST be the class teacher of the student's class
+            List<Teacher> teachers = teacherRepository.findAllByUserIdOrId(user.getId()).stream()
+                    .filter(t -> t.getUser() != null && t.getUser().getId().equals(user.getId()))
+                    .collect(Collectors.toList());
+            List<Long> teacherIds = teachers.stream().map(Teacher::getId).collect(Collectors.toList());
+
+            Teacher classTeacher = schoolClass.getClassTeacher();
+            if (classTeacher == null || !teacherIds.contains(classTeacher.getId())) {
+                throw new TeacherConsoleException(403, "Access Denied: You are not a class teacher. You are not authorized to view the details.");
             }
 
             User sUser = student.getUser();
@@ -668,7 +739,7 @@ public class TeacherConsoleService {
         }
     }
 
-    public ApiResponse getAssessments(String authHeader, Long academicYearId, Long classId, Long subjectId) {
+    public ApiResponse getAssessments(String authHeader, Long academicYearId, Long classId) {
         try {
             User user = verifyTeacherAndGetUser(authHeader);
             List<Teacher> teachers = teacherRepository.findAllByUserIdOrId(user.getId()).stream()
@@ -676,85 +747,185 @@ public class TeacherConsoleService {
                     .collect(Collectors.toList());
             List<Long> teacherIds = teachers.stream().map(Teacher::getId).collect(Collectors.toList());
 
-            List<MapTimetableAssessment> allTimetableAssessments = mapTimetableAssessmentRepository.findAll();
+            List<Assessment> allAssessments = assessmentRepository.findByIsDeletedFalse();
             List<AssessmentRowDto> rows = new ArrayList<>();
 
             int totalScheduled = 0;
             int upcomingExams = 0;
             int completedAssessments = 0;
 
-            for (MapTimetableAssessment mta : allTimetableAssessments) {
-                // 1. Skip deleted
-                if (Boolean.TRUE.equals(mta.getIsDeleted())) continue;
-                if (mta.getAssessment() == null || Boolean.TRUE.equals(mta.getAssessment().getIsDeleted())) continue;
-
-                SchoolClass sc = mta.getSchoolClass();
-                ClassSectionSubject css = mta.getClassSectionSubject();
-                if (sc == null || css == null) continue;
-
-                // 2. Filter by academicYearId
+            for (Assessment assessment : allAssessments) {
+                // 1. Filter by academicYearId
                 if (academicYearId != null) {
-                    if (mta.getAssessment().getAcademicYear() == null || !mta.getAssessment().getAcademicYear().getId().equals(academicYearId)) {
+                    if (assessment.getAcademicYear() == null || !assessment.getAcademicYear().getId().equals(academicYearId)) {
                         continue;
                     }
                 }
 
-                // 3. Filter by classId
-                if (classId != null) {
-                    if (!sc.getId().equals(classId)) {
-                        continue;
+                List<MappedAssessmentClass> macList = mappedAssessmentClassRepository.findByAssessmentId(assessment.getId());
+                
+                // Filter classes mapped to this assessment
+                List<SchoolClass> mappedClasses = new ArrayList<>();
+                for (MappedAssessmentClass mac : macList) {
+                    if (mac.getSchoolClass() != null) {
+                        if (classId != null) {
+                            if (mac.getSchoolClass().getId().equals(classId)) {
+                                mappedClasses.add(mac.getSchoolClass());
+                            }
+                        } else {
+                            mappedClasses.add(mac.getSchoolClass());
+                        }
                     }
                 }
 
-                // 4. Filter by subjectId
-                if (subjectId != null) {
-                    if (css.getSubject() == null || !css.getSubject().getId().equals(subjectId)) {
-                        continue;
-                    }
-                }
-
-                // 5. Authorization Check: must be Class Teacher of the class OR assigned Subject Teacher of the subject
-                boolean isClassTeacher = sc.getClassTeacher() != null && teacherIds.contains(sc.getClassTeacher().getId());
-                boolean isSubjectTeacher = isTeacherAssignedToCss(teacherIds, css);
-
-                if (!isClassTeacher && !isSubjectTeacher) {
+                if (mappedClasses.isEmpty()) {
                     continue;
                 }
 
-                // Calculate Status
-                long now = System.currentTimeMillis();
-                String status = "Active";
-                if (mta.getFromTimestamp() != null && now < mta.getFromTimestamp()) {
-                    status = "Upcoming";
-                    upcomingExams++;
-                } else if (mta.getToTimestamp() != null && now > mta.getToTimestamp()) {
-                    status = "Completed";
-                    completedAssessments++;
-                } else {
-                    status = "Active";
+                for (SchoolClass sc : mappedClasses) {
+                    // Check Class Teacher status
+                    boolean isClassTeacher = sc.getClassTeacher() != null && teacherIds.contains(sc.getClassTeacher().getId());
+
+                    // Check if teacher teaches ANY subject in this class
+                    List<ClassSectionSubject> cssList = getActiveSubjectsForClass(sc.getId());
+                    boolean isSubjectTeacher = false;
+                    for (ClassSectionSubject css : cssList) {
+                        if (isTeacherAssignedToCss(teacherIds, css)) {
+                            isSubjectTeacher = true;
+                            break;
+                        }
+                    }
+
+                    // Authorization check
+                    if (!isClassTeacher && !isSubjectTeacher) {
+                        continue;
+                    }
+
+                    // Get timetable mappings for this assessment and class
+                    List<MapTimetableAssessment> mtaList = mapTimetableAssessmentRepository.findByAssessmentId(assessment.getId()).stream()
+                            .filter(mta -> Boolean.FALSE.equals(mta.getIsDeleted()))
+                            .filter(mta -> mta.getSchoolClass() != null && mta.getSchoolClass().getId().equals(sc.getId()))
+                            .collect(Collectors.toList());
+
+                    List<TimetableSlotDto> timetableSlots = new ArrayList<>();
+                    
+                    if (!mtaList.isEmpty()) {
+                        for (MapTimetableAssessment mta : mtaList) {
+                            String slotId = mta.getId().toString();
+                            String dateStr = "N/A";
+                            String dayStr = "N/A";
+                            String timeSlotStr = "N/A";
+                            String subjectNameStr = mta.getClassSectionSubject() != null 
+                                    && mta.getClassSectionSubject().getSubject() != null 
+                                    ? mta.getClassSectionSubject().getSubject().getSubjectName() : "N/A";
+                            Integer maxMarks = assessment.getMaxMarks();
+                            
+                            if (mta.getFromTimestamp() != null) {
+                                LocalDate fromDate = java.time.Instant.ofEpochMilli(mta.getFromTimestamp())
+                                        .atZone(java.time.ZoneId.systemDefault()).toLocalDate();
+                                dateStr = fromDate.toString();
+                                dayStr = fromDate.getDayOfWeek().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH);
+                                
+                                if (mta.getToTimestamp() != null) {
+                                    java.time.LocalTime fromTime = java.time.Instant.ofEpochMilli(mta.getFromTimestamp())
+                                            .atZone(java.time.ZoneId.systemDefault()).toLocalTime();
+                                    java.time.LocalTime toTime = java.time.Instant.ofEpochMilli(mta.getToTimestamp())
+                                            .atZone(java.time.ZoneId.systemDefault()).toLocalTime();
+                                    java.time.format.DateTimeFormatter timeFormatter = java.time.format.DateTimeFormatter.ofPattern("hh:mm a", java.util.Locale.ENGLISH);
+                                    timeSlotStr = fromTime.format(timeFormatter) + " - " + toTime.format(timeFormatter);
+                                }
+                            }
+                            
+                            timetableSlots.add(new TimetableSlotDto(
+                                    slotId,
+                                    dateStr,
+                                    dayStr,
+                                    timeSlotStr,
+                                    subjectNameStr,
+                                    maxMarks,
+                                    "Room 101"
+                            ));
+                        }
+                    }
+
+                    // Calculate overall assessment Status
+                    long now = System.currentTimeMillis();
+                    String status = "Active";
+                    
+                    Long minFrom = null;
+                    Long maxTo = null;
+                    for (MapTimetableAssessment mta : mtaList) {
+                        if (mta.getFromTimestamp() != null) {
+                            if (minFrom == null || mta.getFromTimestamp() < minFrom) {
+                                minFrom = mta.getFromTimestamp();
+                            }
+                        }
+                        if (mta.getToTimestamp() != null) {
+                            if (maxTo == null || mta.getToTimestamp() > maxTo) {
+                                maxTo = mta.getToTimestamp();
+                            }
+                        }
+                    }
+                    
+                    if (minFrom != null && now < minFrom) {
+                        status = "Upcoming";
+                        upcomingExams++;
+                    } else if (maxTo != null && now > maxTo) {
+                        status = "Completed";
+                        completedAssessments++;
+                    } else {
+                        LocalDate today = LocalDate.now();
+                        if (assessment.getStartDate() != null && today.isBefore(assessment.getStartDate())) {
+                            status = "Upcoming";
+                            upcomingExams++;
+                        } else if (assessment.getEndDate() != null && today.isAfter(assessment.getEndDate())) {
+                            status = "Completed";
+                            completedAssessments++;
+                        } else {
+                            status = "Active";
+                        }
+                    }
+                    totalScheduled++;
+
+                    String title = assessment.getAssessmentName();
+                    String ayName = formatAcademicYear(assessment.getAcademicYear());
+                    String className = sc.getName();
+                    
+                    String subjectName = "Multiple Subjects";
+                    if (!timetableSlots.isEmpty()) {
+                        subjectName = timetableSlots.stream()
+                                .map(TimetableSlotDto::getSubject)
+                                .distinct()
+                                .collect(Collectors.joining(", "));
+                    } else {
+                        subjectName = "N/A";
+                    }
+                    
+                    String scheduleDate = "N/A";
+                    if (minFrom != null && maxTo != null) {
+                        scheduleDate = formatTimestampRange(minFrom, maxTo);
+                    } else if (assessment.getStartDate() != null && assessment.getEndDate() != null) {
+                        scheduleDate = assessment.getStartDate().toString() + " to " + assessment.getEndDate().toString();
+                    } else if (assessment.getStartDate() != null) {
+                        scheduleDate = assessment.getStartDate().toString();
+                    }
+                    
+                    Integer maxMarks = assessment.getMaxMarks();
+
+                    rows.add(new AssessmentRowDto(
+                            assessment.getId(),
+                            title,
+                            ayName,
+                            className,
+                            subjectName,
+                            scheduleDate,
+                            maxMarks,
+                            status,
+                            timetableSlots
+                    ));
                 }
-                totalScheduled++;
-
-                String title = mta.getAssessment().getAssessmentName();
-                String ayName = formatAcademicYear(mta.getAssessment().getAcademicYear());
-                String className = sc.getName();
-                String subjectName = css.getSubject() != null ? css.getSubject().getSubjectName() : "N/A";
-                String scheduleDate = formatTimestampRange(mta.getFromTimestamp(), mta.getToTimestamp());
-                Integer maxMarks = mta.getAssessment().getMaxMarks();
-
-                rows.add(new AssessmentRowDto(
-                        mta.getId(),
-                        title,
-                        ayName,
-                        className,
-                        subjectName,
-                        scheduleDate,
-                        maxMarks,
-                        status
-                ));
             }
 
-            // Return response DTO
             TeacherConsoleAssessmentListResponseDto responseDto = new TeacherConsoleAssessmentListResponseDto(
                     totalScheduled,
                     upcomingExams,
@@ -987,6 +1158,10 @@ public class TeacherConsoleService {
 
     public ApiResponse getAssignments(String authHeader, Long academicYearId, Long classId, Long subjectId, String status) {
         try {
+            if (academicYearId == null) {
+                throw new TeacherConsoleException(400, "Academic year ID is compulsory.");
+            }
+
             User user = verifyTeacherAndGetUser(authHeader);
             List<AssignmentResponseDto> dtos = new ArrayList<>();
             int activeCount = 0;
@@ -1042,14 +1217,12 @@ public class TeacherConsoleService {
                             percentage,
                             assignmentStatus
                     );
-                    AcademicYear ay = a.getAcademicYear() != null ? a.getAcademicYear() : (sc != null ? sc.getAcademicYear() : null);
                     dto.setTeacherId(a.getTeacher() != null ? a.getTeacher().getId() : null);
                     dto.setSchoolClassId(sc.getId());
                     dto.setSubjectId(subject.getId());
                     dto.setIsAccepting(a.getIsAccepting());
                     dto.setIsEditable(true);
-                    dto.setAcademicYearId(ay != null ? ay.getId() : null);
-                    dto.setAcademicYear(ay != null ? formatAcademicYear(ay) : "2026 - 2027");
+                    dto.setAcademicYearId(a.getAcademicYear() != null ? a.getAcademicYear().getId() : null);
 
                     dtos.add(dto);
                 }
@@ -1058,10 +1231,6 @@ public class TeacherConsoleService {
                         .filter(t -> t.getUser() != null && t.getUser().getId().equals(user.getId()))
                         .collect(Collectors.toList());
                 List<Long> teacherIds = teachers.stream().map(Teacher::getId).collect(Collectors.toList());
-                Set<Long> teacherAcademicYearIds = teachers.stream()
-                        .map(t -> t.getAcademicYear() != null ? t.getAcademicYear().getId() : null)
-                        .filter(Objects::nonNull)
-                        .collect(Collectors.toSet());
 
                 List<Assignment> assignments = assignmentRepository.findByFilters(academicYearId, classId, subjectId, null);
 
@@ -1069,15 +1238,6 @@ public class TeacherConsoleService {
                     SchoolClass sc = a.getSchoolClass();
                     Subject subject = a.getSubject();
                     if (sc == null || subject == null) continue;
-
-                    AcademicYear ay = a.getAcademicYear() != null ? a.getAcademicYear() : (sc != null ? sc.getAcademicYear() : null);
-
-                    // Strictly filter by Academic Year: Only allow assignments belonging to academic years this teacher is mapped to
-                    if (ay != null && !teacherAcademicYearIds.isEmpty()) {
-                        if (!teacherAcademicYearIds.contains(ay.getId())) {
-                            continue; // Skip assignment from an unmapped academic year
-                        }
-                    }
 
                     // Authorization check: must be Class Teacher of the class, OR teach this subject in this class, OR be the creator
                     boolean isClassTeacher = sc.getClassTeacher() != null && teacherIds.contains(sc.getClassTeacher().getId());
@@ -1150,8 +1310,7 @@ public class TeacherConsoleService {
                     dto.setSubjectId(subject.getId());
                     dto.setIsAccepting(a.getIsAccepting());
                     dto.setIsEditable(isEditable);
-                    dto.setAcademicYearId(ay != null ? ay.getId() : null);
-                    dto.setAcademicYear(ay != null ? formatAcademicYear(ay) : "2026 - 2027");
+                    dto.setAcademicYearId(a.getAcademicYear() != null ? a.getAcademicYear().getId() : null);
 
                     dtos.add(dto);
                 }
@@ -1201,15 +1360,7 @@ public class TeacherConsoleService {
             Teacher creator = null;
 
             if (user.getRole() == Role.Admin) {
-                if (request.getTeacherSubjectMappingId() != null) {
-                    Optional<TeacherSubjectMapping> tsmOpt = teacherSubjectMappingRepository.findById(request.getTeacherSubjectMappingId());
-                    if (tsmOpt.isPresent() && tsmOpt.get().getTeacher() != null) {
-                        creator = tsmOpt.get().getTeacher();
-                    }
-                }
-                if (creator == null) {
-                    creator = css.getTeacher();
-                }
+                creator = css.getTeacher();
                 if (creator == null) {
                     List<TeacherSubjectMapping> mappings = teacherSubjectMappingRepository.findAll().stream()
                             .filter(m -> m.getClassSectionSubject() != null && m.getClassSectionSubject().getId().equals(css.getId()))

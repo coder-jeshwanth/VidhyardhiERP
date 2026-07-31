@@ -59,6 +59,21 @@ export interface StudentMarksEntry {
   grade?: string
 }
 
+const calculateDynamicGrade = (obtained: number | '' | null | undefined, max: number): string => {
+  if (obtained === '' || obtained === null || obtained === undefined || isNaN(Number(obtained))) {
+    return '-'
+  }
+  const obt = Number(obtained)
+  const pct = max > 0 ? (obt / max) * 100 : 0
+  if (pct >= 90) return 'A+'
+  if (pct >= 80) return 'A'
+  if (pct >= 70) return 'B+'
+  if (pct >= 60) return 'B'
+  if (pct >= 50) return 'C'
+  if (pct >= 35) return 'D'
+  return 'F'
+}
+
 const getGradeBadgeStyle = (grade?: string) => {
   if (!grade || grade === '-') {
     return { background: '#f1f5f9', color: '#64748b', border: '1px solid #cbd5e1' }
@@ -737,15 +752,24 @@ export default function Marks() {
                           {maxMarks}
                         </td>
                         <td style={{ textAlign: 'center' }}>
-                          <span style={{
-                            padding: '4px 12px',
-                            borderRadius: '12px',
-                            fontSize: '12px',
-                            fontWeight: 700,
-                            ...getGradeBadgeStyle(student.grade)
-                          }}>
-                            {student.grade || '-'}
-                          </span>
+                          {(() => {
+                            const computedGrade = calculateDynamicGrade(currentVal, maxMarks)
+                            const displayGrade = (isEditingAll || isEditing)
+                              ? computedGrade
+                              : ((student.grade && student.grade !== '-') ? student.grade : computedGrade)
+
+                            return (
+                              <span style={{
+                                padding: '4px 12px',
+                                borderRadius: '12px',
+                                fontSize: '12px',
+                                fontWeight: 700,
+                                ...getGradeBadgeStyle(displayGrade)
+                              }}>
+                                {displayGrade}
+                              </span>
+                            )
+                          })()}
                         </td>
                         <td style={{ textAlign: 'center' }}>
                           {currentVal !== '' && currentVal !== null && !isNaN(Number(currentVal)) ? (() => {

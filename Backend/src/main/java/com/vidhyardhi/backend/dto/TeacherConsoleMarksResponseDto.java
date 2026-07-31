@@ -20,6 +20,7 @@ public class TeacherConsoleMarksResponseDto {
     private boolean isEditable;
 
     private List<StudentMarkRowDto> students;
+    private List<GradeResponseDto> grades;
 
     public TeacherConsoleMarksResponseDto() {}
 
@@ -30,6 +31,16 @@ public class TeacherConsoleMarksResponseDto {
         this.maxMarks = maxMarks;
         this.isEditable = isEditable;
         this.students = students;
+    }
+
+    public TeacherConsoleMarksResponseDto(int totalStudents, String evaluatedStudents, String classAverageScore, Integer maxMarks, boolean isEditable, List<StudentMarkRowDto> students, List<GradeResponseDto> grades) {
+        this.totalStudents = totalStudents;
+        this.evaluatedStudents = evaluatedStudents;
+        this.classAverageScore = classAverageScore;
+        this.maxMarks = maxMarks;
+        this.isEditable = isEditable;
+        this.students = students;
+        this.grades = grades;
     }
 
     public int getTotalStudents() { return totalStudents; }
@@ -49,4 +60,7 @@ public class TeacherConsoleMarksResponseDto {
 
     public List<StudentMarkRowDto> getStudents() { return students; }
     public void setStudents(List<StudentMarkRowDto> students) { this.students = students; }
+
+    public List<GradeResponseDto> getGrades() { return grades; }
+    public void setGrades(List<GradeResponseDto> grades) { this.grades = grades; }
 }

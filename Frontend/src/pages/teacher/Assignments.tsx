@@ -24,10 +24,10 @@ import {
 } from '../../utils/classesAndSubjects'
 import { 
   getAssignmentsResponse,
-  createAssignment, 
-  updateAssignmentApi, 
-  toggleAssignmentAcceptingApi, 
-  deleteAssignment
+  createTeacherAssignment, 
+  updateTeacherAssignment, 
+  toggleTeacherAssignmentAccepting, 
+  deleteTeacherAssignment
 } from '../../utils/assignment'
 
 import { getUserName } from '../../utils/apiService'
@@ -407,7 +407,7 @@ export default function Assignments() {
     e.stopPropagation()
     const nextAccepting = !assignment.is_accepting
     try {
-      await toggleAssignmentAcceptingApi(assignment.id, nextAccepting)
+      await toggleTeacherAssignmentAccepting(assignment.id, nextAccepting)
     } catch (err) {
       console.warn('API toggle failed, updating local state:', err)
     }
@@ -447,13 +447,13 @@ export default function Assignments() {
 
     try {
       if (editingAssignment) {
-        await updateAssignmentApi(editingAssignment.id, {
+        await updateTeacherAssignment(editingAssignment.id, {
           title: formTitle.trim(),
           due_date: formDueDate,
           is_accepting: formIsAccepting
         })
       } else {
-        await createAssignment({
+        await createTeacherAssignment({
           title: formTitle.trim(),
           academic_year_id: Number(formAcademicYearId),
           teacher_subject_mapping_id: selSubject?.teacher_subject_mapping_id || selSubject?.class_section_subject_id || Number(formSubjectId),
@@ -475,7 +475,7 @@ export default function Assignments() {
   const confirmDeleteAssignment = async () => {
     if (deletingAssignment) {
       try {
-        await deleteAssignment(deletingAssignment.id)
+        await deleteTeacherAssignment(deletingAssignment.id)
       } catch (err) {
         console.warn('Backend delete failed, removing locally:', err)
       }

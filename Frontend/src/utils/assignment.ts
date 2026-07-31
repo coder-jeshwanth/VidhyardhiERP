@@ -282,6 +282,43 @@ export const createTeacherAssignment = async (payload: CreateAdminAssignmentPayl
   return data.data || data;
 };
 
+export const updateTeacherAssignment = async (id: number | string, payload: UpdateAdminAssignmentPayload): Promise<any> => {
+  const response = await authenticatedFetch(TEACHER_API_CONFIG.ASSIGNMENTS.UPDATE(id), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      title: payload.title,
+      due_date: payload.due_date,
+      dueDate: payload.due_date,
+      is_accepting: payload.is_accepting,
+      isAccepting: payload.is_accepting,
+      status: payload.status,
+      teacher_id: payload.teacher_id,
+      teacherId: payload.teacher_id
+    }),
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to update teacher assignment');
+  }
+  return data.data || data;
+};
+
+export const deleteTeacherAssignment = async (id: number | string): Promise<any> => {
+  const response = await authenticatedFetch(TEACHER_API_CONFIG.ASSIGNMENTS.DELETE(id), {
+    method: 'DELETE'
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to delete teacher assignment');
+  }
+  return data.data || data;
+};
+
+export const toggleTeacherAssignmentAccepting = async (id: number | string, isAccepting?: boolean): Promise<any> => {
+  return updateTeacherAssignment(id, { is_accepting: isAccepting ?? true });
+};
+
 // Aliases for compatibility
 export const getAssignments = getAdminAssignments;
 export const createAssignment = createAdminAssignment;

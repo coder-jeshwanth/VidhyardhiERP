@@ -282,6 +282,12 @@ export default function ManageAttendance() {
       alert('Please select a subject first.')
       return
     }
+    if (periodsList.length === 0) {
+      setAllStudentsList([])
+      setHistoryLoading(false)
+      setHasLoadedRecord(true)
+      return
+    }
     const targetPeriodId = periodIdParam !== undefined ? periodIdParam : selectedPeriodId
 
     setHistoryLoading(true)
@@ -385,14 +391,16 @@ export default function ManageAttendance() {
   const currentClassPresent = currentStudentsList.filter(s => s.status === 'Present').length
   const currentClassAbsent = currentClassTotal - currentClassPresent
 
-  const kpiTotal = activeTab === 'overview' ? totalSchoolStudents : currentClassTotal
-  const kpiPresent = activeTab === 'overview' ? totalSchoolPresent : currentClassPresent
-  const kpiAbsent = activeTab === 'overview' ? totalSchoolAbsent : currentClassAbsent
-  const kpiPercentage = activeTab === 'overview'
-    ? schoolPercentage
-    : (currentClassTotal > 0 ? Math.round((currentClassPresent / currentClassTotal) * 100) : 0)
+  const isNoPeriodScheduled = activeTab === 'record' && periodsList.length === 0 && !!selectedSubjectId && !!selectedDate
 
-  const kpiSubtext = activeTab === 'overview' ? 'All Standards Combined' : `${selectedClassName} Record`
+  const kpiTotal = isNoPeriodScheduled ? 0 : (activeTab === 'overview' ? totalSchoolStudents : currentClassTotal)
+  const kpiPresent = isNoPeriodScheduled ? 0 : (activeTab === 'overview' ? totalSchoolPresent : currentClassPresent)
+  const kpiAbsent = isNoPeriodScheduled ? 0 : (activeTab === 'overview' ? totalSchoolAbsent : currentClassAbsent)
+  const kpiPercentage = isNoPeriodScheduled ? 0 : (activeTab === 'overview'
+    ? schoolPercentage
+    : (currentClassTotal > 0 ? Math.round((currentClassPresent / currentClassTotal) * 100) : 0))
+
+  const kpiSubtext = isNoPeriodScheduled ? 'No Scheduled Period' : (activeTab === 'overview' ? 'All Standards Combined' : `${selectedClassName} Record`)
 
   // Handle clicking a class row in School Overview
   const handleRowClick = (classId: number) => {
@@ -562,7 +570,9 @@ export default function ManageAttendance() {
           <div className="stat-info">
             <span className="stat-label">Present</span>
             <span className="stat-value">{kpiPresent}</span>
-            <span className="stat-subtext" style={{ fontSize: '11.5px', color: '#16a34a', marginTop: '2px' }}>{kpiPercentage}% Attendance</span>
+            <span className="stat-subtext" style={{ fontSize: '11.5px', color: isNoPeriodScheduled ? '#64748b' : '#16a34a', marginTop: '2px' }}>
+              {isNoPeriodScheduled ? 'No Periods Scheduled' : `${kpiPercentage}% Attendance`}
+            </span>
           </div>
         </div>
         <div className="stat-card danger">
@@ -570,7 +580,9 @@ export default function ManageAttendance() {
           <div className="stat-info">
             <span className="stat-label">Absent</span>
             <span className="stat-value">{kpiAbsent}</span>
-            <span className="stat-subtext" style={{ fontSize: '11.5px', color: '#dc2626', marginTop: '2px' }}>Requires Attention</span>
+            <span className="stat-subtext" style={{ fontSize: '11.5px', color: isNoPeriodScheduled ? '#64748b' : '#dc2626', marginTop: '2px' }}>
+              {isNoPeriodScheduled ? 'No Attendance Recorded' : (kpiAbsent > 0 ? 'Requires Attention' : 'All Present')}
+            </span>
           </div>
         </div>
       </div>
@@ -765,20 +777,28 @@ export default function ManageAttendance() {
             </button>
           </div>
 
-          {/* Warning: subject not scheduled on selected day */}
-          {periodsList.length === 0 && !!selectedSubjectId && !!selectedDate && (
-            <div style={{
-              display: 'flex', alignItems: 'center', gap: '10px',
-              padding: '12px 18px', marginBottom: '16px',
-              background: '#fff7ed', border: '1px solid #fed7aa',
-              borderRadius: '10px', color: '#c2410c', fontSize: '13.5px', fontWeight: 500
-            }}>
-              <span style={{ fontSize: '18px' }}>⚠️</span>
-              No periods scheduled for the selected subject on this day. Please check the timetable or select a different date.
-            </div>
-          )}
+          {/* Warning & Empty state: subject not scheduled on selected day */}
+          {periodsList.length === 0 && !!selectedSubjectId && !!selectedDate ? (
+            <>
+              <div style={{
+                display: 'flex', alignItems: 'center', gap: '10px',
+                padding: '12px 18px', marginBottom: '16px',
+                background: '#fff7ed', border: '1px solid #fed7aa',
+                borderRadius: '10px', color: '#c2410c', fontSize: '13.5px', fontWeight: 500
+              }}>
+                <span style={{ fontSize: '18px' }}>⚠️</span>
+                No periods scheduled for the selected subject on this day. Please check the timetable or select a different date.
+              </div>
 
-          {!hasLoadedRecord ? (
+              <div style={{ textAlign: 'center', padding: '56px 24px', background: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+                <Clock size={36} style={{ color: '#c2410c', marginBottom: '12px', opacity: 0.8 }} />
+                <h3 style={{ margin: '0 0 8px 0', fontSize: '16px', color: '#1e293b' }}>No Attendance Information Available</h3>
+                <p style={{ margin: 0, fontSize: '13.5px', color: '#64748b' }}>
+                  No timetable periods are scheduled for this subject on <strong>{selectedDate}</strong>.
+                </p>
+              </div>
+            </>
+          ) : !hasLoadedRecord ? (
             <div style={{ textAlign: 'center', padding: '56px 24px', background: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
               <Clock size={36} style={{ color: '#5F3568', marginBottom: '12px', opacity: 0.8 }} />
               <h3 style={{ margin: '0 0 8px 0', fontSize: '16px', color: '#1e293b' }}>Detailed Student Attendance Record</h3>

@@ -1,4 +1,4 @@
-/* Professional Administrative Dashboard Styles */
+/* Modern Administrative Dashboard Styles (Purple, Orange, Green Theme) */
 
 .admin-dashboard-container {
   display: flex;
@@ -17,7 +17,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 20px;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.02);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02);
 }
 
 .header-greeting-area {
@@ -70,7 +70,7 @@
   color: #475569;
 }
 
-/* ── Primary KPI Glassmorphic Cards ────────────────────────────────────── */
+/* ── Primary KPI Cards ────────────────────────────────────── */
 .dashboard-kpi-grid-container {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -85,14 +85,14 @@
 
 .kpi-glass-card {
   background: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1.5px solid transparent;
   border-radius: 16px;
-  padding: 24px;
+  padding: 22px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 20px;
+  gap: 16px;
   transition: all 0.2s ease;
   position: relative;
   overflow: hidden;
@@ -100,6 +100,7 @@
 
 .kpi-glass-card:hover {
   transform: translateY(-3px);
+  border-color: #cbd5e1;
   box-shadow: 0 10px 20px rgba(0, 0, 0, 0.06);
 }
 
@@ -110,9 +111,9 @@
   height: 4px; width: 100%;
 }
 
-.kpi-purple::before  { background: #5F3568; }
-.kpi-blue::before    { background: #3b82f6; }
-.kpi-emerald::before { background: #10b981; }
+.kpi-purple::before { background: #5F3568; }
+.kpi-orange::before { background: #f97316; }
+.kpi-green::before  { background: #10b981; }
 
 .kpi-top-row {
   display: flex;
@@ -145,35 +146,50 @@
 .kpi-icon-circle-new {
   width: 48px;
   height: 48px;
-  border-radius: 50%;
+  border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
 }
 
-.kpi-purple .kpi-icon-circle-new { background-color: #f3e8ff; color: #5F3568; }
-.kpi-blue .kpi-icon-circle-new   { background-color: #eff6ff; color: #1d4ed8; }
-.kpi-emerald .kpi-icon-circle-new { background-color: #ecfdf5; color: #047857; }
+.kpi-icon-circle-new.bg-purple { background-color: #f3e8ff; color: #5F3568; }
+.kpi-icon-circle-new.bg-orange { background-color: #ffedd5; color: #ea580c; }
+.kpi-icon-circle-new.bg-green  { background-color: #d1fae5; color: #059669; }
 
-/* Segment Split Progress Track */
-.kpi-bar-visualization {
+.kpi-split-bar-section {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid #f1f5f9;
 }
 
-.kpi-bar-labels {
+.kpi-bottom-metrics {
   display: flex;
   justify-content: space-between;
-  font-size: 12px;
+}
+
+.mini-metric-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mini-label {
+  font-size: 11px;
+  color: #64748b;
   font-weight: 600;
-  color: #475569;
+}
+
+.mini-val {
+  font-size: 13px;
+  font-weight: 700;
 }
 
 .kpi-split-track {
   width: 100%;
-  height: 8px;
+  height: 7px;
   background-color: #f1f5f9;
   border-radius: 10px;
   overflow: hidden;
@@ -184,14 +200,9 @@
   height: 100%;
 }
 
-.kpi-purple .fill-boys  { background-color: #8b5cf6; }
-.kpi-purple .fill-girls { background-color: #ec4899; }
-
-.kpi-blue .fill-male    { background-color: #3b82f6; }
-.kpi-blue .fill-female  { background-color: #f43f5e; }
-
-.kpi-emerald .fill-male   { background-color: #10b981; }
-.kpi-emerald .fill-female { background-color: #f59e0b; }
+.purple-text { color: #5F3568; }
+.orange-text { color: #ea580c; }
+.green-text  { color: #16a34a; }
 
 /* ── Content Layout Sections (2 Columns) ────────────────────────────────── */
 .dashboard-sections-layout {
@@ -214,7 +225,7 @@
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
 }
 
 .panel-header-section {
@@ -244,7 +255,8 @@
 }
 
 .panel-header-icon-box.bg-purple-soft { background-color: #f3e8ff; color: #5F3568; }
-.panel-header-icon-box.bg-blue-soft   { background-color: #eff6ff; color: #1d4ed8; }
+.panel-header-icon-box.bg-orange-soft { background-color: #ffedd5; color: #ea580c; }
+.panel-header-icon-box.bg-green-soft  { background-color: #d1fae5; color: #059669; }
 
 .panel-title-text {
   font-size: 16.5px;
@@ -259,134 +271,117 @@
   margin: 2px 0 0 0;
 }
 
-/* Datepicker range controls */
-.panel-date-picker-bar {
+/* Legend Pills */
+.chart-legend-pills {
   display: flex;
   align-items: center;
-  gap: 6px;
-  background-color: #f8fafc;
-  border: 1px solid #cbd5e1;
-  padding: 4px 8px;
-  border-radius: 10px;
-}
-
-.date-picker-group {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.date-label-tag {
-  font-size: 11px;
-  font-weight: 700;
-  color: #475569;
-  text-transform: uppercase;
-}
-
-.custom-date-picker-input {
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  padding: 4px 8px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #1e293b;
-  outline: none;
-  background: #ffffff;
-  cursor: pointer;
-  height: 28px;
-}
-
-.date-arrow-sep {
-  color: #94a3b8;
-  display: flex;
-  align-items: center;
-}
-
-/* Attendance Metric cards */
-.att-kpi-detail-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
   gap: 12px;
 }
 
-.att-kpi-sub-card {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 16px;
+.legend-pill {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.att-kpi-sub-card.border-left-grey  { border-left: 4px solid #94a3b8; }
-.att-kpi-sub-card.border-left-green { border-left: 4px solid #10b981; }
-.att-kpi-sub-card.border-left-red   { border-left: 4px solid #ef4444; }
-
-.att-card-header {
-  display: flex;
-  justify-content: space-between;
   align-items: center;
-}
-
-.att-tag {
+  gap: 6px;
   font-size: 12px;
   font-weight: 600;
   color: #475569;
 }
 
-.att-tag.text-green { color: #16a34a; }
-.att-tag.text-red   { color: #dc2626; }
-
-.att-count-label {
-  font-size: 22px;
-  font-weight: 800;
-  color: #0f172a;
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
 }
 
-.att-count-label.text-green-bold { color: #15803d; }
-.att-count-label.text-red-bold   { color: #b91c1c; }
+.bg-purple { background-color: #5F3568; }
+.bg-orange { background-color: #f97316; }
+.bg-green  { background-color: #10b981; }
 
-.att-footer-note {
-  font-size: 11.5px;
-  color: #64748b;
-  font-weight: 500;
+/* ── SVG Charts Container ────────────────────────────────────────────────── */
+.svg-chart-container, .bar-chart-container {
+  width: 100%;
+  height: 200px;
+  position: relative;
 }
 
-/* Compliance Meter */
-.attendance-compliance-meter {
+.dashboard-svg-chart {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* ── Donut Chart Styling ────────────────────────────────────────────────── */
+.donut-chart-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 10px 0;
+}
+
+@media (max-width: 600px) {
+  .donut-chart-wrapper {
+    flex-direction: column;
+  }
+}
+
+.donut-visual-box {
+  width: 160px;
+  height: 160px;
+  flex-shrink: 0;
+}
+
+.donut-svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.donut-legend-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 14px;
+  flex-grow: 1;
 }
 
-.meter-label-row {
+.donut-legend-item {
   display: flex;
-  justify-content: space-between;
-  font-size: 13px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  background: #f8fafc;
+  border: 1px solid #f1f5f9;
+  border-radius: 10px;
+}
+
+.legend-icon-badge {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #ffffff;
+}
+
+.legend-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.legend-title {
+  font-size: 12px;
   font-weight: 600;
-  color: #1e293b;
+  color: #475569;
 }
 
-.meter-percentage.text-green {
-  color: #10b981;
+.legend-val {
+  font-size: 13px;
+  font-weight: 700;
 }
 
-.meter-progress-track {
-  width: 100%;
-  height: 8px;
-  background-color: #fecaca;
-  border-radius: 10px;
-  overflow: hidden;
-}
-
-.meter-progress-fill.bg-green {
-  height: 100%;
-  background-color: #10b981;
-  border-radius: 10px;
-}
-
-/* Assessment Lifecycle Grid */
+/* ── Assessment Lifecycle Cards & Banners ───────────────────────────────── */
 .panel-status-pill {
   font-size: 12px;
   font-weight: 700;
@@ -394,71 +389,105 @@
   border-radius: 20px;
 }
 
-.panel-status-pill.bg-blue {
-  background-color: #eff6ff;
-  color: #1d4ed8;
+.panel-status-pill.bg-purple-pill {
+  background-color: #f3e8ff;
+  color: #5F3568;
 }
 
-.asm-lifecycle-row {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+/* Redesigned Assessment Visual Section */
+.assessment-visual-grid {
+  display: flex;
+  align-items: center;
+  gap: 20px;
 }
 
-.lifecycle-card {
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 16px;
+@media (max-width: 600px) {
+  .assessment-visual-grid {
+    flex-direction: column;
+  }
+}
+
+.assessment-gauge-box {
+  width: 150px;
+  height: 110px;
+  flex-shrink: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.assessment-gauge-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.assessment-bars-column {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
+  flex-grow: 1;
 }
 
-.lifecycle-card.border-bottom-green  { border-bottom: 4px solid #10b981; }
-.lifecycle-card.border-bottom-orange { border-bottom: 4px solid #f59e0b; }
-.lifecycle-card.border-bottom-blue   { border-bottom: 4px solid #3b82f6; }
+.asm-bar-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
 
-.lifecycle-header {
+.asm-bar-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12.5px;
+}
+
+.asm-bar-name {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
   font-weight: 600;
-  color: #475569;
+  color: #334155;
 }
 
-.badge-bullet {
-  width: 8px; height: 8px;
-  border-radius: 50%;
+.asm-bar-val {
+  font-weight: 700;
+  font-size: 12px;
 }
 
-.badge-bullet.bg-green  { background-color: #10b981; }
-.badge-bullet.bg-orange { background-color: #f59e0b; }
-.badge-bullet.bg-blue   { background-color: #3b82f6; }
-
-.lifecycle-value {
-  font-size: 24px;
-  font-weight: 800;
-  color: #0f172a;
+.asm-progress-track {
+  width: 100%;
+  height: 7px;
+  background-color: #f1f5f9;
+  border-radius: 10px;
+  overflow: hidden;
 }
 
-/* Marks Pending Banner */
+.asm-progress-fill {
+  height: 100%;
+  border-radius: 10px;
+}
+
+.asm-bar-sub {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+/* Pending Marks Banner */
 .focus-pending-marks-banner {
-  background-color: #fffbeb;
-  border: 1.5px dashed #f59e0b;
+  background-color: #fff7ed;
+  border: 1.5px dashed #ea580c;
   border-radius: 14px;
-  padding: 20px;
+  padding: 18px;
   display: flex;
   align-items: flex-start;
-  gap: 16px;
+  gap: 14px;
 }
 
 .pending-banner-icon-area {
-  width: 44px; height: 44px;
+  width: 42px; height: 42px;
   border-radius: 50%;
-  background: #fef3c7;
-  color: #d97706;
+  background: #ffedd5;
+  color: #ea580c;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -468,27 +497,27 @@
 .pending-banner-details {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
 }
 
 .banner-tag-label {
   font-size: 11px;
   font-weight: 700;
-  color: #b45309;
+  color: #ea580c;
   text-transform: uppercase;
   letter-spacing: 0.6px;
 }
 
 .banner-value-text {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 800;
-  color: #78350f;
+  color: #9a3412;
   margin: 0;
 }
 
 .banner-desc-text {
   font-size: 12.5px;
-  color: #b45309;
+  color: #c2410c;
   margin: 0;
   line-height: 1.4;
 }

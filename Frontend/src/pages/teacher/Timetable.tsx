@@ -205,6 +205,90 @@ export default function Timetable() {
     return nameA.localeCompare(nameB)
   })
 
+  // Deduplicate and filter out empty period rows (rows where all days Mon-Sat have no assigned slots)
+  const filteredPeriodsList = (() => {
+    const periodMap = new Map<string, TeacherTimetablePeriod>()
+
+    periodsList.forEach((period) => {
+      const pName = (period.period_name || period.periodName || '').toLowerCase().trim()
+      const pTime = (period.time_label || period.timeLabel || '').toLowerCase().trim()
+      const key = period.period_id ? String(period.period_id) : `${pName}_${pTime}`
+
+      if (!periodMap.has(key)) {
+        periodMap.set(key, period)
+      } else {
+        const existing = periodMap.get(key)!
+        if (period.days) {
+          const mergedDays = { ...(existing.days || {}) }
+          Object.keys(period.days).forEach((dayKey) => {
+            const cell = period.days![dayKey]
+            if (cell && !mergedDays[dayKey]) {
+              mergedDays[dayKey] = cell
+            }
+          })
+          periodMap.set(key, { ...existing, days: mergedDays })
+        }
+      }
+    })
+
+    const uniquePeriods = Array.from(periodMap.values())
+
+    // Check if there is at least one real assigned subject class slot in the entire timetable
+    const hasAnyRealClassesInSchedule = uniquePeriods.some((period) => {
+      if (!period.days) return false
+      return dayColumns.some((col) => {
+        const cell = period.days ? period.days[col.key] : null
+        if (!cell) return false
+        if (cell.is_break || cell.isBreak) return false
+        const sub = cell.subject_name || cell.subjectName
+        const cls = cell.class_name || cell.className
+        return Boolean(sub || cls)
+      })
+    })
+
+    // If NO real subject classes are assigned in this timetable, hide all rows and trigger empty state
+    if (!hasAnyRealClassesInSchedule) {
+      return []
+    }
+
+    // Helper to check if a break is a genuine named break (e.g. "Lunch Break", "Interval", "Recess")
+    const isGenuineBreak = (name?: string, label?: string) => {
+      const text = `${name || ''} ${label || ''}`.toLowerCase().trim()
+      if (!text) return false
+      if (text.includes('lunch') || text.includes('recess') || text.includes('tea') || text.includes('interval')) {
+        return true
+      }
+      if (text.includes('break') && !text.match(/period\s*\d+/i)) {
+        return true
+      }
+      return false
+    }
+
+    // Filter to keep only periods with real assigned classes (or genuine named break periods like Lunch Break)
+    return uniquePeriods.filter((period) => {
+      const pName = period.period_name || period.periodName || ''
+
+      const hasClassInRow = dayColumns.some((col) => {
+        const cell = period.days ? period.days[col.key] : null
+        if (!cell) return false
+        if (cell.is_break || cell.isBreak) return false
+        const sub = cell.subject_name || cell.subjectName
+        const cls = cell.class_name || cell.className
+        return Boolean(sub || cls)
+      })
+
+      if (hasClassInRow) return true
+
+      // If it's marked as break, keep ONLY if it is a genuine named break (e.g., Lunch Break)
+      const isBreakFlag = Boolean(period.is_break || period.isBreak)
+      if (isBreakFlag && isGenuineBreak(pName)) {
+        return true
+      }
+
+      return false
+    })
+  })()
+
   return (
     <div className="manage-users-container teacher-timetable-page">
       {/* SECTION SELECTOR MODE TABS: My Teacher Timetable vs Class Timetable */}
@@ -276,45 +360,45 @@ export default function Timetable() {
         </div>
       )}
 
-      {/* 3 TOP KPI SUMMARY CARDS */}
-      <div className="stats-cards-container" style={{ marginBottom: '14px' }}>
-        <div className="stat-card" style={{ background: '#ffffff', padding: '18px 22px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 2px 4px rgba(0,0,0,0.02)', display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(95, 53, 104, 0.1)', color: '#5F3568', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <Layers size={22} />
+      {/* 3 TOP KPI SUMMARY CARDS (COMPACT SIZE) */}
+      <div className="stats-cards-container" style={{ marginBottom: '14px', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px' }}>
+        <div className="stat-card" style={{ background: '#ffffff', padding: '14px 18px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 2px 4px rgba(0,0,0,0.02)', display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: 'rgba(95, 53, 104, 0.1)', color: '#5F3568', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <Layers size={18} />
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <span style={{ fontSize: '13px', color: '#64748b', fontWeight: 500, lineHeight: 1.2 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+            <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 600, lineHeight: 1.2 }}>
               {scheduleType === 'teacher' ? 'Weekly Workload' : 'Weekly Class Periods'}
             </span>
-            <span style={{ fontSize: '24px', fontWeight: 700, color: '#1e293b', lineHeight: 1.1 }}>
+            <span style={{ fontSize: '18px', fontWeight: 700, color: '#1e293b', lineHeight: 1.1 }}>
               {weeklyWorkload}
             </span>
           </div>
         </div>
 
-        <div className="stat-card" style={{ background: '#ffffff', padding: '18px 22px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 2px 4px rgba(0,0,0,0.02)', display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(16, 185, 129, 0.1)', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <BookOpen size={22} />
+        <div className="stat-card" style={{ background: '#ffffff', padding: '14px 18px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 2px 4px rgba(0,0,0,0.02)', display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: 'rgba(16, 185, 129, 0.1)', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <BookOpen size={18} />
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <span style={{ fontSize: '13px', color: '#64748b', fontWeight: 500, lineHeight: 1.2 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+            <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 600, lineHeight: 1.2 }}>
               Scheduled Today ({currentDayFull})
             </span>
-            <span style={{ fontSize: '24px', fontWeight: 700, color: '#10b981', lineHeight: 1.1 }}>
+            <span style={{ fontSize: '18px', fontWeight: 700, color: '#10b981', lineHeight: 1.1 }}>
               {todayPeriods}
             </span>
           </div>
         </div>
 
-        <div className="stat-card" style={{ background: '#ffffff', padding: '18px 22px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 2px 4px rgba(0,0,0,0.02)', display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <Crown size={22} />
+        <div className="stat-card" style={{ background: '#ffffff', padding: '14px 18px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 2px 4px rgba(0,0,0,0.02)', display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <Crown size={18} />
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <span style={{ fontSize: '13px', color: '#64748b', fontWeight: 500, lineHeight: 1.2 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+            <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 600, lineHeight: 1.2 }}>
               Class Teacher Assignment
             </span>
-            <span style={{ fontSize: '20px', fontWeight: 700, color: '#5F3568', lineHeight: 1.1 }}>
+            <span style={{ fontSize: '16px', fontWeight: 700, color: '#5F3568', lineHeight: 1.1 }}>
               {classTeacherRole}
             </span>
           </div>
@@ -415,6 +499,16 @@ export default function Timetable() {
           <Loader2 size={36} style={{ animation: 'spin 1s linear infinite', color: '#5F3568', marginBottom: '14px' }} />
           <p style={{ margin: 0, color: '#64748b', fontSize: '14px', fontWeight: 500 }}>Loading live timetable schedule from database...</p>
         </div>
+      ) : filteredPeriodsList.length === 0 ? (
+        <div style={{ textAlign: 'center', padding: '56px 24px', background: '#ffffff', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
+          <CalendarDays size={36} style={{ color: '#5F3568', marginBottom: '12px', opacity: 0.8 }} />
+          <h3 style={{ margin: '0 0 8px 0', fontSize: '16px', fontWeight: 700, color: '#1e293b' }}>
+            No Timetable Schedule Available
+          </h3>
+          <p style={{ margin: 0, fontSize: '13.5px', color: '#64748b' }}>
+            No scheduled classes or time periods were found for this academic year ({scheduleType === 'teacher' ? 'My Teacher Timetable' : classTeacherRole}).
+          </p>
+        </div>
       ) : (scheduleType === 'class' || activeTab === 'weekly') ? (
         <div className="timetable-wrapper" style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', overflowX: 'auto', marginTop: '0px' }}>
           <table className="image-table" style={{ width: '100%', minWidth: '950px', borderCollapse: 'collapse' }}>
@@ -434,96 +528,88 @@ export default function Timetable() {
               </tr>
             </thead>
             <tbody>
-              {periodsList.length > 0 ? (
-                periodsList.map((period, pIdx) => {
-                  const isBreakPeriod = Boolean(period.is_break || period.isBreak)
-                  const pName = period.period_name || period.periodName || `Period ${pIdx + 1}`
-                  const pTime = period.time_label || period.timeLabel || 'Scheduled Time'
+              {filteredPeriodsList.map((period, pIdx) => {
+                const isBreakPeriod = Boolean(period.is_break || period.isBreak)
+                const pName = period.period_name || period.periodName || `Period ${pIdx + 1}`
+                const pTime = period.time_label || period.timeLabel || 'Scheduled Time'
 
-                  return (
-                    <tr key={period.period_id || period.periodId || pIdx} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                      <td className="time-col" style={{ padding: '12px 18px', textAlign: 'left', background: '#f8fafc', borderRight: '1px solid #e2e8f0' }}>
-                        <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '13.5px' }}>{pName}</div>
-                        <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>{pTime}</div>
-                      </td>
+                return (
+                  <tr key={period.period_id || period.periodId || pIdx} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <td className="time-col" style={{ padding: '12px 18px', textAlign: 'left', background: '#f8fafc', borderRight: '1px solid #e2e8f0' }}>
+                      <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '13.5px' }}>{pName}</div>
+                      <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>{pTime}</div>
+                    </td>
 
-                      {isBreakPeriod ? (
-                        dayColumns.map(col => (
-                          <td key={`${col.key}-break`} style={{ padding: '8px', background: '#f5f3ff', textAlign: 'center', borderRight: '1px solid #e2e8f0' }}>
-                            <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#8c6a9e', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                              {pName}
-                            </span>
-                          </td>
-                        ))
-                      ) : (
-                        dayColumns.map(col => {
-                          const cell: TeacherTimetableCell | null | undefined = period.days ? period.days[col.key] : null
-                          if (!cell) {
-                            return <td key={`${col.key}-${pIdx}`} style={{ padding: '8px', textAlign: 'center', color: '#cbd5e1', borderRight: '1px solid #f1f5f9', fontSize: '13px' }}>—</td>
-                          }
+                    {isBreakPeriod ? (
+                      dayColumns.map(col => (
+                        <td key={`${col.key}-break`} style={{ padding: '8px', background: '#f5f3ff', textAlign: 'center', borderRight: '1px solid #e2e8f0' }}>
+                          <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#8c6a9e', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                            {pName}
+                          </span>
+                        </td>
+                      ))
+                    ) : (
+                      dayColumns.map(col => {
+                        const cell: TeacherTimetableCell | null | undefined = period.days ? period.days[col.key] : null
+                        if (!cell) {
+                          return <td key={`${col.key}-${pIdx}`} style={{ padding: '8px', textAlign: 'center', color: '#cbd5e1', borderRight: '1px solid #f1f5f9', fontSize: '13px' }}>—</td>
+                        }
 
-                          if (cell.is_break || cell.isBreak) {
-                            return (
-                              <td key={`${col.key}-${pIdx}`} style={{ padding: '8px', background: '#f5f3ff', textAlign: 'center', borderRight: '1px solid #e2e8f0' }}>
-                                <span style={{ fontSize: '12px', fontWeight: 600, color: '#8c6a9e', textTransform: 'uppercase' }}>
-                                  {cell.label || 'BREAK'}
-                                </span>
-                              </td>
-                            )
-                          }
-
-                          const clsName = cell.class_name || cell.className || 'Class'
-                          const subName = cell.subject_name || cell.subjectName || 'Subject'
-                          const tchName = cell.teacher_name || cell.teacherName || ''
-                          const isCtr = Boolean(cell.is_class_teacher_role || cell.isClassTeacherRole)
-
-                          // Show Crown Badge ONLY if isCtr is true AND slot is assigned to the logged-in teacher
-                          const isLoggedUser = isLoggedTeacherSlot(tchName)
-                          const showCrown = isCtr && (scheduleType === 'teacher' || isLoggedUser)
-                          const subjectStyle = getSubjectCardStyle(subName)
-
+                        if (cell.is_break || cell.isBreak) {
                           return (
-                            <td key={`${col.key}-${pIdx}`} style={{ padding: '6px', borderRight: '1px solid #f1f5f9', verticalAlign: 'middle' }}>
-                              <div style={{
-                                padding: '10px 8px',
-                                borderRadius: '8px',
-                                display: 'flex',
-                                flexDirection: 'column',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                gap: '4px',
-                                minHeight: '62px',
-                                position: 'relative',
-                                boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
-                                transition: 'all 0.2s ease',
-                                ...subjectStyle
-                              }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 700, fontSize: '13px' }}>
-                                  {scheduleType === 'teacher' ? clsName : subName}
-                                  {showCrown && (
-                                    <span title="Class Teacher Role" style={{ background: '#5F3568', color: '#fff', padding: '1px 5px', borderRadius: '6px', fontSize: '10px', display: 'inline-flex', alignItems: 'center' }}>
-                                      <Crown size={10} />
-                                    </span>
-                                  )}
-                                </div>
-                                <div style={{ fontSize: '11.5px', fontWeight: 600, opacity: 0.9 }}>
-                                  {scheduleType === 'teacher' ? subName : (tchName || subName)}
-                                </div>
-                              </div>
+                            <td key={`${col.key}-${pIdx}`} style={{ padding: '8px', background: '#f5f3ff', textAlign: 'center', borderRight: '1px solid #e2e8f0' }}>
+                              <span style={{ fontSize: '12px', fontWeight: 600, color: '#8c6a9e', textTransform: 'uppercase' }}>
+                                {cell.label || 'BREAK'}
+                              </span>
                             </td>
                           )
-                        })
-                      )}
-                    </tr>
-                  )
-                })
-              ) : (
-                <tr>
-                  <td colSpan={7} style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>
-                    No timetable periods configured for this academic year.
-                  </td>
-                </tr>
-              )}
+                        }
+
+                        const clsName = cell.class_name || cell.className || 'Class'
+                        const subName = cell.subject_name || cell.subjectName || 'Subject'
+                        const tchName = cell.teacher_name || cell.teacherName || ''
+                        const isCtr = Boolean(cell.is_class_teacher_role || cell.isClassTeacherRole)
+
+                        // Show Crown Badge ONLY if isCtr is true AND slot is assigned to the logged-in teacher
+                        const isLoggedUser = isLoggedTeacherSlot(tchName)
+                        const showCrown = isCtr && (scheduleType === 'teacher' || isLoggedUser)
+                        const subjectStyle = getSubjectCardStyle(subName)
+
+                        return (
+                          <td key={`${col.key}-${pIdx}`} style={{ padding: '6px', borderRight: '1px solid #f1f5f9', verticalAlign: 'middle' }}>
+                            <div style={{
+                              padding: '10px 8px',
+                              borderRadius: '8px',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: '4px',
+                              minHeight: '62px',
+                              position: 'relative',
+                              boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
+                              transition: 'all 0.2s ease',
+                              ...subjectStyle
+                            }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 700, fontSize: '13px' }}>
+                                {scheduleType === 'teacher' ? clsName : subName}
+                                {showCrown && (
+                                  <span title="Class Teacher Role" style={{ background: '#5F3568', color: '#fff', padding: '1px 5px', borderRadius: '6px', fontSize: '10px', display: 'inline-flex', alignItems: 'center' }}>
+                                    <Crown size={10} />
+                                  </span>
+                                )}
+                              </div>
+                              <div style={{ fontSize: '11.5px', fontWeight: 600, opacity: 0.9 }}>
+                                {scheduleType === 'teacher' ? subName : (tchName || subName)}
+                              </div>
+                            </div>
+                          </td>
+                        )
+                      })
+                    )}
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
@@ -548,7 +634,7 @@ export default function Timetable() {
 
           {/* Timeline Events */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {periodsList.map((period, pIdx) => {
+            {filteredPeriodsList.map((period, pIdx) => {
               const isBreakPeriod = Boolean(period.is_break || period.isBreak)
               const pName = period.period_name || period.periodName || `Period ${pIdx + 1}`
               const pTime = period.time_label || period.timeLabel || ''

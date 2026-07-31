@@ -5,6 +5,7 @@ import com.vidhyardhi.backend.entity.*;
 import com.vidhyardhi.backend.enums.Role;
 import com.vidhyardhi.backend.enums.ParentType;
 import com.vidhyardhi.backend.exceptions.TeacherConsoleException;
+import com.vidhyardhi.backend.exceptions.MarksInvalidException;
 import com.vidhyardhi.backend.repository.*;
 import com.vidhyardhi.backend.util.JwtUtil;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -1100,6 +1101,12 @@ public class TeacherConsoleService {
                     // Verify student belongs to class
                     if (student.getSchoolClass() == null || !student.getSchoolClass().getId().equals(request.getClassId())) {
                         throw new TeacherConsoleException(400, "Student with ID " + student.getId() + " does not belong to the class");
+                    }
+
+                    // Validate marks do not exceed maximum marks
+                    int maxMarksLimit = (assessment.getMaxMarks() != null) ? assessment.getMaxMarks() : 100;
+                    if (rec.getObtainedMarks() != null && rec.getObtainedMarks() > maxMarksLimit) {
+                        throw new MarksInvalidException("Obtained marks (" + rec.getObtainedMarks() + ") cannot exceed maximum marks (" + maxMarksLimit + ").");
                     }
 
                     Optional<MapAssessmentMarks> optMark = mapAssessmentMarksRepository

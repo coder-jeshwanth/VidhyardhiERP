@@ -3,6 +3,7 @@ package com.vidhyardhi.backend.service;
 import com.vidhyardhi.backend.dto.*;
 import com.vidhyardhi.backend.entity.*;
 import com.vidhyardhi.backend.exceptions.AssessmentException;
+import com.vidhyardhi.backend.exceptions.MarksInvalidException;
 import com.vidhyardhi.backend.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
@@ -162,7 +163,7 @@ public class MarksService {
         // Validate obtained marks
         if (request.getObtainedMarks() != null) {
             if (request.getObtainedMarks() < 0 || request.getObtainedMarks() > assessment.getMaxMarks()) {
-                throw new AssessmentException(400, "Obtained marks must be between 0 and " + assessment.getMaxMarks());
+                throw new MarksInvalidException("Obtained marks must be between 0 and " + assessment.getMaxMarks());
             }
         }
 
@@ -483,7 +484,7 @@ public class MarksService {
         if (request.getObtainedMarks() != null) {
             Assessment assessment = marks.getAssessment();
             if (assessment != null && (request.getObtainedMarks() < 0 || request.getObtainedMarks() > assessment.getMaxMarks())) {
-                throw new AssessmentException(400, "Obtained marks must be between 0 and " + assessment.getMaxMarks());
+                throw new MarksInvalidException("Obtained marks must be between 0 and " + assessment.getMaxMarks());
             }
             marks.setObtainedMarks(request.getObtainedMarks());
         }

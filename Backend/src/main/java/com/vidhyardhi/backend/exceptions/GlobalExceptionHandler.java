@@ -51,6 +51,12 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
     }
 
+    @ExceptionHandler(MarksInvalidException.class)
+    public ResponseEntity<ApiResponse> handleMarksInvalidException(MarksInvalidException ex) {
+        ApiResponse response = new ApiResponse(ex.getStatusCode(), ex.getMessage());
+        return new ResponseEntity<>(response, HttpStatus.valueOf(ex.getStatusCode()));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse> handleGeneralException(Exception ex) {
         ApiResponse response = new ApiResponse(500, ex.getMessage());

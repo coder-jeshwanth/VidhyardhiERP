@@ -100,11 +100,11 @@ public class AttendanceService {
         Teacher teacher = teacherRepository.findByUserIdOrId(user.getId())
                 .orElseThrow(() -> new AttendanceException(403, "Access Denied: Teacher profile not found"));
 
-        // 4. Verify subject teacher ownership
+        boolean isClassTeacher = schoolClass.getClassTeacher() != null && schoolClass.getClassTeacher().getId().equals(teacher.getId());
         boolean isSubjectTeacher = isAssignedSubjectTeacher(teacher, css);
 
-        if (!isSubjectTeacher) {
-            throw new AttendanceException(403, "Access Denied: You are not the assigned Subject Teacher for this session.");
+        if (!isClassTeacher && !isSubjectTeacher) {
+            throw new AttendanceException(403, "Access Denied: You are not the assigned Class Teacher or Subject Teacher for this session.");
         }
     }
 
@@ -117,20 +117,22 @@ public class AttendanceService {
         SchoolClass schoolClass = schoolClassRepository.findById(request.getSchoolClassId())
                 .orElseThrow(() -> new AttendanceException(404, "School class not found"));
 
-        ClassSection classSection = null;
-        if (request.getClassSectionId() != null) {
-            classSection = classSectionRepository.findById(request.getClassSectionId())
-                    .orElseThrow(() -> new AttendanceException(404, "Class section not found"));
-        }
-
-        TimePeriod period = timePeriodRepository.findById(request.getTimePeriodId())
-                .orElseThrow(() -> new AttendanceException(404, "Time period not found"));
-
         ClassSectionSubject css = null;
         if (request.getClassSectionSubjectId() != null) {
             css = classSectionSubjectRepository.findById(request.getClassSectionSubjectId())
                     .orElseThrow(() -> new AttendanceException(404, "ClassSectionSubject not found"));
         }
+
+        ClassSection classSection = null;
+        if (request.getClassSectionId() != null) {
+            classSection = classSectionRepository.findById(request.getClassSectionId())
+                    .orElseThrow(() -> new AttendanceException(404, "Class section not found"));
+        } else if (css != null && css.getClassSection() != null) {
+            classSection = css.getClassSection();
+        }
+
+        TimePeriod period = timePeriodRepository.findById(request.getTimePeriodId())
+                .orElseThrow(() -> new AttendanceException(404, "Time period not found"));
 
         // Verify Security Permissions
         verifyAttendanceWritePermission(schoolClass, css);
@@ -139,7 +141,7 @@ public class AttendanceService {
         List<Attendance> existing = attendanceRepository
                 .findBySchoolClassIdAndClassSectionIdAndTimePeriodIdAndDate(
                         schoolClass.getId(),
-                        request.getClassSectionId(),
+                        classSection != null ? classSection.getId() : null,
                         period.getId(),
                         request.getDate()
                 );
@@ -225,7 +227,12 @@ public class AttendanceService {
             logStudentAttendanceRepository.save(auditLog);
         }
 
-        return new ApiResponse(200, "Attendance recorded successfully");
+        ApiResponse response = new ApiResponse(200, "Attendance recorded successfully");
+        Map<String, Object> data = new HashMap<>();
+        data.put("id", attendance.getId());
+        data.put("attendance_id", attendance.getId());
+        response.setData(data);
+        return response;
     }
 
     @Transactional
@@ -286,7 +293,12 @@ public class AttendanceService {
             }
         }
 
-        return new ApiResponse(200, "Attendance updated successfully");
+        ApiResponse response = new ApiResponse(200, "Attendance updated successfully");
+        Map<String, Object> data = new HashMap<>();
+        data.put("id", attendance.getId());
+        data.put("attendance_id", attendance.getId());
+        response.setData(data);
+        return response;
     }
 
     public ApiResponse getHistory(Long classId, LocalDate date) {

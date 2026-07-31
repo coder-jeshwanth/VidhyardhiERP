@@ -14,20 +14,16 @@ public class TimetableSlotDto {
     
     @JsonProperty("maxMarks")
     private Integer maxMarks;
-    
-    @JsonProperty("roomNo")
-    private String roomNo;
 
     public TimetableSlotDto() {}
 
-    public TimetableSlotDto(String id, String date, String day, String timeSlot, String subject, Integer maxMarks, String roomNo) {
+    public TimetableSlotDto(String id, String date, String day, String timeSlot, String subject, Integer maxMarks) {
         this.id = id;
         this.date = date;
         this.day = day;
         this.timeSlot = timeSlot;
         this.subject = subject;
         this.maxMarks = maxMarks;
-        this.roomNo = roomNo;
     }
 
     public String getId() { return id; }
@@ -47,7 +43,4 @@ public class TimetableSlotDto {
 
     public Integer getMaxMarks() { return maxMarks; }
     public void setMaxMarks(Integer maxMarks) { this.maxMarks = maxMarks; }
-
-    public String getRoomNo() { return roomNo; }
-    public void setRoomNo(String roomNo) { this.roomNo = roomNo; }
 }

@@ -18,6 +18,7 @@ import {
 
 import { getUserName } from '../../utils/apiService'
 import { getTeacherAcademicYears, getTeacherClasses } from '../../utils/classesAndSubjects'
+import { getAllAcademicYears, getCurrentAcademicYear } from '../../utils/academicYear'
 import { 
   getTeacherStudentsOverview, 
   getTeacherClassRoster, 
@@ -26,6 +27,7 @@ import {
 
 import '../../styles/admin/ManageUsers.css'
 import '../../styles/admin/Teachers.css'
+import '../../styles/teacher/Classes.css'
 
 export interface ParentInfo {
   name: string
@@ -112,22 +114,57 @@ export default function Students() {
     return ctLower.includes(userLower) || userLower.includes(ctLower)
   }
 
-  // 1. Fetch Academic Years Filter Options & Teacher Classes for Class Teacher checking
+  // 1. Fetch Academic Years Filter Options & Default to Current Academic Year
   useEffect(() => {
     const initData = async () => {
       // Academic Years
       try {
+        let ayData: any[] = []
+        try {
+          const allRes = await getAllAcademicYears()
+          const parsedAll = allRes.data || allRes.message || allRes
+          if (Array.isArray(parsedAll)) {
+            ayData = parsedAll
+          }
+        } catch (e) {
+          console.warn('Could not fetch all academic years:', e)
+        }
+
         const ayRes = await getTeacherAcademicYears()
         const ayList = Array.isArray(ayRes) ? ayRes : (ayRes.data || [])
-        if (Array.isArray(ayList) && ayList.length > 0) {
+        const listToUse = (Array.isArray(ayList) && ayList.length > 0) ? ayList : ayData
+
+        if (Array.isArray(listToUse) && listToUse.length > 0) {
           const mappedAy: AcademicYearOption[] = [
             { id: 'All', title: 'All Academic Years' },
-            ...ayList.map((ay: any) => ({
-              id: ay.id,
-              title: ay.academic_year || ay.title || ay.name || `Year ${ay.id}`
-            }))
+            ...listToUse.map((ay: any) => {
+              let title = ay.academic_year || ay.title || ay.name
+              if (!title && (ay.from_timestamp || ay.fromTimestamp)) {
+                const fromYr = new Date(ay.from_timestamp || ay.fromTimestamp).getFullYear()
+                const toYr = (ay.to_timestamp || ay.toTimestamp) ? new Date(ay.to_timestamp || ay.toTimestamp).getFullYear() : ''
+                title = fromYr && toYr ? `${fromYr} - ${toYr}` : `Year ${ay.id}`
+              }
+              return {
+                id: ay.id,
+                title: title || `Year ${ay.id}`
+              }
+            })
           ]
           setAcademicYears(mappedAy)
+
+          // Auto-select current academic year by default
+          const currentAY = getCurrentAcademicYear(ayData.length > 0 ? ayData : listToUse)
+          if (currentAY) {
+            const currentId = currentAY.id || currentAY.academic_year_id
+            const matchedOption = mappedAy.find(m => String(m.id) === String(currentId))
+            if (matchedOption) {
+              setAcademicYearFilter(matchedOption.id)
+            } else if (mappedAy.length > 1) {
+              setAcademicYearFilter(mappedAy[1].id)
+            }
+          } else if (mappedAy.length > 1) {
+            setAcademicYearFilter(mappedAy[1].id)
+          }
         }
       } catch (e) {
         console.warn('Could not fetch teacher academic years for students overview:', e)
@@ -189,8 +226,8 @@ export default function Students() {
           return {
             id: cid,
             name: c.className || c.class_name || c.name || `Class ${cid}`,
-            academic_year_id: c.academicYearId || c.academic_year_id,
-            academic_year_title: c.academicYear || c.academic_year_title || c.academic_year || '2025 - 2026',
+            academic_year_id: c.academicYearId || c.academic_year_id || (academicYearFilter !== 'All' ? Number(academicYearFilter) : undefined),
+            academic_year_title: c.academicYear || c.academic_year_title || c.academic_year || '2026 - 2027',
             total_students: total,
             active_students: active,
             inactive_students: inactive,
@@ -343,6 +380,14 @@ export default function Students() {
     }
   }
 
+  // Filtered Overview Classes Calculation for Level 1
+  const filteredOverviewClasses = classesList.filter(c => {
+    const q = searchQuery.toLowerCase().trim()
+    const matchesSearch = !q || c.name.toLowerCase().includes(q)
+    const matchesAY = academicYearFilter === 'All' || !c.academic_year_id || String(c.academic_year_id) === String(academicYearFilter)
+    return matchesSearch && matchesAY
+  })
+
   // Filtered Students Calculation for Level 2 Roster
   const filteredStudents = studentsList.filter(s => {
     const q = searchQuery.toLowerCase().trim()
@@ -374,17 +419,15 @@ export default function Students() {
 
   return (
     <div className="manage-users-container">
-      {/* 3 KPI Metric Cards */}
-      <div className="stats-cards-container">
-        <div className="stat-card total-classes-card">
-          <div className="stat-card-left" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <div className="stat-card-icon-wrapper primary">
-              <Users className="stat-card-icon" />
-            </div>
-            <div className="stat-card-content">
-              <span className="stat-card-title">Total Students</span>
-              <span className="stat-card-value">{displayTotal}</span>
-            </div>
+      {/* 3 KPI Metric Cards (Equal Width) */}
+      <div className="stats-cards-container equal-width-cards">
+        <div className="stat-card">
+          <div className="stat-card-icon-wrapper primary">
+            <Users className="stat-card-icon" />
+          </div>
+          <div className="stat-card-content">
+            <span className="stat-card-title">Total Students</span>
+            <span className="stat-card-value">{displayTotal}</span>
           </div>
         </div>
 
@@ -659,8 +702,8 @@ export default function Students() {
                   </tr>
                 </thead>
                 <tbody>
-                  {classesList.length > 0 ? (
-                    classesList.map(cls => (
+                  {filteredOverviewClasses.length > 0 ? (
+                    filteredOverviewClasses.map(cls => (
                       <tr 
                         key={cls.id} 
                         className="clickable-class-row" 

@@ -304,3 +304,17 @@
   color: #666;
   font-weight: 500;
 }
+
+/* KPI Cards Equal Width Layout */
+.equal-width-cards {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 16px !important;
+}
+
+@media (max-width: 900px) {
+  .equal-width-cards {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)) !important;
+  }
+}
+

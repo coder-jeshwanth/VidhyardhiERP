@@ -1,7 +1,8 @@
 import { authenticatedFetch } from './apiService';
+import { API_CONFIG } from './apiConfig';
 
 export const getAllTeachers = async (): Promise<any> => {
-  const response = await authenticatedFetch('/api/v1/admin/teacher/all');
+  const response = await authenticatedFetch(API_CONFIG.ENDPOINTS.TEACHER.GET_ALL);
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.message || 'Failed to fetch teachers');
@@ -10,7 +11,7 @@ export const getAllTeachers = async (): Promise<any> => {
 };
 
 export const createTeacher = async (payload: any): Promise<any> => {
-  const response = await authenticatedFetch('/api/v1/admin/teacher/new', {
+  const response = await authenticatedFetch(API_CONFIG.ENDPOINTS.TEACHER.CREATE, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -23,7 +24,10 @@ export const createTeacher = async (payload: any): Promise<any> => {
 };
 
 export const updateTeacher = async (id: number | string, payload: any): Promise<any> => {
-  const response = await authenticatedFetch(`/api/v1/admin/teacher/id/${id}`, {
+  const endpoint = typeof API_CONFIG.ENDPOINTS.TEACHER.UPDATE === 'function'
+    ? API_CONFIG.ENDPOINTS.TEACHER.UPDATE(id)
+    : `/api/v1/admin/teacher/id/${id}`;
+  const response = await authenticatedFetch(endpoint, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -36,7 +40,10 @@ export const updateTeacher = async (id: number | string, payload: any): Promise<
 };
 
 export const deleteTeacher = async (id: number | string): Promise<any> => {
-  const response = await authenticatedFetch(`/api/v1/admin/teacher/id/${id}`, {
+  const endpoint = typeof API_CONFIG.ENDPOINTS.TEACHER.DELETE === 'function'
+    ? API_CONFIG.ENDPOINTS.TEACHER.DELETE(id)
+    : `/api/v1/admin/teacher/id/${id}`;
+  const response = await authenticatedFetch(endpoint, {
     method: 'DELETE',
   });
   const data = await response.json();
@@ -54,7 +61,7 @@ export interface PromoteTeacherPayload {
 }
 
 export const promoteTeachers = async (payload: PromoteTeacherPayload): Promise<any> => {
-  const response = await authenticatedFetch('/api/v1/admin/teacher/promote', {
+  const response = await authenticatedFetch(API_CONFIG.ENDPOINTS.TEACHER.PROMOTE, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -67,10 +74,15 @@ export const promoteTeachers = async (payload: PromoteTeacherPayload): Promise<a
 };
 
 export const getTeachersByAcademicYear = async (academicYearId: number | string): Promise<any> => {
-  const response = await authenticatedFetch(`/api/v1/admin/teacher/by-academic-year?academicYearId=${academicYearId}`);
+  const endpoint = typeof API_CONFIG.ENDPOINTS.TEACHER.BY_ACADEMIC_YEAR === 'function'
+    ? API_CONFIG.ENDPOINTS.TEACHER.BY_ACADEMIC_YEAR(academicYearId)
+    : `/api/v1/admin/teacher/by-academic-year?academicYearId=${academicYearId}`;
+  const response = await authenticatedFetch(endpoint);
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.message || 'Failed to fetch teachers for academic year');
   }
   return data;
 };
+
+

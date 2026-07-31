@@ -233,13 +233,14 @@ export default function ManageTeachers() {
       const res = await getAllAcademicYears()
       const list = res.data || res.message || res
       if (Array.isArray(list)) {
-        const mappedAy = list.map((ay: any) => {
+        const mappedAy = list.map((ay: any, idx: number) => {
+          const ayId = Number(ay.academic_year_id || ay.id || (idx + 1))
           const fromDate = parseLocalDateTimeField(ay.from_timestamp)
           const toDate = parseLocalDateTimeField(ay.to_timestamp)
           const startYear = fromDate ? new Date(fromDate).getFullYear() : ''
           const endYear = toDate ? new Date(toDate).getFullYear() : ''
-          const title = (startYear && endYear) ? `${startYear} - ${endYear}` : `AY ${ay.id}`
-          return { id: Number(ay.id), title }
+          const title = (startYear && endYear) ? `${startYear} - ${endYear}` : `AY ${ayId}`
+          return { id: ayId, title }
         })
         setAcademicYearsList(mappedAy)
         
@@ -248,7 +249,7 @@ export default function ManageTeachers() {
         
         const currentYear = getCurrentAcademicYear(list)
         if (currentYear) {
-          const mappedCurrent = mappedAy.find(m => m.id === Number(currentYear.id || currentYear.academic_year_id))
+          const mappedCurrent = mappedAy.find(m => m.id === Number(currentYear.academic_year_id || currentYear.id))
           if (mappedCurrent) {
             setSelectedAcademicYearId(String(mappedCurrent.id))
             setAcademicYearId(mappedCurrent.id)

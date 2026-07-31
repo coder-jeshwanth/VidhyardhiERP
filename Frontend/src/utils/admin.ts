@@ -48,7 +48,7 @@ export const getAllAdmins = async (): Promise<any> => {
 };
 
 export const createAdmin = async (payload: any): Promise<any> => {
-  const response = await authenticatedFetch('/api/v1/admin/new', {
+  const response = await authenticatedFetch(API_CONFIG.ENDPOINTS.CREATE_ADMIN || '/api/v1/admin/new', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -61,7 +61,10 @@ export const createAdmin = async (payload: any): Promise<any> => {
 };
 
 export const updateAdmin = async (id: number | string, payload: any): Promise<any> => {
-  const response = await authenticatedFetch(`/api/v1/admin/id/${id}`, {
+  const endpoint = typeof API_CONFIG.ENDPOINTS.UPDATE_ADMIN === 'function'
+    ? API_CONFIG.ENDPOINTS.UPDATE_ADMIN(id)
+    : `/api/v1/admin/id/${id}`;
+  const response = await authenticatedFetch(endpoint, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -74,7 +77,10 @@ export const updateAdmin = async (id: number | string, payload: any): Promise<an
 };
 
 export const deleteAdmin = async (id: number | string): Promise<any> => {
-  const response = await authenticatedFetch(`/api/v1/admin/user/id/${id}`, {
+  const endpoint = typeof API_CONFIG.ENDPOINTS.DELETE_ADMIN === 'function'
+    ? API_CONFIG.ENDPOINTS.DELETE_ADMIN(id)
+    : `/api/v1/admin/user/id/${id}`;
+  const response = await authenticatedFetch(endpoint, {
     method: 'DELETE',
   });
   const data = await response.json();
@@ -83,3 +89,4 @@ export const deleteAdmin = async (id: number | string): Promise<any> => {
   }
   return data;
 };
+

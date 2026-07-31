@@ -18,10 +18,9 @@ import {
   ChevronRight
 } from 'lucide-react'
 import { getAllAcademicYears, getCurrentAcademicYear } from '../../utils/academicYear'
-import { getAllSubjects, getAllClasses, createClass, updateClass, deleteClass, createSubject } from '../../utils/classesAndSubjects'
+import { getAllSubjects, getAllClasses, createClass, updateClass, deleteClass, createSubject, getSubjectsByClassId } from '../../utils/classesAndSubjects'
 import { getAllTeachers } from '../../utils/teacher'
 import { getAllStudents } from '../../utils/student'
-import { authenticatedFetch } from '../../utils/apiService'
 import '../../styles/admin/ManageUsers.css'
 import '../../styles/admin/Classes.css'
 
@@ -361,8 +360,7 @@ export default function ManageClasses() {
   const fetchClassSubjectDetails = async (classId: string | number) => {
     setLoadingSubjects(true)
     try {
-      const response = await authenticatedFetch(`/api/v1/admin/${classId}/subject-details`)
-      const data = await response.json()
+      const data = await getSubjectsByClassId(classId)
       const list = data.data || data.subjects || data || []
       if (Array.isArray(list)) {
         setClassSubjectDetails(list)
@@ -398,18 +396,19 @@ export default function ManageClasses() {
       const ayRes = await getAllAcademicYears()
       const ayData = ayRes.data || ayRes.message || ayRes
       if (Array.isArray(ayData)) {
-        const mappedAy = ayData.map((ay: any) => {
+        const mappedAy = ayData.map((ay: any, idx: number) => {
           const fromDate = parseLocalDateTimeField(ay.from_timestamp)
           const toDate = parseLocalDateTimeField(ay.to_timestamp)
           const startYear = fromDate ? new Date(fromDate).getFullYear() : ''
           const endYear = toDate ? new Date(toDate).getFullYear() : ''
-          const title = (startYear && endYear) ? `${startYear} - ${endYear}` : `AY ${ay.id}`
-          return { id: Number(ay.id), title }
+          const ayId = Number(ay.academic_year_id || ay.id || (idx + 1))
+          const title = (startYear && endYear) ? `${startYear} - ${endYear}` : `AY ${ayId}`
+          return { id: ayId, title }
         })
         setAcademicYearsList(mappedAy)
         const currentYear = getCurrentAcademicYear(ayData)
         if (currentYear) {
-          const mappedCurrent = mappedAy.find(m => m.id === Number(currentYear.id || currentYear.academic_year_id))
+          const mappedCurrent = mappedAy.find(m => m.id === Number(currentYear.academic_year_id || currentYear.id))
           if (mappedCurrent) {
             setAcademicYearFilter(String(mappedCurrent.id))
             setAcademicYearId(mappedCurrent.id)
@@ -464,7 +463,7 @@ export default function ManageClasses() {
       const clsRes = await getAllClasses()
       const clsData = clsRes.data || clsRes.message || clsRes
       if (Array.isArray(clsData)) {
-        const mappedClasses: ClassData[] = clsData.map((item: any) => {
+        const mappedClasses: ClassData[] = clsData.map((item: any, idx: number) => {
           const fromDate = parseLocalDateTimeField(item.academic_year_from)
           const toDate = parseLocalDateTimeField(item.academic_year_to)
           const ayFrom = fromDate ? new Date(fromDate).getFullYear() : ''
@@ -476,13 +475,14 @@ export default function ManageClasses() {
             ? Array.from(new Set(item.subjects.map((s: any) => String(s).trim()).filter(Boolean)))
             : []
 
-          const countForClass = allStudentsList.filter((s: any) => Number(s.school_class_id) === Number(item.id)).length
+          const classId = Number(item.class_id || item.school_class_id || item.id || (idx + 1))
+          const countForClass = allStudentsList.filter((s: any) => Number(s.school_class_id || s.class_id) === classId).length
 
           const parsedAyId = Number(item.academic_year_id || item.academicYearId || item.academic_year?.id || 1)
 
           return {
-            id: item.id,
-            name: item.name || `Class ${item.id}`,
+            id: classId,
+            name: item.name || item.class_name || `Class ${classId}`,
             academic_year_id: parsedAyId,
             academic_year_title: ayTitle || '2025 - 2026',
             is_same: true,
@@ -898,8 +898,8 @@ export default function ManageClasses() {
                   className="academic-filter-select"
                 >
                   <option value="All">All Academic Years</option>
-                  {academicYearsList.map(ay => (
-                    <option key={ay.id} value={ay.id}>{ay.title}</option>
+                  {academicYearsList.map((ay, idx) => (
+                    <option key={`ay-${ay.id}-${idx}`} value={ay.id}>{ay.title}</option>
                   ))}
                 </select>
               </div>
@@ -926,11 +926,11 @@ export default function ManageClasses() {
                     </td>
                   </tr>
                 ) : filteredClasses.length > 0 ? (
-                  filteredClasses.map(cls => {
+                  filteredClasses.map((cls, idx) => {
                     const totalStudentsInClass = cls.studentCount || (cls.sections[0]?.student_count || 0)
                     return (
                       <tr 
-                        key={cls.id} 
+                        key={`cls-${cls.id || idx}-${idx}`} 
                         className="clickable-class-row" 
                         onClick={() => { setSelectedClassDetail(cls); setCurrentSubjectPage(1); }}
                         title="Click to view class subjects"
@@ -1029,9 +1029,9 @@ export default function ManageClasses() {
                         required
                       >
                         <option value="">-- Select Academic Year --</option>
-                        {academicYearsList.map(ay => (
-                          <option key={ay.id} value={ay.id}>{ay.title}</option>
-                        ))}
+                        {academicYearsList.map((ay, idx) => (
+                            <option key={`ay-modal-${ay.id}-${idx}`} value={ay.id}>{ay.title}</option>
+                          ))}
                       </select>
                     </div>
 

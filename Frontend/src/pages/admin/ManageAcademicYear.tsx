@@ -99,14 +99,15 @@ export default function ManageAcademicYear() {
       const res = await getAllAcademicYears()
       const list = res.data || res.message || res
       if (Array.isArray(list)) {
-        const mapped: AcademicYearData[] = list.map((item: any) => {
+        const mapped: AcademicYearData[] = list.map((item: any, idx: number) => {
           const from = parseLocalDateTimeField(item.from_timestamp)
           const to = parseLocalDateTimeField(item.to_timestamp)
           const title = deriveTitle(from, to)
           const computedStatus = deriveStatusFromIST(from, to)
+          const ayId = Number(item.academic_year_id || item.id || (idx + 1))
           return {
-            id: item.id,
-            yearTitle: title || `Year ${item.id}`,
+            id: ayId,
+            yearTitle: title || `Year ${ayId}`,
             fromDate: from,
             toDate: to,
             status: computedStatus
@@ -305,8 +306,8 @@ export default function ManageAcademicYear() {
                   </td>
                 </tr>
               ) : filteredAcademicYears.length > 0 ? (
-                filteredAcademicYears.map((item) => (
-                  <tr key={item.id} className={item.status === 'Active' ? 'row-active' : ''}>
+                filteredAcademicYears.map((item, idx) => (
+                  <tr key={`ay-${item.id}-${idx}`} className={item.status === 'Active' ? 'row-active' : ''}>
                     <td>
                       <div className="year-title-cell">
                         <span className="year-name">{item.yearTitle}</span>

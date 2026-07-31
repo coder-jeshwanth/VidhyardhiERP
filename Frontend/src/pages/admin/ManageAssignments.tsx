@@ -7,9 +7,9 @@ import { getAllTeachers } from '../../utils/teacher'
 import { getTimetableGrid, type GridData } from '../../utils/timetable'
 import { getStudentsByClass, getAllStudents } from '../../utils/student'
 import {
-  getAssignments,
-  createAssignment,
-  updateAssignmentApi,
+  getAdminAssignments,
+  createAdminAssignment,
+  updateAdminAssignment,
   toggleAssignmentAcceptingApi,
   type AssignmentItem,
   type StudentSubmissionItem
@@ -186,7 +186,7 @@ export default function ManageAssignments() {
     if (!editingAssignment) return
     setUpdating(true)
     try {
-      await updateAssignmentApi(editingAssignment.id, {
+      await updateAdminAssignment(editingAssignment.id, {
         title: editTitle,
         due_date: editDueDate,
         teacher_id: editTeacherId ? Number(editTeacherId) : undefined,
@@ -216,7 +216,7 @@ export default function ManageAssignments() {
     setToggling(true)
     try {
       const newAccepting = !(confirmToggleAssignment.is_accepting !== false)
-      await toggleAssignmentAcceptingApi(confirmToggleAssignment.id)
+      await toggleAssignmentAcceptingApi(confirmToggleAssignment.id, newAccepting)
       setAssignmentsList(prev => prev.map(a => a.id === confirmToggleAssignment.id ? { ...a, is_accepting: newAccepting } : a))
       setConfirmToggleAssignment(null)
     } catch (err: any) {
@@ -236,14 +236,15 @@ export default function ManageAssignments() {
         const ayRes = await getAllAcademicYears()
         const ayData = ayRes.data || ayRes.message || (Array.isArray(ayRes) ? ayRes : [])
         if (Array.isArray(ayData) && ayData.length > 0) {
-          const mapped = ayData.map((ay: any) => ({
-            id: Number(ay.id),
+          const mapped = ayData.map((ay: any, idx: number) => ({
+            id: Number(ay.academic_year_id || ay.id || (idx + 1)),
             title: formatAyTitle(ay)
           }))
           setAcademicYears(mapped)
           const currentAy = getCurrentAcademicYear(ayData)
-          if (currentAy && currentAy.id) {
-            setSelectedAcademicYearId(Number(currentAy.id))
+          const currentAyId = currentAy ? Number(currentAy.academic_year_id || currentAy.id) : 0
+          if (currentAyId) {
+            setSelectedAcademicYearId(currentAyId)
           } else if (mapped.length > 0) {
             setSelectedAcademicYearId(mapped[0].id)
           }
@@ -318,8 +319,14 @@ export default function ManageAssignments() {
         console.warn('Could not fetch students:', e)
       }
 
-      // 6. Load Assignments List
-      const fetchedAssignments = await getAssignments()
+      // 6. Load Assignments List via Admin API (GET /api/v1/assignments/overview)
+      const fetchedAssignments = await getAdminAssignments(
+        selectedAcademicYearId,
+        selectedClassId,
+        selectedSubjectId,
+        selectedStatus,
+        selectedTeacherId
+      )
       setRawAssignments(fetchedAssignments)
       const synced = await Promise.all(fetchedAssignments.map(async (a) => {
         const matchedClassObj = loadedClasses.find(c => c.name === a.class)
@@ -501,9 +508,14 @@ export default function ManageAssignments() {
   // Filtered Assignments List
   const filteredAssignments = assignmentsList.filter(a => {
     // 1. Top Filter Bar Criteria (Applied on "Load Data")
-    const ayMatch = appliedAcademicYearTitle === 'All' || a.academicYear === appliedAcademicYearTitle
-    const classMatch = appliedClassName === 'All' || a.class === appliedClassName
-    const subjectMatch = appliedSubjectName === 'All' || a.subject === appliedSubjectName
+    const ayMatch = appliedAcademicYearTitle === 'All' || 
+      !a.academicYear || 
+      a.academicYear === 'Academic Year' ||
+      a.academicYear === appliedAcademicYearTitle ||
+      (selectedAcademicYearId !== 'All' && String(a.academicYearId) === String(selectedAcademicYearId))
+
+    const classMatch = appliedClassName === 'All' || a.class === appliedClassName || (selectedClassId !== 'All' && String(a.classId) === String(selectedClassId))
+    const subjectMatch = appliedSubjectName === 'All' || a.subject === appliedSubjectName || (selectedSubjectId !== 'All' && String(a.subjectId) === String(selectedSubjectId))
     const teacherMatch = appliedTeacherName === 'All' || (a.teacher && a.teacher.toLowerCase().includes(appliedTeacherName.toLowerCase()))
 
     // 2. Table Control Criteria (Search & Status)
@@ -519,10 +531,10 @@ export default function ManageAssignments() {
     return ayMatch && classMatch && subjectMatch && teacherMatch && statusMatch && searchMatch
   })
 
-  // KPI Calculations
-  const totalAssignmentsCount = assignmentsList.length
-  const activeAssignmentsCount = assignmentsList.filter(a => a.status === 'Active').length
-  const completedAssignmentsCount = assignmentsList.filter(a => a.status === 'Completed').length
+  // KPI Calculations (dynamically synced with filtered list)
+  const totalAssignmentsCount = filteredAssignments.length
+  const activeAssignmentsCount = filteredAssignments.filter(a => a.status === 'Active').length
+  const completedAssignmentsCount = filteredAssignments.filter(a => a.status === 'Completed').length
 
   // Handle Row Click: Navigate to Detail View
   const handleAssignmentRowClick = (assignment: AssignmentItem) => {
@@ -567,7 +579,7 @@ export default function ManageAssignments() {
 
     setCreating(true)
     try {
-      await createAssignment({
+      await createAdminAssignment({
         title: newTitle.trim(),
         academic_year_id: ayId,
         teacher_subject_mapping_id: tsmId,

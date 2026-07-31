@@ -1,7 +1,8 @@
 import { authenticatedFetch } from './apiService';
+import { API_CONFIG } from './apiConfig';
 
 export const getAllSubjects = async (): Promise<any> => {
-  const response = await authenticatedFetch('/api/v1/public/subject/all');
+  const response = await authenticatedFetch(API_CONFIG.ENDPOINTS.SUBJECT.GET_ALL);
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.message || 'Failed to fetch subjects');
@@ -10,7 +11,7 @@ export const getAllSubjects = async (): Promise<any> => {
 };
 
 export const createSubject = async (payload: { subject_name: string }): Promise<any> => {
-  const response = await authenticatedFetch('/api/v1/public/subject/new', {
+  const response = await authenticatedFetch(API_CONFIG.ENDPOINTS.SUBJECT.CREATE, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -23,7 +24,7 @@ export const createSubject = async (payload: { subject_name: string }): Promise<
 };
 
 export const getAllClasses = async (): Promise<any> => {
-  const response = await authenticatedFetch('/api/v1/admin/class-name/all');
+  const response = await authenticatedFetch(API_CONFIG.ENDPOINTS.CLASS.GET_ALL);
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.message || 'Failed to fetch classes');
@@ -32,7 +33,7 @@ export const getAllClasses = async (): Promise<any> => {
 };
 
 export const createClass = async (payload: any): Promise<any> => {
-  const response = await authenticatedFetch('/api/v1/admin/class-name/new', {
+  const response = await authenticatedFetch(API_CONFIG.ENDPOINTS.CLASS.CREATE, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -45,7 +46,10 @@ export const createClass = async (payload: any): Promise<any> => {
 };
 
 export const updateClass = async (id: number | string, payload: any): Promise<any> => {
-  const response = await authenticatedFetch(`/api/v1/admin/class-name/id/${id}`, {
+  const endpoint = typeof API_CONFIG.ENDPOINTS.CLASS.UPDATE === 'function'
+    ? API_CONFIG.ENDPOINTS.CLASS.UPDATE(id)
+    : `/api/v1/admin/class-name/id/${id}`;
+  const response = await authenticatedFetch(endpoint, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -58,7 +62,10 @@ export const updateClass = async (id: number | string, payload: any): Promise<an
 };
 
 export const deleteClass = async (id: number | string): Promise<any> => {
-  const response = await authenticatedFetch(`/api/v1/admin/class-name/id/${id}`, {
+  const endpoint = typeof API_CONFIG.ENDPOINTS.CLASS.DELETE === 'function'
+    ? API_CONFIG.ENDPOINTS.CLASS.DELETE(id)
+    : `/api/v1/admin/class-name/id/${id}`;
+  const response = await authenticatedFetch(endpoint, {
     method: 'DELETE',
   });
   const data = await response.json();
@@ -69,7 +76,10 @@ export const deleteClass = async (id: number | string): Promise<any> => {
 };
 
 export const updateSubject = async (id: number | string, payload: { subject_name: string }): Promise<any> => {
-  const response = await authenticatedFetch(`/api/v1/public/subject/id/${id}`, {
+  const endpoint = typeof API_CONFIG.ENDPOINTS.SUBJECT.UPDATE === 'function'
+    ? API_CONFIG.ENDPOINTS.SUBJECT.UPDATE(id)
+    : `/api/v1/public/subject/id/${id}`;
+  const response = await authenticatedFetch(endpoint, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -82,7 +92,10 @@ export const updateSubject = async (id: number | string, payload: { subject_name
 };
 
 export const deleteSubject = async (id: number | string): Promise<any> => {
-  const response = await authenticatedFetch(`/api/v1/public/subject/id/${id}`, {
+  const endpoint = typeof API_CONFIG.ENDPOINTS.SUBJECT.DELETE === 'function'
+    ? API_CONFIG.ENDPOINTS.SUBJECT.DELETE(id)
+    : `/api/v1/public/subject/id/${id}`;
+  const response = await authenticatedFetch(endpoint, {
     method: 'DELETE',
   });
   const data = await response.json();
@@ -93,7 +106,10 @@ export const deleteSubject = async (id: number | string): Promise<any> => {
 };
 
 export const getClassSummaryByAcademicYear = async (academicYearId: number | string): Promise<any> => {
-  const response = await authenticatedFetch(`/api/v1/admin/class-name/summary?academicYearId=${academicYearId}`);
+  const endpoint = typeof API_CONFIG.ENDPOINTS.CLASS.SUMMARY === 'function'
+    ? API_CONFIG.ENDPOINTS.CLASS.SUMMARY(academicYearId)
+    : `/api/v1/admin/class-name/summary?academicYearId=${academicYearId}`;
+  const response = await authenticatedFetch(endpoint);
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.message || 'Failed to fetch class summary');
@@ -102,7 +118,10 @@ export const getClassSummaryByAcademicYear = async (academicYearId: number | str
 };
 
 export const getSubjectsByClassId = async (classId: number | string): Promise<any> => {
-  const response = await authenticatedFetch(`/api/v1/public/subject/by-class/${classId}`);
+  const endpoint = typeof API_CONFIG.ENDPOINTS.SUBJECT.BY_CLASS === 'function'
+    ? API_CONFIG.ENDPOINTS.SUBJECT.BY_CLASS(classId)
+    : `/api/v1/public/subject/by-class/${classId}`;
+  const response = await authenticatedFetch(endpoint);
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.message || 'Failed to fetch subjects for class');
@@ -111,7 +130,7 @@ export const getSubjectsByClassId = async (classId: number | string): Promise<an
 };
 
 export const getTeacherAcademicYears = async (): Promise<any> => {
-  const response = await authenticatedFetch('/api/v1/teacher/console/academic-years');
+  const response = await authenticatedFetch(API_CONFIG.ENDPOINTS.GET_TEACHER_ACADEMIC_YEARS || '/api/v1/teacher/console/academic-years');
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.message || 'Failed to fetch teacher academic years');
@@ -120,8 +139,10 @@ export const getTeacherAcademicYears = async (): Promise<any> => {
 };
 
 export const getTeacherClasses = async (academicYearId?: number | string): Promise<any> => {
-  const query = academicYearId && academicYearId !== 'All' ? `?academicYearId=${academicYearId}` : '';
-  const response = await authenticatedFetch(`/api/v1/teacher/console/classes${query}`);
+  const endpoint = typeof API_CONFIG.ENDPOINTS.GET_TEACHER_CLASSES === 'function'
+    ? API_CONFIG.ENDPOINTS.GET_TEACHER_CLASSES(academicYearId)
+    : `/api/v1/teacher/console/classes${academicYearId && academicYearId !== 'All' ? `?academicYearId=${academicYearId}` : ''}`;
+  const response = await authenticatedFetch(endpoint);
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.message || 'Failed to fetch teacher classes');
@@ -130,12 +151,16 @@ export const getTeacherClasses = async (academicYearId?: number | string): Promi
 };
 
 export const getTeacherClassSubjects = async (classId: number | string): Promise<any> => {
-  const response = await authenticatedFetch(`/api/v1/teacher/console/class/${classId}/subjects`);
+  const endpoint = typeof API_CONFIG.ENDPOINTS.GET_TEACHER_CLASS_SUBJECTS === 'function'
+    ? API_CONFIG.ENDPOINTS.GET_TEACHER_CLASS_SUBJECTS(classId)
+    : `/api/v1/teacher/console/class/${classId}/subjects`;
+  const response = await authenticatedFetch(endpoint);
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.message || 'Failed to fetch class subjects');
   }
   return data.data || data;
 };
+
 
 

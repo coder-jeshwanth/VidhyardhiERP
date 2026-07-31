@@ -379,17 +379,18 @@ export default function ManageAssessments() {
         const res = await getAllAcademicYears()
         const list = res.data || res.message || res
         if (Array.isArray(list)) {
-          const mapped = list.map((ay: any) => {
+          const mapped = list.map((ay: any, idx: number) => {
+            const ayId = Number(ay.academic_year_id || ay.id || (idx + 1))
             const startYear = ay.from_timestamp ? new Date(ay.from_timestamp).getFullYear() : ''
             const endYear = ay.to_timestamp ? new Date(ay.to_timestamp).getFullYear() : ''
-            const title = (startYear && endYear) ? `${startYear} - ${endYear}` : `AY ${ay.id}`
-            ayMap[Number(ay.id)] = title
-            return { id: Number(ay.id), title }
+            const title = (startYear && endYear) ? `${startYear} - ${endYear}` : `AY ${ayId}`
+            ayMap[ayId] = title
+            return { id: ayId, title }
           })
           setAcademicYearsList(mapped)
           const currentYear = getCurrentAcademicYear(list)
           if (currentYear) {
-            const mappedCurrent = mapped.find(m => m.id === Number(currentYear.id || currentYear.academic_year_id))
+            const mappedCurrent = mapped.find(m => m.id === Number(currentYear.academic_year_id || currentYear.id))
             if (mappedCurrent) {
               setFilterAcademicYear(mappedCurrent.title)
               setNewAcademicYear(mappedCurrent.title)

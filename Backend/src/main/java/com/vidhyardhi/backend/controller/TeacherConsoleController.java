@@ -131,9 +131,8 @@ public class TeacherConsoleController {
     @GetMapping("/assessments")
     public ResponseEntity<ApiResponse> getScheduledAssessments(
             @RequestHeader(value = "Authorization", required = true) String authHeader,
-            @RequestParam(value = "academicYearId", required = false) Long academicYearId,
-            @RequestParam(value = "classId", required = false) Long classId) {
-        ApiResponse response = teacherConsoleService.getAssessments(authHeader, academicYearId, classId);
+            @RequestParam(value = "academicYearId", required = false) Long academicYearId) {
+        ApiResponse response = teacherConsoleService.getAssessments(authHeader, academicYearId);
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
 

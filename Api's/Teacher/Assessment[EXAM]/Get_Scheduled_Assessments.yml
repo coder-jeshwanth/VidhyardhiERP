@@ -5,12 +5,9 @@ info:
 
 http:
   method: GET
-  url: http://localhost:8081/api/v1/teacher/console/assessments?academicYearId=1&classId=1
+  url: http://localhost:8081/api/v1/teacher/console/assessments?academicYearId=1
   params:
     - name: academicYearId
-      value: "1"
-      type: query
-    - name: classId
       value: "1"
       type: query
   auth:

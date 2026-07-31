@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 
 import { getTeacherAcademicYears } from '../../utils/classesAndSubjects'
+import { getUserName } from '../../utils/apiService'
 import { 
   getTeacherConsoleTimetable, 
   type TeacherConsoleTimetableResponse,
@@ -32,12 +33,55 @@ const dayColumns = [
   { key: 'Sat', full: 'Saturday' }
 ]
 
-// Theme styling for class badges
-const classThemeMap: Record<string, string> = {
-  'Money Heist 1': 'theme-mh1',
-  'Money Heist 2': 'theme-mh2',
-  'Class 6': 'theme-c6',
-  'Class 7': 'theme-c7'
+// Helper to check if slot teacher matches logged-in user name
+const isLoggedTeacherSlot = (slotTeacherName?: string): boolean => {
+  const loggedName = (getUserName() || '').toLowerCase().trim()
+  if (!loggedName || !slotTeacherName) return false
+  const tName = slotTeacherName.toLowerCase().trim()
+  if (tName === 'n/a' || tName === 'unassigned' || !tName) return false
+  return tName.includes(loggedName) || loggedName.includes(tName)
+}
+
+// Subject-based color palette for period cards
+const getSubjectCardStyle = (subjectName?: string) => {
+  if (!subjectName) return { background: '#f8fafc', color: '#334155', border: '1px solid #e2e8f0' }
+  const s = subjectName.toLowerCase().trim()
+
+  if (s.includes('math')) {
+    // Mathematics - Blue
+    return { background: '#eff6ff', color: '#1e40af', border: '1px solid #bfdbfe' }
+  }
+  if (s.includes('eng')) {
+    // English - Orange / Amber
+    return { background: '#fff7ed', color: '#c2410c', border: '1px solid #fed7aa' }
+  }
+  if (s.includes('sci') || s.includes('bio') || s.includes('bot') || s.includes('zoo')) {
+    // Science - Green
+    return { background: '#f0fdf4', color: '#15803d', border: '1px solid #bbf7d0' }
+  }
+  if (s.includes('soc') || s.includes('his') || s.includes('geo') || s.includes('civ')) {
+    // Social Science - Purple / Violet
+    return { background: '#f5f3ff', color: '#6d28d9', border: '1px solid #ddd6fe' }
+  }
+  if (s.includes('kan') || s.includes('san') || s.includes('hin')) {
+    // Kannada / Languages - Rose / Pink
+    return { background: '#fff1f2', color: '#be123c', border: '1px solid #fecdd3' }
+  }
+  if (s.includes('tel') || s.includes('tam') || s.includes('lan')) {
+    // Telugu / Languages - Cyan
+    return { background: '#ecfeff', color: '#0e7490', border: '1px solid #a5f3fc' }
+  }
+  if (s.includes('phy') || s.includes('chem')) {
+    // Physics / Chemistry - Indigo
+    return { background: '#eef2ff', color: '#3730a3', border: '1px solid #c7d2fe' }
+  }
+  if (s.includes('comp') || s.includes('it') || s.includes('cs')) {
+    // Computer / IT - Emerald
+    return { background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0' }
+  }
+
+  // Default fallback
+  return { background: '#f8fafc', color: '#334155', border: '1px solid #e2e8f0' }
 }
 
 export default function Timetable() {
@@ -108,7 +152,58 @@ export default function Timetable() {
   const weeklyWorkload = timetableData?.weekly_workload || timetableData?.weeklyWorkload || '0 Periods'
   const todayPeriods = timetableData?.today_periods || timetableData?.todayPeriods || '0 Periods'
   const classTeacherRole = timetableData?.class_teacher_role || timetableData?.classTeacherRole || 'Subject Teacher'
-  const periodsList: TeacherTimetablePeriod[] = timetableData?.periods || []
+  const rawPeriodsList: TeacherTimetablePeriod[] = timetableData?.periods || []
+
+  // Helper to parse start time in minutes from midnight for ascending sorting (AM to PM)
+  const parseStartMinutes = (timeStr?: string, periodName?: string): number => {
+    if (!timeStr && periodName) {
+      const numMatch = periodName.match(/\d+/)
+      if (numMatch) return parseInt(numMatch[0], 10) * 60
+      return 9999
+    }
+    if (!timeStr) return 9999
+
+    const startPart = timeStr.split('-')[0].trim().toUpperCase()
+    const isPM = startPart.includes('PM')
+    const isAM = startPart.includes('AM')
+    const cleanStr = startPart.replace(/AM|PM/g, '').trim()
+    const parts = cleanStr.split(':').map(n => parseInt(n, 10))
+
+    if (parts.length > 0 && !isNaN(parts[0])) {
+      let hours = parts[0]
+      const minutes = parts.length > 1 && !isNaN(parts[1]) ? parts[1] : 0
+      if (isPM && hours < 12) hours += 12
+      if (isAM && hours === 12) hours = 0
+      return hours * 60 + minutes
+    }
+
+    if (periodName) {
+      const numMatch = periodName.match(/\d+/)
+      if (numMatch) return parseInt(numMatch[0], 10) * 60
+    }
+    return 9999
+  }
+
+  // Sort periods in ascending order (Period 1 -> Period 2 -> ... and AM -> PM)
+  const periodsList = [...rawPeriodsList].sort((a, b) => {
+    const nameA = a.period_name || a.periodName || ''
+    const nameB = b.period_name || b.periodName || ''
+
+    const timeA = parseStartMinutes(a.time_label || a.timeLabel, nameA)
+    const timeB = parseStartMinutes(b.time_label || b.timeLabel, nameB)
+
+    if (timeA !== timeB) {
+      return timeA - timeB
+    }
+
+    const numA = nameA.match(/\d+/) ? parseInt(nameA.match(/\d+/)![0], 10) : null
+    const numB = nameB.match(/\d+/) ? parseInt(nameB.match(/\d+/)![0], 10) : null
+    if (numA !== null && numB !== null) {
+      return numA - numB
+    }
+
+    return nameA.localeCompare(nameB)
+  })
 
   return (
     <div className="manage-users-container teacher-timetable-page">
@@ -381,11 +476,15 @@ export default function Timetable() {
                           const subName = cell.subject_name || cell.subjectName || 'Subject'
                           const tchName = cell.teacher_name || cell.teacherName || ''
                           const isCtr = Boolean(cell.is_class_teacher_role || cell.isClassTeacherRole)
-                          const themeClass = classThemeMap[clsName] || 'theme-mh1'
+
+                          // Show Crown Badge ONLY if isCtr is true AND slot is assigned to the logged-in teacher
+                          const isLoggedUser = isLoggedTeacherSlot(tchName)
+                          const showCrown = isCtr && (scheduleType === 'teacher' || isLoggedUser)
+                          const subjectStyle = getSubjectCardStyle(subName)
 
                           return (
                             <td key={`${col.key}-${pIdx}`} style={{ padding: '6px', borderRight: '1px solid #f1f5f9', verticalAlign: 'middle' }}>
-                              <div className={`session-block ${themeClass}`} style={{
+                              <div style={{
                                 padding: '10px 8px',
                                 borderRadius: '8px',
                                 display: 'flex',
@@ -393,18 +492,21 @@ export default function Timetable() {
                                 alignItems: 'center',
                                 justifyContent: 'center',
                                 gap: '4px',
-                                minHeight: '60px',
-                                position: 'relative'
+                                minHeight: '62px',
+                                position: 'relative',
+                                boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
+                                transition: 'all 0.2s ease',
+                                ...subjectStyle
                               }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 700, fontSize: '13px' }}>
                                   {scheduleType === 'teacher' ? clsName : subName}
-                                  {isCtr && (
+                                  {showCrown && (
                                     <span title="Class Teacher Role" style={{ background: '#5F3568', color: '#fff', padding: '1px 5px', borderRadius: '6px', fontSize: '10px', display: 'inline-flex', alignItems: 'center' }}>
                                       <Crown size={10} />
                                     </span>
                                   )}
                                 </div>
-                                <div style={{ fontSize: '11.5px', fontWeight: 500, opacity: 0.9 }}>
+                                <div style={{ fontSize: '11.5px', fontWeight: 600, opacity: 0.9 }}>
                                   {scheduleType === 'teacher' ? subName : (tchName || subName)}
                                 </div>
                               </div>
@@ -467,7 +569,10 @@ export default function Timetable() {
               const subName = cell?.subject_name || cell?.subjectName
               const tchName = cell?.teacher_name || cell?.teacherName
               const isCtr = Boolean(cell?.is_class_teacher_role || cell?.isClassTeacherRole)
-              const themeClass = clsName ? (classThemeMap[clsName] || 'theme-mh1') : 'theme-free'
+              
+              const isLoggedUser = isLoggedTeacherSlot(tchName)
+              const showCrown = isCtr && (scheduleType === 'teacher' || isLoggedUser)
+              const subjectStyle = getSubjectCardStyle(subName)
 
               return (
                 <div key={period.period_id || period.periodId || pIdx} style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
@@ -480,29 +585,30 @@ export default function Timetable() {
                   {/* Card Block */}
                   <div style={{ flex: 1 }}>
                     {cell ? (
-                      <div className={`timeline-class-card ${themeClass}`} style={{
+                      <div style={{
                         padding: '14px 20px',
                         borderRadius: '10px',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        border: isCtr ? '2px solid #5F3568' : '1px solid #e2e8f0'
+                        boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
+                        ...subjectStyle
                       }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                           <span style={{ fontWeight: 700, fontSize: '14.5px' }}>{clsName}</span>
-                          {isCtr && (
+                          {showCrown && (
                             <span style={{ background: '#5F3568', color: '#fff', fontSize: '11px', fontWeight: 600, padding: '2px 8px', borderRadius: '10px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                               <Crown size={12} /> Class Teacher
                             </span>
                           )}
-                          <span style={{ fontSize: '14px', fontWeight: 600, color: '#334155' }}>
+                          <span style={{ fontSize: '14px', fontWeight: 600 }}>
                             — {subName} {tchName ? `(${tchName})` : ''}
                           </span>
                         </div>
 
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', fontSize: '13px', color: '#475569' }}>
-                          <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                            <MapPin size={14} style={{ color: '#5F3568' }} /> Classroom
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', fontSize: '13px' }}>
+                          <span style={{ display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 600 }}>
+                            <MapPin size={14} style={{ color: subjectStyle.color }} /> Classroom
                           </span>
                         </div>
                       </div>

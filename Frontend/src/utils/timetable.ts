@@ -184,7 +184,7 @@ export const getTeacherConsoleTimetable = async (
   academicYearId: number | string,
   mode: 'teacher' | 'class'
 ): Promise<TeacherConsoleTimetableResponse> => {
-  // 1. Try Primary Teacher Console API
+  // 1. Primary Teacher Console API Call (/api/v1/teacher/console/timetable?academicYearId=X&mode=Y)
   try {
     const response = await authenticatedFetch(
       `/api/v1/teacher/console/timetable?academicYearId=${academicYearId}&mode=${mode}`
@@ -192,21 +192,12 @@ export const getTeacherConsoleTimetable = async (
     if (response.ok) {
       const data = await response.json();
       const payload: TeacherConsoleTimetableResponse = data.data || data;
-      const periods = payload.periods || [];
-
-      // Check if any period has populated day slots
-      const hasValidSlots = Array.isArray(periods) && periods.some(p => {
-        if (p.is_break || p.isBreak) return true;
-        if (!p.days) return false;
-        return Object.values(p.days).some(cell => cell !== null && cell !== undefined);
-      });
-
-      if (hasValidSlots && periods.length > 0) {
+      if (payload && Array.isArray(payload.periods)) {
         return payload;
       }
     }
   } catch (err) {
-    console.warn('Teacher console primary timetable call failed or empty, using database grid fallback:', err);
+    console.warn('Teacher console primary timetable call failed, falling back to database grid:', err);
   }
 
   // 2. Database Fallback via /api/v1/admin/timetable/grid

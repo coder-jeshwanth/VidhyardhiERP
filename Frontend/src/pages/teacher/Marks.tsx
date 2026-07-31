@@ -57,6 +57,26 @@ export interface StudentMarksEntry {
   grade?: string
 }
 
+const getGradeBadgeStyle = (grade?: string) => {
+  if (!grade || grade === '-') {
+    return { background: '#f1f5f9', color: '#64748b', border: '1px solid #cbd5e1' }
+  }
+  const g = grade.toUpperCase().trim()
+  if (g.startsWith('A')) {
+    return { background: '#dcfce7', color: '#15803d', border: '1px solid #bbf7d0' }
+  }
+  if (g.startsWith('B')) {
+    return { background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd' }
+  }
+  if (g.startsWith('C') || g.startsWith('D')) {
+    return { background: '#fef3c7', color: '#b45309', border: '1px solid #fde68a' }
+  }
+  if (g.startsWith('F')) {
+    return { background: '#fee2e2', color: '#b91c1c', border: '1px solid #fca5a5' }
+  }
+  return { background: 'rgba(95, 53, 104, 0.1)', color: '#5F3568', border: '1px solid rgba(95, 53, 104, 0.2)' }
+}
+
 export default function Marks() {
   // Option dropdown states
   const [academicYears, setAcademicYears] = useState<AcademicYearOption[]>([])
@@ -242,12 +262,6 @@ export default function Marks() {
         setMaxMarks(currentMax)
         setIsEditable(res.isEditable !== false)
 
-        setStats({
-          totalStudents: res.totalStudents || rows.length,
-          evaluatedStr: res.evaluatedStudents || '0 / 0',
-          averageScore: res.averageScore || 'N/A'
-        })
-
         const mapped: StudentMarksEntry[] = rows.map((r: any) => ({
           student_id: Number(r.student_id || r.studentId),
           roll_no: r.roll_no || r.rollNo || `STD-${r.student_id}`,
@@ -258,6 +272,26 @@ export default function Marks() {
         }))
 
         setStudentMarksList(mapped)
+
+        // DYNAMICALLY COMPUTE KPI STATS
+        const totalStudents = mapped.length
+        const evaluatedList = mapped.filter(s => s.obtained_marks !== '' && s.obtained_marks !== null && !isNaN(Number(s.obtained_marks)))
+        const evaluatedCount = evaluatedList.length
+        const evaluatedStr = `${evaluatedCount} / ${totalStudents}`
+
+        let averageScore = 'N/A'
+        if (evaluatedCount > 0) {
+          const sumMarks = evaluatedList.reduce((acc, curr) => acc + Number(curr.obtained_marks), 0)
+          const avgMarks = (sumMarks / evaluatedCount).toFixed(1)
+          const avgPct = currentMax > 0 ? Math.round((Number(avgMarks) / currentMax) * 100) : 0
+          averageScore = `${avgMarks} / ${currentMax} (${avgPct}%)`
+        }
+
+        setStats({
+          totalStudents: totalStudents || res.totalStudents || 0,
+          evaluatedStr,
+          averageScore
+        })
       }
     } catch (err: any) {
       console.error('Error loading marks data:', err)
@@ -606,6 +640,7 @@ export default function Marks() {
                   <th style={{ textAlign: 'center' }}>Obtained Marks</th>
                   <th style={{ textAlign: 'center' }}>Max Marks</th>
                   <th style={{ textAlign: 'center' }}>Grade</th>
+                  <th style={{ textAlign: 'center', width: '160px' }}>Performance</th>
                   <th style={{ textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>
@@ -662,15 +697,34 @@ export default function Marks() {
                         </td>
                         <td style={{ textAlign: 'center' }}>
                           <span style={{
-                            padding: '3px 10px',
-                            borderRadius: '10px',
+                            padding: '4px 12px',
+                            borderRadius: '12px',
                             fontSize: '12px',
                             fontWeight: 700,
-                            background: student.grade && student.grade !== '-' ? 'rgba(95,53,104,0.1)' : '#f1f5f9',
-                            color: student.grade && student.grade !== '-' ? '#5F3568' : '#94a3b8'
+                            ...getGradeBadgeStyle(student.grade)
                           }}>
                             {student.grade || '-'}
                           </span>
+                        </td>
+                        <td style={{ textAlign: 'center' }}>
+                          {currentVal !== '' && currentVal !== null && !isNaN(Number(currentVal)) ? (() => {
+                            const numVal = Number(currentVal);
+                            const pct = maxMarks > 0 ? Math.min(100, Math.max(0, Math.round((numVal / maxMarks) * 100))) : 0;
+                            const barColor = pct >= 75 ? '#10b981' : (pct >= 50 ? '#3b82f6' : (pct >= 35 ? '#f59e0b' : '#ef4444'));
+
+                            return (
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'center' }}>
+                                <div style={{ width: '70px', height: '6px', background: '#e2e8f0', borderRadius: '3px', overflow: 'hidden' }}>
+                                  <div style={{ width: `${pct}%`, height: '100%', background: barColor, borderRadius: '3px', transition: 'width 0.3s ease' }} />
+                                </div>
+                                <span style={{ fontSize: '12px', fontWeight: 700, color: '#334155', minWidth: '32px', textAlign: 'right' }}>
+                                  {pct}%
+                                </span>
+                              </div>
+                            );
+                          })() : (
+                            <span style={{ fontSize: '12px', color: '#94a3b8' }}>-</span>
+                          )}
                         </td>
                         <td style={{ textAlign: 'right' }}>
                           {!isEditingAll && (
@@ -701,7 +755,7 @@ export default function Marks() {
                   })
                 ) : (
                   <tr>
-                    <td colSpan={6} style={{ textAlign: 'center', padding: '36px', color: '#64748b' }}>
+                    <td colSpan={7} style={{ textAlign: 'center', padding: '36px', color: '#64748b' }}>
                       No student marks found for the selected criteria.
                     </td>
                   </tr>

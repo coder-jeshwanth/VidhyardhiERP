@@ -8,7 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/v1/admin/academic-year")
+@RequestMapping({"/api/v1/admin/academic-year", "/api/v1/academic-year", "/api/v1/public/academic-year"})
 public class AcademicYearController {
 
     @Autowired

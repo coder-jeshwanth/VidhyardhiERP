@@ -276,8 +276,8 @@ export default function ManageTimetable() {
     }
   }
 
-  // Explicit Load Data handler
-  const handleLoadData = async () => {
+  // Explicit Load Data handler (supports silent background refresh to prevent UI flickering)
+  const handleLoadData = async (isSilent = false) => {
     if (!selectedClassId || selectedClassId === 0) {
       setHasLoadedData(true)
       setGridData(null)
@@ -285,7 +285,9 @@ export default function ManageTimetable() {
       return
     }
 
-    setLoading(true)
+    if (!isSilent) {
+      setLoading(true)
+    }
     setError(null)
     setHasLoadedData(true)
 
@@ -295,10 +297,14 @@ export default function ManageTimetable() {
       await fetchSubjectsForClass(selectedClassId, data)
     } catch (err: any) {
       console.error('Error fetching timetable grid:', err)
-      setError(err.message || 'Failed to fetch timetable grid for this class')
-      setGridData(null)
+      if (!isSilent) {
+        setError(err.message || 'Failed to fetch timetable grid for this class')
+        setGridData(null)
+      }
     } finally {
-      setLoading(false)
+      if (!isSilent) {
+        setLoading(false)
+      }
     }
   }
 
@@ -363,7 +369,7 @@ export default function ManageTimetable() {
       }
       await assignSlot(payload)
       setShowSlotModal(false)
-      await handleLoadData()
+      await handleLoadData(true)
     } catch (err: any) {
       alert(err.message || 'Failed to assign slot')
     } finally {
@@ -376,7 +382,7 @@ export default function ManageTimetable() {
     if (!window.confirm('Are you sure you want to remove this timetable slot?')) return
     try {
       await deleteSlot(slotId)
-      await handleLoadData()
+      await handleLoadData(true)
     } catch (err: any) {
       alert(err.message || 'Failed to delete slot')
     }
@@ -397,7 +403,7 @@ export default function ManageTimetable() {
       nextName = `Period ${existingPeriods.length + 1}`
 
       if (lastP.end_time) {
-        const timeParts = lastP.end_time.split(':')
+        const timeParts = String(lastP.end_time).split(':')
         if (timeParts.length >= 2) {
           const hrs = parseInt(timeParts[0], 10)
           const mins = parseInt(timeParts[1], 10)
@@ -407,7 +413,7 @@ export default function ManageTimetable() {
             const startPadM = String(mins).padStart(2, '0')
             nextStart = `${startPadH}:${startPadM}`
 
-            // Add 40 minutes for end time
+            // Default new period duration: 40 minutes starting from previous period's end_time
             let totalMins = hrs * 60 + mins + 40
             let endH = Math.floor(totalMins / 60) % 24
             let endM = totalMins % 60
@@ -430,9 +436,9 @@ export default function ManageTimetable() {
   const handleOpenEditPeriod = (p: PeriodItem) => {
     setEditingPeriod(p)
     setPeriodFormName(p.period_name)
-    setPeriodFormStart(p.start_time ? p.start_time.substring(0, 5) : '09:15')
-    setPeriodFormEnd(p.end_time ? p.end_time.substring(0, 5) : '09:55')
-    setPeriodFormIsBreak(p.is_break)
+    setPeriodFormStart(fmtTimeDisplay(p.start_time))
+    setPeriodFormEnd(fmtTimeDisplay(p.end_time))
+    setPeriodFormIsBreak(Boolean(p.is_break))
     setShowPeriodModal(true)
   }
 
@@ -463,8 +469,9 @@ export default function ManageTimetable() {
       } else {
         // POST /api/v1/admin/timetable/period/new
         const existingCount = gridData?.periods?.length || defaultPeriodsTemplate.length
+        const ayId = Number(selectedAcademicYearId) || (academicYearsList[0] ? Number(academicYearsList[0].id) : 1)
         await createPeriod({
-          academic_year_id: 6,
+          academic_year_id: ayId,
           school_class_id: selectedClassId,
           period_name: periodFormName,
           start_time: formattedStart,
@@ -474,7 +481,7 @@ export default function ManageTimetable() {
         })
       }
       setShowPeriodModal(false)
-      await handleLoadData()
+      await handleLoadData(true)
     } catch (err: any) {
       alert(err.message || 'Failed to save period')
     } finally {
@@ -486,7 +493,7 @@ export default function ManageTimetable() {
     if (!window.confirm('Are you sure you want to delete this period?')) return
     try {
       await deletePeriod(pId)
-      await handleLoadData()
+      await handleLoadData(true)
     } catch (err: any) {
       alert(err.message || 'Failed to delete period')
     }

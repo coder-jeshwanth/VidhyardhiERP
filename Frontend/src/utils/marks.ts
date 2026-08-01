@@ -198,6 +198,7 @@ export interface TeacherConsoleMarksResponse {
   isEditable: boolean;
   students?: TeacherConsoleStudentMarkRow[];
   rows?: TeacherConsoleStudentMarkRow[];
+  grades?: any[];
 }
 
 export interface TeacherConsoleSaveMarksRecordPayload {

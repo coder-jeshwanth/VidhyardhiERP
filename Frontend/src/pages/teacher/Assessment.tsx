@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { 
   Award, 
   Clock, 
@@ -10,8 +10,7 @@ import {
   AlertCircle,
   BookOpen,
   ChevronRight,
-  ArrowLeft,
-  Download
+  ArrowLeft
 } from 'lucide-react'
 
 import { 
@@ -42,7 +41,36 @@ export interface SubjectOption {
   name: string
 }
 
+const formatScheduleDate = (rawDate?: string): string => {
+  if (!rawDate || rawDate === 'N/A' || rawDate === 'Scheduled Date') {
+    return 'Date TBD'
+  }
+  
+  const formatDatePart = (str: string): string => {
+    const cleanStr = str.trim()
+    const parts = cleanStr.split('-')
+    if (parts.length === 3 && parts[0].length === 4) {
+      const year = parts[0]
+      const monthIdx = parseInt(parts[1], 10) - 1
+      const day = parseInt(parts[2], 10)
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+      if (!isNaN(day) && monthIdx >= 0 && monthIdx < 12) {
+        return `${day} ${months[monthIdx]} ${year}`
+      }
+    }
+    return cleanStr
+  }
+
+  if (rawDate.includes(' to ')) {
+    const [start, end] = rawDate.split(' to ')
+    return `${formatDatePart(start)} – ${formatDatePart(end)}`
+  }
+  return formatDatePart(rawDate)
+}
+
 export default function Assessment() {
+  const timetableRef = useRef<HTMLDivElement>(null)
+
   // Option dropdown states
   const [academicYears, setAcademicYears] = useState<AcademicYearOption[]>([{ id: 'All', title: 'All Academic Years' }])
   const [classList, setClassList] = useState<ClassOption[]>([])
@@ -204,6 +232,11 @@ export default function Assessment() {
     })
     const targetClassId = matchedClass?.id || assessment.classId || 12
     fetchTimetableForClassTab(assessment.id, targetClassId, initialClass)
+
+    // Smooth scroll down to timetable details section
+    setTimeout(() => {
+      timetableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }, 120)
   }
 
   const handleClassTabClick = (clsName: string) => {
@@ -350,17 +383,29 @@ export default function Assessment() {
                 className="assessment-card clickable-card"
                 onClick={() => openTimetableModal(a)}
                 title="Click to view exam timetable schedule details"
-                style={{ cursor: 'pointer', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '22px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: '300px', transition: 'all 0.25s ease' }}
+                style={{ 
+                  cursor: 'pointer', 
+                  background: '#ffffff', 
+                  border: '1px solid #e2e8f0', 
+                  borderRadius: '14px', 
+                  padding: '22px', 
+                  display: 'flex', 
+                  flexDirection: 'column', 
+                  justifyContent: 'space-between', 
+                  minHeight: '300px', 
+                  boxShadow: '0 2px 6px rgba(0,0,0,0.03)',
+                  transition: 'all 0.25s ease' 
+                }}
               >
                 <div>
                   {/* Card Header: Assessment Title & Status Badge */}
                   <div className="assessment-card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', marginBottom: '14px' }}>
-                    <div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
                       <h3 className="assessment-name" style={{ margin: '0 0 6px 0', fontSize: '17px', fontWeight: 700, color: '#1e293b', lineHeight: 1.3 }}>
                         {a.title}
                       </h3>
-                      <div className="academic-year-badge" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: 600, color: '#5F3568', background: 'rgba(95, 53, 104, 0.08)', padding: '3px 9px', borderRadius: '6px' }}>
-                        <Calendar size={12} />
+                      <div className="academic-year-badge" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '12px', fontWeight: 600, color: '#5F3568', background: 'rgba(95, 53, 104, 0.08)', padding: '3px 10px', borderRadius: '6px' }}>
+                        <Calendar size={13} />
                         <span>{a.academicYear}</span>
                       </div>
                     </div>
@@ -372,6 +417,8 @@ export default function Assessment() {
                       fontWeight: 700,
                       textTransform: 'uppercase',
                       letterSpacing: '0.5px',
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
                       background: a.status === 'Completed' ? '#dcfce7' : a.status === 'Active' ? '#e0f2fe' : '#fef3c7',
                       color: a.status === 'Completed' ? '#15803d' : a.status === 'Active' ? '#0369a1' : '#b45309'
                     }}>
@@ -382,32 +429,37 @@ export default function Assessment() {
                   {/* Applicable Classes Pill Section */}
                   <div style={{ marginBottom: '16px' }}>
                     <span style={{ fontSize: '11.5px', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.4px', display: 'block', marginBottom: '6px' }}>
-                      Applicable Classes ({a.classesList?.length || 1}):
+                      Applicable Classes ({a.classesList?.length || 1})
                     </span>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                       {(a.classesList && a.classesList.length > 0 ? a.classesList : [a.className]).map(cName => (
-                        <span key={cName} style={{ background: '#f1f5f9', color: '#334155', padding: '5px 12px', borderRadius: '8px', fontSize: '12.5px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '5px', border: '1px solid #cbd5e1' }}>
-                          <BookOpen size={13} style={{ color: '#5F3568' }} />
+                        <span key={cName} style={{ background: '#f8fafc', color: '#334155', padding: '4px 10px', borderRadius: '8px', fontSize: '12px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '5px', border: '1px solid #cbd5e1' }}>
+                          <BookOpen size={12} style={{ color: '#5F3568' }} />
                           {cName}
                         </span>
                       ))}
                     </div>
                   </div>
 
-                  {/* Exam Schedule Date & Max Marks Summary */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', background: '#f8fafc', padding: '12px', borderRadius: '10px', border: '1px solid #e2e8f0', marginBottom: '16px' }}>
+                  {/* Exam Schedule Date & Max Marks Summary Box */}
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', background: '#f8fafc', padding: '12px 14px', borderRadius: '10px', border: '1px solid #e2e8f0', marginBottom: '16px' }}>
                     <div>
-                      <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Schedule Date</span>
-                      <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <Calendar size={12} style={{ color: '#5F3568' }} />
-                        <span>{a.scheduleDate}</span>
+                      <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.3px', display: 'block' }}>
+                        Schedule Date
+                      </span>
+                      <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <CalendarDays size={14} style={{ color: '#5F3568', flexShrink: 0 }} />
+                        <span style={{ lineHeight: 1.3 }}>{formatScheduleDate(a.scheduleDate)}</span>
                       </div>
                     </div>
 
                     <div>
-                      <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Max Marks</span>
-                      <div style={{ fontSize: '13px', fontWeight: 700, color: '#5F3568', marginTop: '2px' }}>
-                        {a.maxMarks} Marks
+                      <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.3px', display: 'block' }}>
+                        Max Marks
+                      </span>
+                      <div style={{ fontSize: '13px', fontWeight: 700, color: '#5F3568', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                        <Award size={14} style={{ color: '#5F3568', flexShrink: 0 }} />
+                        <span>{a.maxMarks} Marks</span>
                       </div>
                     </div>
                   </div>
@@ -421,7 +473,7 @@ export default function Assessment() {
                     width: '100%', 
                     padding: '10px 16px', 
                     borderRadius: '8px', 
-                    border: '1px solid rgba(95, 53, 104, 0.2)', 
+                    border: '1px solid rgba(95, 53, 104, 0.25)', 
                     background: 'rgba(95, 53, 104, 0.08)', 
                     color: '#5F3568', 
                     fontSize: '13.5px', 
@@ -519,77 +571,8 @@ export default function Assessment() {
           return timeA - timeB;
         });
 
-        // EXPORT PDF FUNCTIONALITY
-        const handleExportPDF = () => {
-          const printWindow = window.open('', '_blank');
-          if (!printWindow) return;
-
-          const tableRowsHtml = activeClassSlots.map((slot, idx) => `
-            <tr style="border-bottom: 1px solid #e2e8f0; background: ${idx % 2 === 0 ? '#ffffff' : '#fafafa'};">
-              <td style="padding: 12px 16px; font-weight: 600; color: #1e293b;">${slot.date}</td>
-              <td style="padding: 12px 16px; color: #475569;">${slot.day}</td>
-              <td style="padding: 12px 16px; color: #334155; font-weight: 600;">${slot.timeSlot}</td>
-              <td style="padding: 12px 16px; font-weight: 700; color: #5F3568;">
-                ${slot.subject}
-                <span style="font-size: 11px; color: #5F3568; background: rgba(95,53,104,0.08); padding: 3px 10px; border-radius: 10px; margin-left: 10px; border: 1px solid rgba(95,53,104,0.15);">
-                  ${slot.maxMarks} Marks
-                </span>
-              </td>
-            </tr>
-          `).join('');
-
-          printWindow.document.write(`
-            <!DOCTYPE html>
-            <html>
-              <head>
-                <title>${viewingTimetable.title} — ${selectedModalClassTab} Timetable Schedule</title>
-                <style>
-                  body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 30px; color: #1e293b; }
-                  .header { border-bottom: 2px solid #5F3568; padding-bottom: 14px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-end; }
-                  h1 { margin: 0; color: #5F3568; font-size: 22px; font-weight: 700; }
-                  .meta { color: #64748b; font-size: 13px; margin-top: 4px; }
-                  table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 13px; }
-                  th { background: #f8fafc; text-align: left; padding: 12px 16px; border-bottom: 2px solid #cbd5e1; color: #475569; font-weight: 700; }
-                  td { border-bottom: 1px solid #e2e8f0; }
-                  .footer { margin-top: 30px; font-size: 12px; color: #94a3b8; text-align: center; border-top: 1px solid #f1f5f9; padding-top: 12px; }
-                </style>
-              </head>
-              <body>
-                <div class="header">
-                  <div>
-                    <h1>VidhyardhiERP — ${viewingTimetable.title}</h1>
-                    <div class="meta">Target Class: <strong>${selectedModalClassTab}</strong> &bull; Academic Year: <strong>${viewingTimetable.academicYear}</strong></div>
-                  </div>
-                  <div style="font-size: 12px; color: #64748b;">Generated: ${new Date().toLocaleDateString()}</div>
-                </div>
-                <table>
-                  <thead>
-                    <tr>
-                      <th style="width: 150px;">Date</th>
-                      <th style="width: 120px;">Day</th>
-                      <th style="width: 200px;">Exam Duration</th>
-                      <th>Subject Assigned</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    ${tableRowsHtml}
-                  </tbody>
-                </table>
-                <div class="footer">Confidential Examination Timetable Schedule &bull; VidhyardhiERP</div>
-                <script>
-                  window.onload = function() {
-                    window.print();
-                    setTimeout(function() { window.close(); }, 600);
-                  }
-                </script>
-              </body>
-            </html>
-          `);
-          printWindow.document.close();
-        };
-
         return (
-          <div style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0', padding: '24px', boxShadow: '0 2px 8px rgba(0,0,0,0.04)', marginTop: '8px' }}>
+          <div ref={timetableRef} style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0', padding: '24px', boxShadow: '0 2px 8px rgba(0,0,0,0.04)', marginTop: '8px' }}>
             {/* FULL PAGE HEADER & NAVIGATION */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '12px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
@@ -620,28 +603,6 @@ export default function Assessment() {
                   </h2>
                 </div>
               </div>
-
-              <button
-                type="button"
-                onClick={handleExportPDF}
-                style={{
-                  padding: '9px 20px',
-                  borderRadius: '8px',
-                  border: 'none',
-                  background: '#5F3568',
-                  color: '#ffffff',
-                  fontSize: '13.5px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  boxShadow: '0 2px 6px rgba(95, 53, 104, 0.25)'
-                }}
-              >
-                <Download size={16} />
-                <span>Export PDF</span>
-              </button>
             </div>
 
             {/* TARGET CLASS / STANDARD SEGMENTED TABS BAR */}

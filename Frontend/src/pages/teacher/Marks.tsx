@@ -59,11 +59,32 @@ export interface StudentMarksEntry {
   grade?: string
 }
 
-const calculateDynamicGrade = (obtained: number | '' | null | undefined, max: number): string => {
+const calculateDynamicGrade = (
+  obtained: number | '' | null | undefined, 
+  max: number, 
+  gradesRules?: any[]
+): string => {
   if (obtained === '' || obtained === null || obtained === undefined || isNaN(Number(obtained))) {
     return '-'
   }
   const obt = Number(obtained)
+
+  // 1. Check custom assessment grade range rules if defined for the assessment
+  if (Array.isArray(gradesRules) && gradesRules.length > 0) {
+    const pct = max > 0 ? (obt / max) * 100 : 0
+    for (const g of gradesRules) {
+      const gName = g.grade_name || g.gradeName
+      const from = Number(g.from_num ?? g.fromNum)
+      const to = Number(g.to_num ?? g.toNum)
+      if (gName && !isNaN(from) && !isNaN(to)) {
+        if ((obt >= from && obt <= to) || (pct >= from && pct <= to)) {
+          return gName
+        }
+      }
+    }
+  }
+
+  // 2. Standard percentage grade fallback
   const pct = max > 0 ? (obt / max) * 100 : 0
   if (pct >= 90) return 'A+'
   if (pct >= 80) return 'A'
@@ -112,6 +133,7 @@ export default function Marks() {
 
   // Data states
   const [studentMarksList, setStudentMarksList] = useState<StudentMarksEntry[]>([])
+  const [assessmentGrades, setAssessmentGrades] = useState<any[]>([])
   const [maxMarks, setMaxMarks] = useState<number>(100)
   const [isEditable, setIsEditable] = useState<boolean>(true)
   const [stats, setStats] = useState<{ totalStudents: number; evaluatedStr: string; averageScore: string }>({
@@ -310,17 +332,27 @@ export default function Marks() {
       if (res) {
         const rows: TeacherConsoleStudentMarkRow[] = res.students || res.rows || []
         const currentMax = res.maxMarks || 100
+        const currentGrades = res.grades || []
         setMaxMarks(currentMax)
+        setAssessmentGrades(currentGrades)
         setIsEditable(res.isEditable !== false)
 
-        const mapped: StudentMarksEntry[] = rows.map((r: any) => ({
-          student_id: Number(r.student_id || r.studentId),
-          roll_no: r.roll_no || r.rollNo || `STD-${r.student_id}`,
-          student_name: r.student_name || r.studentName || r.name || `Student ${r.student_id}`,
-          obtained_marks: r.obtained_marks !== null && r.obtained_marks !== undefined ? Number(r.obtained_marks) : (r.obtainedMarks !== null && r.obtainedMarks !== undefined ? Number(r.obtainedMarks) : ''),
-          max_marks: currentMax,
-          grade: r.grade || r.gradeName || '-'
-        }))
+        const mapped: StudentMarksEntry[] = rows.map((r: any) => {
+          const rawObt = r.obtained_marks !== null && r.obtained_marks !== undefined ? Number(r.obtained_marks) : (r.obtainedMarks !== null && r.obtainedMarks !== undefined ? Number(r.obtainedMarks) : '')
+          const rawGrade = r.grade || r.gradeName
+          const resolvedGrade = (rawGrade && rawGrade !== '-')
+            ? rawGrade
+            : calculateDynamicGrade(rawObt, currentMax, currentGrades)
+
+          return {
+            student_id: Number(r.student_id || r.studentId),
+            roll_no: r.roll_no || r.rollNo || `STD-${r.student_id}`,
+            student_name: r.student_name || r.studentName || r.name || `Student ${r.student_id}`,
+            obtained_marks: rawObt,
+            max_marks: currentMax,
+            grade: resolvedGrade
+          }
+        })
 
         setStudentMarksList(mapped)
 
@@ -753,10 +785,10 @@ export default function Marks() {
                         </td>
                         <td style={{ textAlign: 'center' }}>
                           {(() => {
-                            const computedGrade = calculateDynamicGrade(currentVal, maxMarks)
-                            const displayGrade = (isEditingAll || isEditing)
+                            const computedGrade = calculateDynamicGrade(currentVal, maxMarks, assessmentGrades)
+                            const displayGrade = (isEditingAll || isEditing || !student.grade || student.grade === '-')
                               ? computedGrade
-                              : ((student.grade && student.grade !== '-') ? student.grade : computedGrade)
+                              : student.grade
 
                             return (
                               <span style={{

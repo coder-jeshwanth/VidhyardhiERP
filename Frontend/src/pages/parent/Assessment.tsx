@@ -213,7 +213,6 @@ export default function ParentAssessment() {
       <div className="assessment-card">
         <div className="card-header">
           <div className="card-title-section">
-            <div className="assessment-icon">📋</div>
             <div>
               <h2>{currentAssessment.name}</h2>
               <p className="assessment-date">Conducted: {currentAssessment.date}</p>
@@ -255,9 +254,12 @@ export default function ParentAssessment() {
                   </span>
                 </div>
               </div>
-              <p className="subject-marks">
-                {subject.marks} / {subject.total} marks
-              </p>
+              <div className="marks-row">
+                <p className="subject-marks">
+                  {subject.marks} / {subject.total} marks
+                </p>
+                <span className="percentage-text">{subject.percentage}%</span>
+              </div>
               <div className="progress-container">
                 <div className="progress-bar-background">
                   <div
@@ -268,7 +270,6 @@ export default function ParentAssessment() {
                     }}
                   ></div>
                 </div>
-                <span className="percentage-text">{subject.percentage}%</span>
               </div>
             </div>
           ))}

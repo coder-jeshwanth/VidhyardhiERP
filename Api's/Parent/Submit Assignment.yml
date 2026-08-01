@@ -1,0 +1,38 @@
+info:
+  name: Submit Assignment
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: http://localhost:8081/api/v1/parent/assignments/submit
+  body:
+    type: multipart-form
+    data:
+      - name: studentId
+        type: text
+        value: "10"
+      - name: assignmentId
+        type: text
+        value: "1"
+      - name: file
+        type: file
+        value:
+          - C:\Users\vinay\Downloads\pcPAPER\Karnataka-Bandsmen-Question-Paper-29-11-2020.pdf
+        contentType: application/pdf
+      - name: driveLink
+        type: text
+        value: ""
+        disabled: true
+      - name: comments
+        type: text
+        value: teacher is super
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJtYXJ5LnNtaXRoQGV4YW1wbGUuY29tIiwicm9sZSI6IlBhcmVudCIsImlhdCI6MTc4NTU4NzQxOCwiZXhwIjoyMTAwOTQ3NDE4fQ.kiE7Kk1OSz4X4GOPLxl6ohojJbpY5z4qAhttYGeHHW7kVn23_UeB-gtv8BelF0YBswpNvQUCkG6YbDHQvui7XQ
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

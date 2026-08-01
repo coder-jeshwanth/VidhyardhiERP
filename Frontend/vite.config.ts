@@ -8,8 +8,8 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': {
-        target: 'http://13.203.202.127:8081',
-        // target: 'http://localhost:8081',
+        // target: 'http://13.203.202.127:8081',
+        target: 'http://localhost:8081',
         changeOrigin: true,
         secure: false,
       }

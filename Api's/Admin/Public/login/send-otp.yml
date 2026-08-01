@@ -10,7 +10,7 @@ http:
     type: json
     data: |-
       {
-        "identifier": "vinayunofficial2003@gmail.com"
+        "identifier": "mary.smith@example.com"
       }
   auth: inherit
 

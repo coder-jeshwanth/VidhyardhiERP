@@ -12,11 +12,10 @@ public class ApiResponse {
     private String role; // optional
     private String token; // optional
 
-    @JsonProperty("first_name")
     private String firstName; // optional
-
-    @JsonProperty("last_name")
     private String lastName; // optional
+
+    private java.util.List<ParentStudentDto> students; // optional for Parent role
 
     public ApiResponse() {}
 
@@ -79,15 +78,14 @@ public class ApiResponse {
     public String getToken() { return token; }
     public void setToken(String token) { this.token = token; }
 
+    @JsonProperty("first_name")
     public String getFirstName() { return firstName; }
     public void setFirstName(String firstName) { this.firstName = firstName; }
 
+    @JsonProperty("last_name")
     public String getLastName() { return lastName; }
     public void setLastName(String lastName) { this.lastName = lastName; }
 
-    @JsonProperty("firstName")
-    public String getFirstNameCamel() { return firstName; }
-
-    @JsonProperty("lastName")
-    public String getLastNameCamel() { return lastName; }
+    public java.util.List<ParentStudentDto> getStudents() { return students; }
+    public void setStudents(java.util.List<ParentStudentDto> students) { this.students = students; }
 }

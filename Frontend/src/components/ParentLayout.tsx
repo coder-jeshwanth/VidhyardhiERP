@@ -47,26 +47,34 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
         console.error(e)
       }
     }
-    const initialList = [
+    const parentStudentsRaw = localStorage.getItem('parent_students')
+    if (parentStudentsRaw) {
+      try {
+        const pStudents = JSON.parse(parentStudentsRaw)
+        if (Array.isArray(pStudents) && pStudents.length > 0) {
+          return pStudents.map((s: any) => ({
+            id: String(s.student_id || s.id),
+            name: s.name || s.student_name || 'Student',
+            admission: `STD-${s.student_id || s.id}`,
+            class: s.class_name || 'School Class',
+            section: '',
+            standard: s.class_name ? String(s.class_name).replace(/[^0-9]/g, '') || '1' : '1'
+          }))
+        }
+      } catch (e) {
+        console.error(e)
+      }
+    }
+    return [
       {
-        id: 'arjun',
-        name: 'Arjun Kumar',
-        admission: 'VID-2024-0156',
-        class: '5th Standard',
-        section: 'A',
-        standard: '5',
-      },
-      {
-        id: 'rohan',
-        name: 'Rohan Kumar',
-        admission: 'VID-2024-0284',
-        class: '4th Standard',
-        section: 'B',
-        standard: '4',
+        id: '1',
+        name: 'Student',
+        admission: 'STD-001',
+        class: 'School Class',
+        section: '',
+        standard: '1',
       }
     ]
-    localStorage.setItem('childrenProfiles', JSON.stringify(initialList))
-    return initialList
   })
 
   const [activeStudent, setActiveStudent] = useState(() => {

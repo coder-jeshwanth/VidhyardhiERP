@@ -131,6 +131,30 @@ export const verifyOtp = async (identifier: string, otp: string | number): Promi
     setUserName(fullName);
   }
 
+  if (data.students && Array.isArray(data.students) && data.students.length > 0) {
+    localStorage.setItem('parent_students', JSON.stringify(data.students));
+
+    const mappedChildren = data.students.map((s: any) => {
+      const stId = String(s.student_id || s.studentId || s.id || '');
+      const stName = s.name || s.student_name || s.studentName || `Student ${stId}`;
+      const clsName = s.class_name || s.className || 'School Class';
+      const stdNum = clsName ? String(clsName).replace(/[^0-9]/g, '') || '1' : '1';
+
+      return {
+        id: stId,
+        name: stName,
+        admission: `STD-${stId}`,
+        class: clsName,
+        section: '',
+        standard: stdNum
+      };
+    });
+
+    localStorage.setItem('childrenProfiles', JSON.stringify(mappedChildren));
+    localStorage.setItem('activeStudent', JSON.stringify(mappedChildren[0]));
+    localStorage.setItem('selectedStandard', mappedChildren[0].standard);
+  }
+
   return data;
 };
 

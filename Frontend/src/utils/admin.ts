@@ -90,3 +90,14 @@ export const deleteAdmin = async (id: number | string): Promise<any> => {
   return data;
 };
 
+export const getAdminDashboardData = async (academicYearId?: number | string): Promise<any> => {
+  const query = academicYearId ? `?academicYearId=${academicYearId}` : '';
+  const response = await authenticatedFetch(`/api/v1/admin/dashboard${query}`);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch admin dashboard data');
+  }
+  return data;
+};
+
+

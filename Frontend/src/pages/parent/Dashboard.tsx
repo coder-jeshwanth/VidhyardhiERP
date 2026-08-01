@@ -1,9 +1,9 @@
 import { useNavigate } from 'react-router-dom'
-import { 
-  CalendarCheck, 
-  FileEdit, 
-  CalendarRange, 
-  HelpCircle, 
+import {
+  CalendarCheck,
+  FileEdit,
+  CalendarRange,
+  HelpCircle,
   PartyPopper,
   Clock,
   BookOpen,
@@ -51,7 +51,7 @@ export default function ParentDashboard({ username = 'Parent' }: DashboardProps)
 
   return (
     <div className="dashboard-wrapper">
-      
+
       {/* ================= FULL WIDTH HERO ================= */}
       <div className="welcome-card">
         <div className="welcome-info">
@@ -68,7 +68,7 @@ export default function ParentDashboard({ username = 'Parent' }: DashboardProps)
       </div>
 
       <div className="dashboard-grid">
-        
+
         {/* ================= LEFT COLUMN ================= */}
         <div className="dash-col-left">
 
@@ -134,7 +134,7 @@ export default function ParentDashboard({ username = 'Parent' }: DashboardProps)
               <h3>Recent Assessment Scores</h3>
               <FileEdit size={20} color="#64748b" />
             </div>
-            
+
             <div className="score-bar-wrapper">
               <div className="score-header">
                 <span>FA 1 - Mathematics</span>
@@ -144,7 +144,7 @@ export default function ParentDashboard({ username = 'Parent' }: DashboardProps)
                 <div className="score-fill" style={{ width: '90%' }}></div>
               </div>
             </div>
-            
+
             <div className="score-bar-wrapper">
               <div className="score-header">
                 <span>FA 1 - Science</span>
@@ -180,8 +180,8 @@ export default function ParentDashboard({ username = 'Parent' }: DashboardProps)
               {quickActions.map((action, index) => {
                 const Icon = action.icon
                 return (
-                  <button 
-                    key={index} 
+                  <button
+                    key={index}
                     className="quick-action-btn"
                     onClick={() => navigate(action.path)}
                   >
@@ -201,7 +201,7 @@ export default function ParentDashboard({ username = 'Parent' }: DashboardProps)
                 View All <ChevronRight size={16} />
               </a>
             </div>
-            
+
             <div className="event-item-mini">
               <div className="event-date-box">
                 <span className="month">Jul</span>
@@ -212,7 +212,7 @@ export default function ParentDashboard({ username = 'Parent' }: DashboardProps)
                 <p>Main Sports Ground • 09:00 AM</p>
               </div>
             </div>
-            
+
             <div className="event-item-mini">
               <div className="event-date-box">
                 <span className="month">Aug</span>
@@ -223,7 +223,7 @@ export default function ParentDashboard({ username = 'Parent' }: DashboardProps)
                 <p>School Auditorium • 10:00 AM</p>
               </div>
             </div>
-            
+
             <div className="event-item-mini">
               <div className="event-date-box">
                 <span className="month">Sep</span>

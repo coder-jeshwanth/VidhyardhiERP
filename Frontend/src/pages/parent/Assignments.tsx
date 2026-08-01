@@ -236,7 +236,7 @@ export default function Assignments() {
         <div className="custom-dropdown-container">
           <button 
             type="button"
-            className="custom-dropdown-trigger"
+            className={`custom-dropdown-trigger ${selectedSubject !== 'All Subjects' ? 'active' : ''}`}
             onClick={() => setDropdownOpen(!dropdownOpen)}
           >
             <Filter size={16} className="subject-filter-icon" />

@@ -85,4 +85,15 @@ export const getTeachersByAcademicYear = async (academicYearId: number | string)
   return data;
 };
 
+export const getTeacherDashboardData = async (academicYearId?: number | string): Promise<any> => {
+  const query = academicYearId ? `?academicYearId=${academicYearId}` : '';
+  const response = await authenticatedFetch(`/api/v1/teacher/console/dashboard${query}`);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch teacher dashboard data');
+  }
+  return data;
+};
+
+
 

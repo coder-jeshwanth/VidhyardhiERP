@@ -147,17 +147,7 @@ export default function ParentTimetable() {
     <div className="parent-timetable-container">
       {/* Legend & Tabs */}
       <div className="timetable-top-bar">
-        <div className="timetable-legend">
-          <div className="legend-item"><span className="legend-dot dot-english"></span>English</div>
-          <div className="legend-item"><span className="legend-dot dot-math"></span>Mathematics</div>
-          <div className="legend-item"><span className="legend-dot dot-science"></span>Science/EVS</div>
-          <div className="legend-item"><span className="legend-dot dot-hindi"></span>Hindi</div>
-          {standard === '5' ? (
-            <div className="legend-item"><span className="legend-dot dot-social"></span>Social Studies</div>
-          ) : (
-            <div className="legend-item"><span className="legend-dot dot-cs"></span>Computer Science</div>
-          )}
-        </div>
+
 
         <div className="modern-tabs-bg">
           <button 

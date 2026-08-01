@@ -20,4 +20,20 @@ public class ParentController {
         ApiResponse response = parentService.getStudentTimetable(authHeader, studentId);
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
+
+    @GetMapping("/academic-records")
+    public ResponseEntity<ApiResponse> getAcademicRecords(
+            @RequestHeader(value = "Authorization", required = true) String authHeader,
+            @RequestParam("studentId") Long studentId) {
+        ApiResponse response = parentService.getAcademicRecords(authHeader, studentId);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
+    @GetMapping("/assessments")
+    public ResponseEntity<ApiResponse> getStudentAssessments(
+            @RequestHeader(value = "Authorization", required = true) String authHeader,
+            @RequestParam("studentId") Long studentId) {
+        ApiResponse response = parentService.getStudentAssessments(authHeader, studentId);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
 }

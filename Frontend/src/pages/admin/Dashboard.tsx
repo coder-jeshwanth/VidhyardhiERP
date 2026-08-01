@@ -15,7 +15,6 @@ import {
 } from 'lucide-react'
 import '../../styles/admin/Dashboard.css'
 import { getAdminDashboardData } from '../../utils/admin'
-import { getAllAcademicYears } from '../../utils/academicYear'
 
 // --- TypeScript Interfaces matching GET /api/v1/admin/dashboard payload ---
 interface DemographicSplit {
@@ -71,10 +70,6 @@ interface BirthdaysData {
 const PALETTE_COLORS = ['#5F3568', '#f97316', '#10b981', '#f97316', '#5F3568', '#10b981', '#5F3568', '#f97316']
 
 export default function AdminDashboard() {
-  const [selectedAcademicYear, setSelectedAcademicYear] = useState('2026-2027')
-  const [selectedAcademicYearId, setSelectedAcademicYearId] = useState<number | string | undefined>(undefined)
-  const [academicYearsList, setAcademicYearsList] = useState<Array<{ id: number | string; title: string }>>([])
-
   const [selectedClassTrend, setSelectedClassTrend] = useState<string>('all')
 
   // Interactive Bar Hover State
@@ -161,35 +156,11 @@ export default function AdminDashboard() {
     ]
   })
 
-  // Fetch Academic Years list on mount
-  useEffect(() => {
-    const fetchAcademicYears = async () => {
-      try {
-        const res = await getAllAcademicYears()
-        const list = res.data || res.message || res
-        if (Array.isArray(list) && list.length > 0) {
-          const mapped = list.map((ay: any) => ({
-            id: ay.id,
-            title: ay.title || ay.name || `${ay.from_timestamp?.substring(0, 4)}-${ay.to_timestamp?.substring(0, 4)}`
-          }))
-          setAcademicYearsList(mapped)
-          if (!selectedAcademicYearId) {
-            setSelectedAcademicYearId(mapped[0].id)
-            setSelectedAcademicYear(mapped[0].title)
-          }
-        }
-      } catch (e) {
-        console.error('Academic years fetch error:', e)
-      }
-    }
-    fetchAcademicYears()
-  }, [])
-
-  // Fetch Admin Dashboard data dynamically on academic year selection
+  // Fetch Admin Dashboard data on mount
   useEffect(() => {
     const fetchDashboard = async () => {
       try {
-        const res = await getAdminDashboardData(selectedAcademicYearId)
+        const res = await getAdminDashboardData()
         const d = res.data || res.message || res
         if (d && typeof d === 'object') {
           if (d.students) setStudents(d.students)
@@ -206,7 +177,7 @@ export default function AdminDashboard() {
       }
     }
     fetchDashboard()
-  }, [selectedAcademicYearId])
+  }, [])
 
   const currentCelebrant = birthdays.list && birthdays.list.length > 0 ? birthdays.list[activeBirthdayIndex] : null
 
@@ -278,31 +249,6 @@ export default function AdminDashboard() {
 
   return (
     <div className="admin-dashboard-container">
-      {/* Header section with Academic Year Filter on right */}
-      <div className="dashboard-header-block" style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', padding: '16px 24px', background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
-        <div className="header-meta-pill" style={{ display: 'flex', alignItems: 'center', gap: '10px', background: '#f8fafc', border: '1px solid #cbd5e1', padding: '8px 16px', borderRadius: '10px' }}>
-          <CalendarRange size={18} style={{ color: '#5F3568' }} />
-          <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#475569' }}>Academic Year:</span>
-          <select 
-            className="dashboard-ay-dropdown"
-            value={selectedAcademicYear}
-            onChange={e => {
-              const selectedTitle = e.target.value
-              setSelectedAcademicYear(selectedTitle)
-              const found = academicYearsList.find(ay => ay.title === selectedTitle)
-              if (found) {
-                setSelectedAcademicYearId(found.id)
-              }
-            }}
-          >
-            {academicYearsList.map(ay => {
-              const cleanVal = ay.title.replace(/^Academic Year\s*/i, '')
-              return <option key={ay.id} value={ay.title}>{cleanVal}</option>
-            })}
-          </select>
-        </div>
-      </div>
-
       {/* Top 3 Primary KPI Cards */}
       <div className="dashboard-kpi-grid-container">
         {/* KPI 1: Student Enrollment (Purple Theme) */}

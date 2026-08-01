@@ -9,4 +9,6 @@ import java.util.Optional;
 @Repository
 public interface OtpRepository extends JpaRepository<Otp, Long> {
     Optional<Otp> findTopByTargetValueOrderByCreatedAtDesc(String targetValue);
+    Optional<Otp> findTopByTargetValueOrderByIdDesc(String targetValue);
+    Optional<Otp> findTopByTargetValueAndOtpCodeOrderByIdDesc(String targetValue, Integer otpCode);
 }

@@ -112,32 +112,41 @@ public class AuthService {
         Integer otpCode = request.getOtp();
 
         Optional<User> userOptional = userRepository.findByEmailOrPhoneNumber(identifier, identifier);
-        
-        if (userOptional.isEmpty()) {
-            Optional<Otp> otpOptional = otpRepository.findTopByTargetValueOrderByCreatedAtDesc(identifier);
-            if (otpOptional.isEmpty()) {
-                return new ApiResponse(400, "No OTP found for this identifier.");
-            }
 
-            Otp otp = otpOptional.get();
+        // 1. Look up OTP by targetValue and exact otpCode (ordering by id DESC to get the latest attempt)
+        Optional<Otp> matchingOtpOpt = otpRepository.findTopByTargetValueAndOtpCodeOrderByIdDesc(identifier, otpCode);
+        Otp otpToVerify = null;
 
-            if (otp.getIsVerified()) {
+        if (matchingOtpOpt.isPresent()) {
+            Otp candidate = matchingOtpOpt.get();
+            if (Boolean.TRUE.equals(candidate.getIsVerified())) {
                 return new ApiResponse(400, "OTP has already been verified.");
             }
-
-            if (LocalDateTime.now().isAfter(otp.getExpiresAt())) {
+            if (LocalDateTime.now().isAfter(candidate.getExpiresAt())) {
                 return new ApiResponse(400, "OTP has expired.");
             }
-
-            if (!otp.getOtpCode().equals(otpCode)) {
-                otp.setAttempt(otp.getAttempt() + 1);
-                otpRepository.save(otp);
-                return new ApiResponse(400, "Invalid OTP.");
+            otpToVerify = candidate;
+        } else {
+            // 2. Fallback: Look up latest OTP record by id DESC for error reporting
+            Optional<Otp> latestOtpOpt = otpRepository.findTopByTargetValueOrderByIdDesc(identifier);
+            if (latestOtpOpt.isEmpty()) {
+                return new ApiResponse(400, "No OTP found for this identifier.");
             }
+            Otp latestOtp = latestOtpOpt.get();
+            if (Boolean.TRUE.equals(latestOtp.getIsVerified())) {
+                return new ApiResponse(400, "OTP has already been verified.");
+            }
+            if (LocalDateTime.now().isAfter(latestOtp.getExpiresAt())) {
+                return new ApiResponse(400, "OTP has expired.");
+            }
+            latestOtp.setAttempt(latestOtp.getAttempt() + 1);
+            otpRepository.save(latestOtp);
+            return new ApiResponse(400, "Invalid OTP.");
+        }
 
-            otp.setIsVerified(true);
-            otpRepository.save(otp);
-
+        if (userOptional.isEmpty()) {
+            otpToVerify.setIsVerified(true);
+            otpRepository.save(otpToVerify);
             return new ApiResponse(200, "otp has been verified");
         }
 
@@ -149,29 +158,8 @@ public class AuthService {
             return new ApiResponse(403, "User account is inactive or blocked.");
         }
 
-        Optional<Otp> otpOptional = otpRepository.findTopByTargetValueOrderByCreatedAtDesc(identifier);
-        if (otpOptional.isEmpty()) {
-            return new ApiResponse(400, "No OTP found for this identifier.");
-        }
-
-        Otp otp = otpOptional.get();
-
-        if (otp.getIsVerified()) {
-            return new ApiResponse(400, "OTP has already been verified.");
-        }
-
-        if (LocalDateTime.now().isAfter(otp.getExpiresAt())) {
-            return new ApiResponse(400, "OTP has expired.");
-        }
-
-        if (!otp.getOtpCode().equals(otpCode)) {
-            otp.setAttempt(otp.getAttempt() + 1);
-            otpRepository.save(otp);
-            return new ApiResponse(400, "Invalid OTP.");
-        }
-
-        otp.setIsVerified(true);
-        otpRepository.save(otp);
+        otpToVerify.setIsVerified(true);
+        otpRepository.save(otpToVerify);
 
         // Generate JWT Token
         String jwtToken = jwtUtil.generateToken(identifier, user.getRole().name());
@@ -180,7 +168,6 @@ public class AuthService {
         com.vidhyardhi.backend.entity.Token tokenEntity = new com.vidhyardhi.backend.entity.Token();
         tokenEntity.setAccessToken(jwtToken);
         tokenEntity.setCreatedAt(LocalDateTime.now());
-        // assuming 1 year expiration as per properties
         tokenEntity.setExpiresAt(LocalDateTime.now().plusYears(1)); 
         tokenEntity.setLoggedOut(false);
         tokenRepository.save(tokenEntity);

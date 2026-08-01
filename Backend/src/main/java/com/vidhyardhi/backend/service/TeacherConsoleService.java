@@ -1933,7 +1933,7 @@ public class TeacherConsoleService {
         return null;
     }
 
-    public ApiResponse getDashboardData(String authHeader, Long academicYearId) {
+    public ApiResponse getDashboardData(String authHeader) {
         User user = verifyTeacherAndGetUser(authHeader);
         List<Teacher> teachers = teacherRepository.findAllByUserIdOrId(user.getId()).stream()
                 .filter(t -> t.getUser() != null && t.getUser().getId().equals(user.getId()))
@@ -1943,20 +1943,21 @@ public class TeacherConsoleService {
         }
         Teacher teacher = teachers.get(0);
 
-        // Resolve Academic Year
+        // Resolve Academic Year using local system date & time
+        LocalDateTime now = LocalDateTime.now();
+        List<AcademicYear> allYears = academicYearRepository.findAll();
         AcademicYear academicYear = null;
-        if (academicYearId != null) {
-            Optional<AcademicYear> ayOptional = academicYearRepository.findById(academicYearId);
-            if (ayOptional.isEmpty()) {
-                return new ApiResponse(404, "Academic year not found");
+        for (AcademicYear ay : allYears) {
+            if (ay.getFromTimestamp() != null && ay.getToTimestamp() != null) {
+                if (!now.isBefore(ay.getFromTimestamp()) && !now.isAfter(ay.getToTimestamp())) {
+                    academicYear = ay;
+                    break;
+                }
             }
-            academicYear = ayOptional.get();
-        } else {
-            List<AcademicYear> allYears = academicYearRepository.findAll();
-            if (!allYears.isEmpty()) {
-                allYears.sort((a, b) -> b.getFromTimestamp().compareTo(a.getFromTimestamp()));
-                academicYear = allYears.get(0);
-            }
+        }
+        if (academicYear == null && !allYears.isEmpty()) {
+            allYears.sort((a, b) -> b.getFromTimestamp().compareTo(a.getFromTimestamp()));
+            academicYear = allYears.get(0);
         }
         if (academicYear == null) {
             return new ApiResponse(404, "No academic year found in the system.");

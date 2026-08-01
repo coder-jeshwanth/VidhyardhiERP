@@ -116,7 +116,9 @@ public class ParentService {
             List<ParentAcademicRecordResponseDto> single = new ArrayList<>();
             String ayStr = formatAcademicYearShort(student.getAcademicYear());
             String className = student.getSchoolClass() != null ? student.getSchoolClass().getName() : "N/A";
-            single.add(new ParentAcademicRecordResponseDto(student.getId(), className, ayStr));
+            Long classId = student.getSchoolClass() != null ? student.getSchoolClass().getId() : null;
+            Long ayId = student.getAcademicYear() != null ? student.getAcademicYear().getId() : null;
+            single.add(new ParentAcademicRecordResponseDto(student.getId(), classId, className, ayId, ayStr));
             return new ApiResponse(200, single);
         }
 
@@ -126,7 +128,9 @@ public class ParentService {
                 .filter(s -> s.getSchoolClass() != null && s.getAcademicYear() != null)
                 .map(s -> {
                     String ayStr = formatAcademicYearShort(s.getAcademicYear());
-                    return new ParentAcademicRecordResponseDto(s.getId(), s.getSchoolClass().getName(), ayStr);
+                    Long classId = s.getSchoolClass().getId();
+                    Long ayId = s.getAcademicYear().getId();
+                    return new ParentAcademicRecordResponseDto(s.getId(), classId, s.getSchoolClass().getName(), ayId, ayStr);
                 })
                 .collect(Collectors.toList());
 

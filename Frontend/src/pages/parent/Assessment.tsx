@@ -1,133 +1,89 @@
 import { useState, useRef, useEffect } from 'react'
 import { ChevronDown, Download, X, FileText } from 'lucide-react'
 import '../styles/Assessment.css'
-
-interface Subject {
-  name: string
-  marks: number
-  total: number
-  grade: string
-  percentage: number
-}
-
-interface Assessment {
-  id: string
-  name: string
-  type: string
-  date: string
-  isRecent: boolean
-  totalMarks: number
-  totalObtained: number
-  percentage: number
-  subjects: Subject[]
-}
-
-const standardsData: Record<string, { label: string, academicYear: string }> = {
-  '5': { label: '10th Standard', academicYear: '2026-27' },
-  '4': { label: '9th Standard', academicYear: '2025-26' },
-  '3': { label: '8th Standard', academicYear: '2024-25' },
-  '2': { label: '7th Standard', academicYear: '2023-24' },
-  '1': { label: '6th Standard', academicYear: '2022-23' },
-}
+import {
+  getParentAcademicRecords,
+  getParentAssessments,
+  type ParentAcademicRecord,
+  type ParentAssessmentItem
+} from '../../utils/student'
 
 export default function ParentAssessment() {
-  const [activeTab, setActiveTab] = useState('FA 1')
-  const [selectedStandard, setSelectedStandard] = useState<'1' | '2' | '3' | '4' | '5'>(() => {
-    const saved = localStorage.getItem('selectedStandard')
-    if (saved && ['1', '2', '3', '4', '5'].includes(saved)) {
-      return saved as '1' | '2' | '3' | '4' | '5'
-    }
-    return '5'
-  })
+  const [academicRecords, setAcademicRecords] = useState<ParentAcademicRecord[]>([])
+  const [selectedRecord, setSelectedRecord] = useState<ParentAcademicRecord | null>(null)
+  
+  const [assessments, setAssessments] = useState<ParentAssessmentItem[]>([])
+  const [activeTabId, setActiveTabId] = useState<string>('')
+  
   const [isClassDropdownOpen, setIsClassDropdownOpen] = useState(false)
   const [showPreviewModal, setShowPreviewModal] = useState(false)
-  const [studentName] = useState(() => {
-    const saved = localStorage.getItem('activeStudent')
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved)
-        return parsed.name
-      } catch (e) {
-        console.error(e)
-      }
-    }
-    return 'Rohan Kumar'
-  })
+  const [loading, setLoading] = useState<boolean>(true)
+  const [error, setError] = useState<string | null>(null)
+
+  // Retrieve active student info
+  const activeStudentStr = localStorage.getItem('activeStudent')
+  const activeStudent = activeStudentStr ? JSON.parse(activeStudentStr) : { name: 'Arjun Kumar', id: 2 }
+  const studentId = activeStudent.id || activeStudent.studentId || 2
+
   const dropdownRef = useRef<HTMLDivElement>(null)
 
+  // Close dropdown on outside click
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setIsClassDropdownOpen(false)
       }
     }
-    document.addEventListener("mousedown", handleClickOutside)
+    document.addEventListener('mousedown', handleClickOutside)
     return () => {
-      document.removeEventListener("mousedown", handleClickOutside)
+      document.removeEventListener('mousedown', handleClickOutside)
     }
   }, [])
 
-  const assessmentData: Record<string, Assessment> = {
-    'FA 1': {
-      id: 'fa1',
-      name: 'Formative Assessment 1',
-      type: 'Formative',
-      date: 'February 2026',
-      isRecent: false,
-      totalMarks: 700,
-      totalObtained: 580,
-      percentage: 83,
-      subjects: [
-        { name: 'Mathematics', marks: 85, total: 100, grade: 'A', percentage: 85 },
-        { name: 'Physics', marks: 74, total: 100, grade: 'B+', percentage: 74 },
-        { name: 'Chemistry', marks: 80, total: 100, grade: 'A', percentage: 80 },
-        { name: 'English', marks: 89, total: 100, grade: 'A+', percentage: 89 },
-        { name: 'Biology', marks: 76, total: 100, grade: 'B+', percentage: 76 },
-        { name: 'Computer Science', marks: 93, total: 100, grade: 'A+', percentage: 93 },
-        { name: 'Hindi', marks: 83, total: 100, grade: 'A', percentage: 83 },
-      ]
-    },
-    'FA 2': {
-      id: 'fa2',
-      name: 'Formative Assessment 2',
-      type: 'Formative',
-      date: 'January 2026',
-      isRecent: false,
-      totalMarks: 700,
-      totalObtained: 570,
-      percentage: 81,
-      subjects: [
-        { name: 'Mathematics', marks: 83, total: 100, grade: 'A', percentage: 83 },
-        { name: 'Physics', marks: 72, total: 100, grade: 'B+', percentage: 72 },
-        { name: 'Chemistry', marks: 78, total: 100, grade: 'B+', percentage: 78 },
-        { name: 'English', marks: 87, total: 100, grade: 'A+', percentage: 87 },
-        { name: 'Biology', marks: 74, total: 100, grade: 'B+', percentage: 74 },
-        { name: 'Computer Science', marks: 91, total: 100, grade: 'A+', percentage: 91 },
-        { name: 'Hindi', marks: 81, total: 100, grade: 'A', percentage: 81 },
-      ]
-    },
-    'SA 1': {
-      id: 'sa1',
-      name: 'Summative Assessment 1',
-      type: 'Summative',
-      date: 'March 2026',
-      isRecent: true,
-      totalMarks: 700,
-      totalObtained: 595,
-      percentage: 85,
-      subjects: [
-        { name: 'Mathematics', marks: 88, total: 100, grade: 'A', percentage: 88 },
-        { name: 'Physics', marks: 76, total: 100, grade: 'B+', percentage: 76 },
-        { name: 'Chemistry', marks: 82, total: 100, grade: 'A', percentage: 82 },
-        { name: 'English', marks: 91, total: 100, grade: 'A+', percentage: 91 },
-        { name: 'Biology', marks: 78, total: 100, grade: 'B+', percentage: 78 },
-        { name: 'Computer Science', marks: 95, total: 100, grade: 'A+', percentage: 95 },
-        { name: 'Hindi', marks: 85, total: 100, grade: 'A', percentage: 85 },
-      ]
+  // 1. Fetch Academic Records API: GET /api/v1/parent/academic-records?studentId=...
+  useEffect(() => {
+    const fetchRecords = async () => {
+      try {
+        const records = await getParentAcademicRecords(studentId)
+        if (Array.isArray(records) && records.length > 0) {
+          setAcademicRecords(records)
+          // Find matching record or default to first
+          const currentRec = records.find(r => String(r.student_id) === String(studentId)) || records[0]
+          setSelectedRecord(currentRec)
+        }
+      } catch (err: any) {
+        console.error('Error fetching academic records API:', err)
+      }
     }
-  }
+    fetchRecords()
+  }, [studentId])
 
-  const currentAssessment = assessmentData[activeTab]
+  // 2. Fetch Assessments API: GET /api/v1/parent/assessments?studentId=...
+  useEffect(() => {
+    const fetchAssessmentsData = async () => {
+      setLoading(true)
+      setError(null)
+      try {
+        const queryStudentId = selectedRecord?.student_id || studentId
+        const data = await getParentAssessments(queryStudentId)
+        if (Array.isArray(data) && data.length > 0) {
+          setAssessments(data)
+          setActiveTabId(data[0].id)
+        } else {
+          setAssessments([])
+          setActiveTabId('')
+        }
+      } catch (err: any) {
+        console.error('Error fetching parent assessments API:', err)
+        setError(err.message || 'Failed to load assessment details')
+      } finally {
+        setLoading(false)
+      }
+    }
+    fetchAssessmentsData()
+  }, [selectedRecord, studentId])
+
+  const currentAssessment = assessments.find(a => String(a.id) === String(activeTabId)) || assessments[0]
 
   const getGradeColor = (grade: string): string => {
     const gradeColors: Record<string, string> = {
@@ -162,45 +118,48 @@ export default function ParentAssessment() {
         
         {/* Tabs */}
         <div className="assessment-tabs" style={{ marginBottom: 0, flex: 1 }}>
-          {Object.keys(assessmentData).map((tab) => (
+          {assessments.map((ass) => (
             <button
-              key={tab}
-              className={`tab-button ${activeTab === tab ? 'active' : ''}`}
-              onClick={() => setActiveTab(tab)}
+              key={ass.id}
+              className={`tab-button ${String(activeTabId) === String(ass.id) ? 'active' : ''}`}
+              onClick={() => setActiveTabId(ass.id)}
             >
-              <span className="tab-label">{tab}</span>
+              <span className="tab-label">{ass.name}</span>
               <span className="tab-type">
-                {assessmentData[tab].type}
+                {ass.type}
               </span>
             </button>
           ))}
         </div>
 
-        {/* Class Selector */}
+        {/* Academic Record Selector */}
         <div className="custom-class-selector" ref={dropdownRef}>
           <span className="selector-label">Academic Record:</span>
           <button 
             className={`class-dropdown-btn ${isClassDropdownOpen ? 'active' : ''}`}
             onClick={() => setIsClassDropdownOpen(!isClassDropdownOpen)}
           >
-            <span>{standardsData[selectedStandard].label} ({standardsData[selectedStandard].academicYear})</span>
+            <span>
+              {selectedRecord 
+                ? `${selectedRecord.class_name} (${selectedRecord.academic_year})` 
+                : 'Select Academic Record'}
+            </span>
             <ChevronDown size={16} className={`chevron-icon ${isClassDropdownOpen ? 'open' : ''}`} />
           </button>
           
           {isClassDropdownOpen && (
             <div className="class-dropdown-menu">
               <div className="dropdown-options">
-                {Object.keys(standardsData).sort((a, b) => Number(b) - Number(a)).map((key) => (
+                {academicRecords.map((rec) => (
                   <button
-                    key={key}
-                    className={`class-dropdown-item ${selectedStandard === key ? 'selected' : ''}`}
+                    key={`${rec.student_id}-${rec.class_id}`}
+                    className={`class-dropdown-item ${selectedRecord?.class_id === rec.class_id ? 'selected' : ''}`}
                     onClick={() => {
-                      setSelectedStandard(key as any)
-                      localStorage.setItem('selectedStandard', key)
+                      setSelectedRecord(rec)
                       setIsClassDropdownOpen(false)
                     }}
                   >
-                    {standardsData[key].label} ({standardsData[key].academicYear}) {key === '5' ? ' - Current' : ''}
+                    {rec.class_name} ({rec.academic_year})
                   </button>
                 ))}
               </div>
@@ -209,96 +168,116 @@ export default function ParentAssessment() {
         </div>
       </div>
 
-      {/* Assessment Card */}
-      <div className="assessment-card">
-        <div className="card-header">
-          <div className="card-title-section">
-            <div>
-              <h2>{currentAssessment.name}</h2>
-              <p className="assessment-date">Conducted: {currentAssessment.date}</p>
-            </div>
-          </div>
-          <div className="score-section">
-            <div className="score-details" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
-              <div className="total-score">
-                <div className="score-value">{currentAssessment.totalObtained}</div>
-                <div className="score-total">/{currentAssessment.totalMarks}</div>
-              </div>
-              <div className="assessment-class" style={{ color: '#5F3568', fontWeight: 600, fontSize: '15px', marginTop: '4px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                First Class
-              </div>
-            </div>
-            <div className="percentage-badge">
-              <div className="percentage-value">{currentAssessment.percentage}%</div>
-            </div>
-          </div>
+      {loading ? (
+        <div style={{ padding: '60px', textAlign: 'center', color: '#64748b', fontSize: '15px' }}>
+          Loading assessment details...
         </div>
-
-        {/* Subjects Grid */}
-        <div className="subjects-grid">
-          {currentAssessment.subjects.map((subject, index) => (
-            <div key={index} className="subject-card">
-              <div className="subject-header">
-                <h3 className="subject-name">{subject.name}</h3>
-                <div
-                  className="grade-badge"
-                  style={{
-                    backgroundColor: getGradeBackgroundColor(subject.grade),
-                  }}
-                >
-                  <span
-                    className="grade-text"
-                    style={{ color: getGradeColor(subject.grade) }}
-                  >
-                    {subject.grade}
-                  </span>
+      ) : error ? (
+        <div style={{ padding: '40px', textAlign: 'center', color: '#ef4444' }}>
+          {error}
+        </div>
+      ) : !currentAssessment ? (
+        <div style={{ padding: '60px', textAlign: 'center', color: '#94a3b8' }}>
+          No assessment records available for this student.
+        </div>
+      ) : (
+        /* Assessment Card */
+        <div className="assessment-card">
+          <div className="card-header">
+            <div className="card-title-section">
+              <div>
+                <h2>{currentAssessment.name}</h2>
+                <p className="assessment-date">Conducted: {currentAssessment.date}</p>
+              </div>
+            </div>
+            <div className="score-section">
+              <div className="score-details" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+                <div className="total-score">
+                  <div className="score-value">{currentAssessment.totalObtained}</div>
+                  <div className="score-total">/{currentAssessment.totalMarks}</div>
+                </div>
+                <div className="assessment-class" style={{ color: '#5F3568', fontWeight: 600, fontSize: '15px', marginTop: '4px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  {currentAssessment.percentage >= 60 ? 'First Class' : currentAssessment.percentage >= 35 ? 'Pass' : 'Requires Improvement'}
                 </div>
               </div>
-              <div className="marks-row">
-                <p className="subject-marks">
-                  {subject.marks} / {subject.total} marks
-                </p>
-                <span className="percentage-text">{subject.percentage}%</span>
-              </div>
-              <div className="progress-container">
-                <div className="progress-bar-background">
-                  <div
-                    className="progress-bar-fill"
-                    style={{
-                      width: `${subject.percentage}%`,
-                      backgroundColor: getGradeColor(subject.grade),
-                    }}
-                  ></div>
-                </div>
+              <div className="percentage-badge">
+                <div className="percentage-value">{currentAssessment.percentage}%</div>
               </div>
             </div>
-          ))}
-        </div>
+          </div>
 
-        {/* Grade Scale */}
-        <div className="grade-scale" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', flexWrap: 'wrap', gap: '20px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
-            <span className="grade-scale-label">Grade Scale:</span>
-            <div className="grades-container">
-              {['A+', 'A', 'B+', 'B'].map((grade) => (
-                <div key={grade} className="grade-item">
-                  <span
-                    className="grade-dot"
-                    style={{ backgroundColor: getGradeColor(grade) }}
-                  ></span>
-                  <span className="grade-name">{grade}</span>
+          {/* Subjects Grid */}
+          {currentAssessment.subjects && currentAssessment.subjects.length > 0 ? (
+            <div className="subjects-grid">
+              {currentAssessment.subjects.map((subject, index) => (
+                <div key={index} className="subject-card">
+                  <div className="subject-header">
+                    <h3 className="subject-name">{subject.name}</h3>
+                    <div
+                      className="grade-badge"
+                      style={{
+                        backgroundColor: getGradeBackgroundColor(subject.grade),
+                      }}
+                    >
+                      <span
+                        className="grade-text"
+                        style={{ color: getGradeColor(subject.grade) }}
+                      >
+                        {subject.grade}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="marks-row">
+                    <p className="subject-marks">
+                      {subject.marks} / {subject.total} marks
+                    </p>
+                    <span className="percentage-text">{subject.percentage}%</span>
+                  </div>
+                  <div className="progress-container">
+                    <div className="progress-bar-background">
+                      <div
+                        className="progress-bar-fill"
+                        style={{
+                          width: `${subject.percentage}%`,
+                          backgroundColor: getGradeColor(subject.grade),
+                        }}
+                      ></div>
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>
+          ) : (
+            <div style={{ padding: '30px', textAlign: 'center', color: '#94a3b8', background: '#f8fafc', borderRadius: '12px', marginBottom: '20px' }}>
+              Marks evaluation in progress for this assessment.
+            </div>
+          )}
+
+          {/* Grade Scale & Download Button */}
+          <div className="grade-scale" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', flexWrap: 'wrap', gap: '20px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
+              <span className="grade-scale-label">Grade Scale:</span>
+              <div className="grades-container">
+                {['A+', 'A', 'B+', 'B', 'C'].map((grade) => (
+                  <div key={grade} className="grade-item">
+                    <span
+                      className="grade-dot"
+                      style={{ backgroundColor: getGradeColor(grade) }}
+                    ></span>
+                    <span className="grade-name">{grade}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <button className="download-cert-btn" onClick={() => setShowPreviewModal(true)}>
+              <Download size={14} /> Download Marks Card
+            </button>
           </div>
-          <button className="download-cert-btn" onClick={() => setShowPreviewModal(true)}>
-            <Download size={14} /> Download Marks Card
-          </button>
         </div>
-      </div>
+      )}
 
       {/* Marks Card Preview Modal */}
-      {showPreviewModal && (
+      {showPreviewModal && currentAssessment && (
         <div className="preview-modal-overlay" onClick={() => setShowPreviewModal(false)}>
           <div className="preview-modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="preview-modal-header">
@@ -318,7 +297,7 @@ export default function ParentAssessment() {
                   <img src="/logo.png" alt="Vidhyardhi School Logo" className="report-logo" />
                   <div className="school-details">
                     <h1>VIDHYARDHI SCHOOL</h1>
-                    <p className="school-sub">Affiliated to CBSE, New Delhi | Code: 2026-27</p>
+                    <p className="school-sub">Affiliated to CBSE, New Delhi | Code: {selectedRecord?.academic_year || '2026-27'}</p>
                   </div>
                 </div>
                 
@@ -330,11 +309,11 @@ export default function ParentAssessment() {
                 {/* Student Info */}
                 <div className="report-student-info">
                   <div className="info-col">
-                    <p><strong>Student Name:</strong> {studentName}</p>
-                    <p><strong>Standard/Grade:</strong> {standardsData[selectedStandard].label}</p>
+                    <p><strong>Student Name:</strong> {activeStudent.name}</p>
+                    <p><strong>Standard/Grade:</strong> {selectedRecord?.class_name || '1st Standard'}</p>
                   </div>
                   <div className="info-col">
-                    <p><strong>Academic Year:</strong> {standardsData[selectedStandard].academicYear}</p>
+                    <p><strong>Academic Year:</strong> {selectedRecord?.academic_year || '2026-27'}</p>
                     <p><strong>Assessment:</strong> {currentAssessment.name} ({currentAssessment.type})</p>
                   </div>
                 </div>
@@ -351,21 +330,29 @@ export default function ParentAssessment() {
                     </tr>
                   </thead>
                   <tbody>
-                    {currentAssessment.subjects.map((sub, idx) => (
-                      <tr key={idx}>
-                        <td>{sub.name}</td>
-                        <td>{sub.marks}</td>
-                        <td>{sub.total}</td>
-                        <td>{sub.percentage}%</td>
-                        <td><span className={`report-grade-badge grade-${sub.grade.replace('+', 'plus')}`}>{sub.grade}</span></td>
+                    {currentAssessment.subjects && currentAssessment.subjects.length > 0 ? (
+                      currentAssessment.subjects.map((sub, idx) => (
+                        <tr key={idx}>
+                          <td>{sub.name}</td>
+                          <td>{sub.marks}</td>
+                          <td>{sub.total}</td>
+                          <td>{sub.percentage}%</td>
+                          <td><span className={`report-grade-badge grade-${sub.grade.replace('+', 'plus')}`}>{sub.grade}</span></td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={5} style={{ textAlign: 'center', padding: '16px', color: '#94a3b8' }}>
+                          No marks entered for this assessment yet.
+                        </td>
                       </tr>
-                    ))}
+                    )}
                     <tr className="report-total-row">
                       <td><strong>Total Marks</strong></td>
                       <td><strong>{currentAssessment.totalObtained}</strong></td>
                       <td><strong>{currentAssessment.totalMarks}</strong></td>
                       <td><strong>{currentAssessment.percentage}%</strong></td>
-                      <td><strong>First Class</strong></td>
+                      <td><strong>{currentAssessment.percentage >= 60 ? 'First Class' : 'Pass'}</strong></td>
                     </tr>
                   </tbody>
                 </table>

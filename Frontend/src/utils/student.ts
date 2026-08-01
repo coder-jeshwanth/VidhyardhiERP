@@ -88,5 +88,53 @@ export const getTeacherStudentDetails = async (studentId: number | string): Prom
   return data.data || data;
 };
 
+export interface ParentAcademicRecord {
+  student_id: number;
+  class_id: number;
+  class_name: string;
+  academic_year_id: number;
+  academic_year: string;
+}
+
+export interface ParentSubjectMark {
+  name: string;
+  marks: number;
+  total: number;
+  grade: string;
+  percentage: number;
+}
+
+export interface ParentAssessmentItem {
+  id: string;
+  name: string;
+  type: string;
+  date: string;
+  isRecent: boolean;
+  totalMarks: number;
+  totalObtained: number;
+  percentage: number;
+  subjects: ParentSubjectMark[];
+  recent?: boolean;
+}
+
+export const getParentAcademicRecords = async (studentId: number | string): Promise<ParentAcademicRecord[]> => {
+  const response = await authenticatedFetch(`/api/v1/parent/academic-records?studentId=${studentId}`);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch academic records');
+  }
+  return data.data || data;
+};
+
+export const getParentAssessments = async (studentId: number | string): Promise<ParentAssessmentItem[]> => {
+  const response = await authenticatedFetch(`/api/v1/parent/assessments?studentId=${studentId}`);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch parent assessments');
+  }
+  return data.data || data;
+};
+
+
 
 

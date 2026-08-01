@@ -11,6 +11,7 @@ import java.util.List;
 public interface MappedAssessmentClassRepository extends JpaRepository<MappedAssessmentClass, Long> {
     List<MappedAssessmentClass> findByAssessmentId(Long assessmentId);
     void deleteByAssessmentId(Long assessmentId);
+    List<MappedAssessmentClass> findBySchoolClassId(Long classId);
 
     @Query("SELECT mac FROM MappedAssessmentClass mac WHERE mac.assessment.academicYear.id = :academicYearId")
     List<MappedAssessmentClass> findMappedClassesByAcademicYearId(@Param("academicYearId") Long academicYearId);

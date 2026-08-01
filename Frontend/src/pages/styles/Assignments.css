@@ -73,24 +73,26 @@
 .summary-card {
   background-color: #ffffff;
   border-radius: 16px;
-  padding: 24px;
+  padding: 16px 20px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.03);
   border: 1px solid #f3f4f6;
   display: flex;
   align-items: center;
-  gap: 20px;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  gap: 16px;
+  transition: all 0.3s ease;
 }
 
-.summary-card:hover {
+.summary-card:hover, .summary-card.active-kpi {
+  border-top: 4px solid var(--primary-color);
+  padding-top: 13px;
   transform: translateY(-2px);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
 }
 
 .summary-icon-wrapper {
-  width: 56px;
-  height: 56px;
-  border-radius: 14px;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -122,14 +124,14 @@
 }
 
 .summary-title {
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   font-weight: 600;
   color: #6b7280;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
 }
 
 .summary-value {
-  font-size: 1.75rem;
+  font-size: 1.5rem;
   font-weight: 700;
   color: #111827;
   line-height: 1;
@@ -508,38 +510,40 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background-color: #ffffff;
-  border: 1.5px solid #e5e7eb;
+  background-color: #5F3568;
+  border: 1.5px solid #5F3568;
   border-radius: 12px;
   padding: 10px 14px 10px 12px;
   font-weight: 600;
   font-size: 0.9rem;
-  color: #5F3568;
+  color: #ffffff;
   cursor: pointer;
   white-space: nowrap;
   transition: all 0.2s ease;
-  min-width: 160px;
+  min-width: 220px;
 }
 
 .custom-dropdown-trigger:hover {
-  border-color: #5F3568;
-  background-color: #faf5fb;
-  box-shadow: 0 0 0 3px rgba(95, 53, 104, 0.08);
+  border-color: #4A2A51;
+  background-color: #4A2A51;
+  box-shadow: 0 4px 12px rgba(95, 53, 104, 0.15);
 }
 
 .subject-filter-icon {
-  color: #5F3568;
+  position: static;
+  color: #ffffff;
   flex-shrink: 0;
 }
 
 .dropdown-label {
   flex: 1;
+  text-align: left;
 }
 
 .dropdown-arrow {
   font-size: 0.6rem;
   transition: transform 0.22s ease;
-  color: #5F3568;
+  color: #ffffff;
   flex-shrink: 0;
 }
 
@@ -570,6 +574,7 @@
   color: #4b5563;
   font-weight: 500;
   transition: all 0.2s ease;
+  text-align: left;
 }
 
 .custom-dropdown-item:hover {

@@ -70,6 +70,35 @@
   color: #475569;
 }
 
+.dashboard-ay-dropdown,
+.dashboard-class-dropdown {
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1.5px solid #cbd5e1;
+  background-color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+  outline: none;
+  cursor: pointer;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
+  transition: all 0.2s ease;
+}
+
+.dashboard-ay-dropdown:hover,
+.dashboard-class-dropdown:hover {
+  border-color: #5F3568;
+  box-shadow: 0 4px 8px rgba(95, 53, 104, 0.08);
+}
+
+.dashboard-ay-dropdown option,
+.dashboard-class-dropdown option {
+  background-color: #ffffff;
+  color: #1e293b;
+  padding: 8px;
+  font-weight: 600;
+}
+
 /* ── Primary KPI Cards ────────────────────────────────────── */
 .dashboard-kpi-grid-container {
   display: grid;
@@ -109,6 +138,12 @@
   position: absolute;
   top: 0; left: 0;
   height: 4px; width: 100%;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.kpi-glass-card:hover::before {
+  opacity: 1;
 }
 
 .kpi-purple::before { background: #5F3568; }

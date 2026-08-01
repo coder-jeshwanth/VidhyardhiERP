@@ -1,6 +1,4 @@
-import { useState, useEffect } from 'react'
-import { getAllAcademicYears } from '../../utils/academicYear'
-import { getAllClasses } from '../../utils/classesAndSubjects'
+import { useState } from 'react'
 import { 
   Users, 
   GraduationCap, 
@@ -8,60 +6,117 @@ import {
   FileText, 
   AlertTriangle, 
   TrendingUp,
-  PieChart as PieIcon,
   BarChart3,
-  CalendarRange
+  CalendarRange,
+  Cake,
+  ChevronLeft,
+  ChevronRight,
+  X
 } from 'lucide-react'
 import '../../styles/admin/Dashboard.css'
 
 export default function AdminDashboard() {
   const [selectedAcademicYear, setSelectedAcademicYear] = useState('2026-2027')
-  const [academicYearsList, setAcademicYearsList] = useState<string[]>(['2026-2027', '2025-2026', '2024-2025'])
+  const [academicYearsList] = useState<string[]>(['2026-2027', '2025-2026', '2024-2025'])
 
   const [selectedClassTrend, setSelectedClassTrend] = useState<string>('all')
-  const [trendClassesList, setTrendClassesList] = useState<{ id: number; name: string }[]>([])
+  const [trendClassesList] = useState<{ id: number; name: string }[]>([
+    { id: 1, name: 'Class 1' },
+    { id: 2, name: 'Class 2' },
+    { id: 3, name: 'Class 3' },
+    { id: 4, name: 'Class 4' },
+    { id: 5, name: 'Class 5' }
+  ])
 
-  // Fetch Academic Years list dynamically for dropdown
-  useEffect(() => {
-    async function fetchAyList() {
-      try {
-        const res = await getAllAcademicYears()
-        const data = res.data || res.message || (Array.isArray(res) ? res : [])
-        if (Array.isArray(data) && data.length > 0) {
-          const titles = data.map((ay: any) => {
-            if (ay.title) return ay.title
-            if (ay.from_timestamp && ay.to_timestamp) {
-              const fromYr = new Date(ay.from_timestamp).getFullYear()
-              const toYr = new Date(ay.to_timestamp).getFullYear()
-              if (!isNaN(fromYr) && !isNaN(toYr)) return `${fromYr}-${toYr}`
-            }
-            return `Academic Year ${ay.id}`
-          })
-          setAcademicYearsList(titles)
-          setSelectedAcademicYear(titles[0])
-        }
-      } catch (e) {
-        console.warn('Could not fetch academic years for dashboard header:', e)
-      }
-    }
-    fetchAyList()
-  }, [])
+  // Interactive Bar Hover State
+  const [hoveredBarIndex, setHoveredBarIndex] = useState<number | null>(null)
 
-  // Fetch Classes for Attendance Trend dropdown
-  useEffect(() => {
-    async function fetchClasses() {
-      try {
-        const list = await getAllClasses()
-        const data = Array.isArray(list) ? list : (list?.data || [])
-        if (Array.isArray(data) && data.length > 0) {
-          setTrendClassesList(data)
-        }
-      } catch (e) {
-        console.warn('Could not fetch classes for attendance trend:', e)
-      }
+  // Birthday List Modal State
+  const [showBirthdayModal, setShowBirthdayModal] = useState<boolean>(false)
+
+  // Birthday Celebrants State & Navigation
+  const birthdayCelebrants = [
+    { 
+      id: 1, 
+      name: 'Ananya Sharma', 
+      role: 'Student (Class 8)', 
+      date: 'Aug 1, 2012', 
+      age: 14, 
+      avatarBg: '#5F3568', 
+      statusTag: 'Celebrated Today', 
+      statusBg: '#dcfce7', 
+      statusColor: '#15803d', 
+      statusBorder: '#bbf7d0',
+      idBadge: 'STU-8042',
+      dept: 'Science Stream'
+    },
+    { 
+      id: 2, 
+      name: 'Rahul M', 
+      role: 'Faculty (Mathematics)', 
+      date: 'Aug 1, 1994', 
+      age: 32, 
+      avatarBg: '#f97316', 
+      statusTag: 'Celebrated Today', 
+      statusBg: '#dcfce7', 
+      statusColor: '#15803d', 
+      statusBorder: '#bbf7d0',
+      idBadge: 'FAC-1029',
+      dept: 'Mathematics Dept'
+    },
+    { 
+      id: 3, 
+      name: 'SK Sajid', 
+      role: 'Student (Class 10)', 
+      date: 'Aug 2, 2010', 
+      age: 16, 
+      avatarBg: '#10b981', 
+      statusTag: 'Upcoming Tomorrow', 
+      statusBg: '#eff6ff', 
+      statusColor: '#1d4ed8', 
+      statusBorder: '#bfdbfe',
+      idBadge: 'STU-1004',
+      dept: 'High School Wing'
+    },
+    { 
+      id: 4, 
+      name: 'Priya A', 
+      role: 'Faculty (English)', 
+      date: 'Aug 5, 1996', 
+      age: 30, 
+      avatarBg: '#2563eb', 
+      statusTag: 'Upcoming This Week', 
+      statusBg: '#faf5ff', 
+      statusColor: '#7e22ce', 
+      statusBorder: '#e9d5ff',
+      idBadge: 'FAC-2041',
+      dept: 'Languages Dept'
     }
-    fetchClasses()
-  }, [])
+  ]
+
+  const fullBirthdayList = [
+    { id: 1, name: 'Ananya Sharma', role: 'Student', standard: '8th Standard', dob: 'Aug 1, 2012', age: 14, status: 'Celebrated Today' },
+    { id: 2, name: 'Rahul M', role: 'Faculty', standard: 'Mathematics Dept', dob: 'Aug 1, 1994', age: 32, status: 'Celebrated Today' },
+    { id: 3, name: 'SK Sajid', role: 'Student', standard: '10th Standard', dob: 'Aug 2, 2010', age: 16, status: 'Upcoming Tomorrow' },
+    { id: 4, name: 'Priya A', role: 'Faculty', standard: 'English Dept', dob: 'Aug 5, 1996', age: 30, status: 'Upcoming' },
+    { id: 5, name: 'Kavitha R', role: 'Student', standard: '1st Standard', dob: 'Aug 10, 2015', age: 11, status: 'Upcoming' },
+    { id: 6, name: 'Venkatesh P', role: 'Faculty', standard: 'Physics Dept', dob: 'Aug 14, 1988', age: 38, status: 'Upcoming' },
+    { id: 7, name: 'Sravani K', role: 'Student', standard: '5th Standard', dob: 'Aug 18, 2011', age: 15, status: 'Upcoming' },
+    { id: 8, name: 'Mahesh B', role: 'Faculty', standard: 'Computer Science', dob: 'Aug 22, 1992', age: 34, status: 'Upcoming' }
+  ]
+
+  const [activeBirthdayIndex, setActiveBirthdayIndex] = useState(0)
+  const currentCelebrant = birthdayCelebrants[activeBirthdayIndex]
+
+  const handleNextBirthday = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    setActiveBirthdayIndex((prev) => (prev + 1) % birthdayCelebrants.length)
+  }
+
+  const handlePrevBirthday = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    setActiveBirthdayIndex((prev) => (prev - 1 + birthdayCelebrants.length) % birthdayCelebrants.length)
+  }
 
   // Summary Metrics & Gender Splits
   const totalStudents = 1250
@@ -121,32 +176,20 @@ export default function AdminDashboard() {
 
   return (
     <div className="admin-dashboard-container">
-      {/* Header section */}
-      <div className="dashboard-header-block">
-        <div className="header-greeting-area">
-          <span className="system-pill">Academic Control Centre</span>
-          <h1 className="header-main-title">Operational Overview</h1>
-          <p className="header-sub-text">Monitor student demographics, faculty workload, attendance trends, and academic performance metrics.</p>
-        </div>
-        <div className="header-meta-pill">
-          <CalendarRange size={16} style={{ color: '#5F3568' }} />
+      {/* Header section with Academic Year Filter on right */}
+      <div className="dashboard-header-block" style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', padding: '16px 24px', background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
+        <div className="header-meta-pill" style={{ display: 'flex', alignItems: 'center', gap: '10px', background: '#f8fafc', border: '1px solid #cbd5e1', padding: '8px 16px', borderRadius: '10px' }}>
+          <CalendarRange size={18} style={{ color: '#5F3568' }} />
+          <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#475569' }}>Academic Year:</span>
           <select 
             className="dashboard-ay-dropdown"
             value={selectedAcademicYear}
             onChange={e => setSelectedAcademicYear(e.target.value)}
-            style={{
-              border: 'none',
-              background: 'transparent',
-              fontWeight: 700,
-              fontSize: '13px',
-              color: '#475569',
-              outline: 'none',
-              cursor: 'pointer'
-            }}
           >
-            {academicYearsList.map(ay => (
-              <option key={ay} value={ay}>{ay.startsWith('Academic Year') ? ay : `Academic Year ${ay}`}</option>
-            ))}
+            {academicYearsList.map(ay => {
+              const cleanVal = ay.replace(/^Academic Year\s*/i, '')
+              return <option key={ay} value={ay}>{cleanVal}</option>
+            })}
           </select>
         </div>
       </div>
@@ -241,53 +284,43 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      {/* Main Analytics Layout Row 1: Line Graph & Donut Chart */}
+      {/* Main Analytics Layout Row 1: Line Graph & Birthdays */}
       <div className="dashboard-sections-layout">
         {/* Visual Line Graph Component */}
         <div className="dashboard-content-panel">
-          <div className="panel-header-section">
-            <div className="panel-header-desc">
+          <div className="panel-header-section" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+            <div className="panel-header-desc" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
               <div className="panel-header-icon-box bg-green-soft">
                 <TrendingUp size={18} />
               </div>
               <div>
-                <h3 className="panel-title-text">Attendance Trend</h3>
-                <p className="panel-title-sub">Weekly comparative percentage for present & absent students</p>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <h3 className="panel-title-text" style={{ margin: 0 }}>Attendance Trend</h3>
+                  <span style={{ background: 'rgba(95, 53, 104, 0.08)', border: '1px solid rgba(95, 53, 104, 0.2)', color: '#5F3568', fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '10px' }}>
+                    Present Week Analysis
+                  </span>
+                </div>
+                <p className="panel-title-sub" style={{ margin: 0 }}>Weekly comparative percentage for present & absent students</p>
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+            {/* All Classes Filter on Right Side on same row */}
+            <div style={{ marginLeft: 'auto' }}>
               <select
                 className="dashboard-class-dropdown"
                 value={selectedClassTrend}
                 onChange={e => setSelectedClassTrend(e.target.value)}
-                style={{
-                  padding: '5px 10px',
-                  borderRadius: '8px',
-                  border: '1px solid #cbd5e1',
-                  background: '#f8fafc',
-                  fontSize: '12.5px',
-                  fontWeight: 600,
-                  color: '#1e293b',
-                  outline: 'none',
-                  cursor: 'pointer'
-                }}
               >
                 <option value="all">All Classes</option>
                 {trendClassesList.map(c => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </select>
-
-              <div className="chart-legend-pills">
-                <span className="legend-pill green"><span className="dot bg-green"></span> Present (94.8%)</span>
-                <span className="legend-pill orange"><span className="dot bg-orange"></span> Absent (5.2%)</span>
-              </div>
             </div>
           </div>
 
           {/* SVG Line Graph */}
-          <div className="svg-chart-container">
+          <div className="svg-chart-container" style={{ position: 'relative' }}>
             <svg viewBox="0 0 500 180" className="dashboard-svg-chart">
               {/* Background Grid Lines */}
               <line x1="40" y1="20" x2="460" y2="20" stroke="#f1f5f9" strokeDasharray="4" />
@@ -331,66 +364,246 @@ export default function AdminDashboard() {
               ))}
             </svg>
           </div>
+
+          {/* Present (94.8%) & Absent (5.2%) Legend Pills at the Bottom */}
+          <div className="chart-legend-pills" style={{ display: 'flex', justifyContent: 'center', gap: '20px', marginTop: '14px', paddingTop: '10px' }}>
+            <span className="legend-pill green" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', fontWeight: 600, padding: '4px 14px', borderRadius: '20px', background: '#dcfce7', color: '#15803d', border: '1px solid #bbf7d0' }}>
+              <span className="dot bg-green" style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10b981' }}></span> Present (94.8%)
+            </span>
+            <span className="legend-pill orange" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', fontWeight: 600, padding: '4px 14px', borderRadius: '20px', background: '#ffedd5', color: '#c2410c', border: '1px solid #fed7aa' }}>
+              <span className="dot bg-orange" style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#f97316' }}></span> Absent (5.2%)
+            </span>
+          </div>
         </div>
 
-        {/* Visual Donut Chart Component: Student Demographics & Ratios */}
-        <div className="dashboard-content-panel">
-          <div className="panel-header-section">
-            <div className="panel-header-desc">
-              <div className="panel-header-icon-box bg-orange-soft">
-                <PieIcon size={18} />
+        {/* Birthdays Module Component */}
+        <div className="dashboard-content-panel" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {/* Module Header */}
+          <div className="panel-header-section" style={{ marginBottom: '0px' }}>
+            <div className="panel-header-desc" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div className="panel-header-icon-box" style={{ background: 'rgba(249, 115, 22, 0.12)', color: '#ea580c', width: '38px', height: '38px' }}>
+                <Cake size={19} />
               </div>
               <div>
-                <h3 className="panel-title-text">Demographic & Gender Split</h3>
-                <p className="panel-title-sub">Proportional ratio across total enrolled students</p>
+                <h3 className="panel-title-text" style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>
+                  Birthdays
+                </h3>
+                <p className="panel-title-sub" style={{ margin: 0, fontSize: '12px' }}>Celebrations for this month</p>
               </div>
             </div>
           </div>
 
-          <div className="donut-chart-wrapper">
-            <div className="donut-visual-box">
-              <svg viewBox="0 0 160 160" className="donut-svg">
-                {/* Segment 1: Boys (Purple 52%) */}
-                <circle
-                  cx="80" cy="80" r="60"
-                  fill="none"
-                  stroke="#5F3568"
-                  strokeWidth="20"
-                  strokeDasharray="196 377"
-                  strokeDashoffset="0"
-                />
-                {/* Segment 2: Girls (Orange 48%) */}
-                <circle
-                  cx="80" cy="80" r="60"
-                  fill="none"
-                  stroke="#f97316"
-                  strokeWidth="20"
-                  strokeDasharray="181 377"
-                  strokeDashoffset="-196"
-                />
-                {/* Center Badge */}
-                <circle cx="80" cy="80" r="48" fill="#ffffff" />
-                <text x="80" y="74" textAnchor="middle" fontSize="18" fontWeight="800" fill="#0f172a">1,250</text>
-                <text x="80" y="90" textAnchor="middle" fontSize="10" fontWeight="700" fill="#64748b">STUDENTS</text>
-              </svg>
+          {/* Carousel & Featured Person Banner (Main Click Trigger for Modal) */}
+          <div 
+            onClick={() => setShowBirthdayModal(true)}
+            style={{
+              background: 'linear-gradient(135deg, rgba(95, 53, 104, 0.06) 0%, rgba(249, 115, 22, 0.06) 100%)',
+              border: '1px solid #cbd5e1',
+              borderRadius: '14px',
+              padding: '16px 18px',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'center',
+              gap: '25px',
+              flex: 1,
+              position: 'relative',
+              cursor: 'pointer',
+              boxShadow: '0 2px 6px rgba(0,0,0,0.03)',
+              transition: 'all 0.2s ease'
+            }}
+            title="Click to view full Birthday List for Current Month"
+          >
+            {/* Top Row: Celebration Status Tag */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{
+                background: currentCelebrant.statusBg,
+                color: currentCelebrant.statusColor,
+                border: `1px solid ${currentCelebrant.statusBorder}`,
+                fontSize: '11.5px',
+                fontWeight: 800,
+                padding: '3px 12px',
+                borderRadius: '20px',
+                letterSpacing: '0.3px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px'
+              }}>
+                <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: currentCelebrant.statusColor }}></span>
+                {currentCelebrant.statusTag}
+              </span>
+
+              <span style={{ fontSize: '11px', fontWeight: 700, color: '#94a3b8' }}>
+                Celebrant {activeBirthdayIndex + 1} of {birthdayCelebrants.length}
+              </span>
             </div>
 
-            <div className="donut-legend-list">
-              <div className="donut-legend-item">
-                <div className="legend-icon-badge bg-purple"><Users size={14} /></div>
-                <div className="legend-info">
-                  <span className="legend-title">Male Students (Boys)</span>
-                  <span className="legend-val purple-text">650 Students ({boysPct}%)</span>
+            {/* Middle Main Content Row */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+              {/* Left Arrow Button */}
+              <button 
+                onClick={handlePrevBirthday}
+                style={{
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '50%',
+                  border: '1px solid #cbd5e1',
+                  background: '#ffffff',
+                  color: '#475569',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  boxShadow: '0 2px 4px rgba(0,0,0,0.06)',
+                  flexShrink: 0
+                }}
+                title="Previous Celebrant"
+              >
+                <ChevronLeft size={16} />
+              </button>
+
+              {/* Person Details Center Info */}
+              <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '14px', overflow: 'hidden' }}>
+                <div style={{
+                  width: '50px',
+                  height: '50px',
+                  borderRadius: '50%',
+                  background: currentCelebrant.avatarBg,
+                  color: '#ffffff',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontWeight: 800,
+                  fontSize: '18px',
+                  flexShrink: 0,
+                  boxShadow: '0 4px 10px rgba(0,0,0,0.12)',
+                  border: '2px solid #ffffff'
+                }}>
+                  {currentCelebrant.name.charAt(0)}
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <h4 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {currentCelebrant.name}
+                    </h4>
+                    <span style={{
+                      background: 'rgba(249, 115, 22, 0.14)',
+                      color: '#c2410c',
+                      border: '1px solid rgba(249, 115, 22, 0.3)',
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      padding: '2px 8px',
+                      borderRadius: '12px',
+                      whiteSpace: 'nowrap'
+                    }}>
+                      {currentCelebrant.role}
+                    </span>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '12.5px', color: '#475569', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '5px' }}>
+                      <CalendarRange size={13} style={{ color: '#5F3568' }} /> {currentCelebrant.date}
+                    </span>
+                    <span style={{ fontSize: '11.5px', color: '#64748b', background: '#f1f5f9', padding: '1px 8px', borderRadius: '6px', fontWeight: 600 }}>
+                      {currentCelebrant.dept}
+                    </span>
+                  </div>
                 </div>
               </div>
 
-              <div className="donut-legend-item">
-                <div className="legend-icon-badge bg-orange"><Users size={14} /></div>
-                <div className="legend-info">
-                  <span className="legend-title">Female Students (Girls)</span>
-                  <span className="legend-val orange-text">600 Students ({girlsPct}%)</span>
-                </div>
+              {/* Age Metric Badge */}
+              <div style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                padding: '2px 14px',
+                borderLeft: '1.5px solid #cbd5e1',
+                flexShrink: 0
+              }}>
+                <span style={{ fontSize: '24px', fontWeight: 900, color: '#f97316', lineHeight: 1 }}>{currentCelebrant.age}</span>
+                <span style={{ fontSize: '10px', fontWeight: 700, color: '#64748b', letterSpacing: '0.6px' }}>YEARS</span>
               </div>
+
+              {/* Right Arrow Button */}
+              <button 
+                onClick={handleNextBirthday}
+                style={{
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '50%',
+                  border: '1px solid #cbd5e1',
+                  background: '#ffffff',
+                  color: '#475569',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  boxShadow: '0 2px 4px rgba(0,0,0,0.06)',
+                  flexShrink: 0
+                }}
+                title="Next Celebrant"
+              >
+                <ChevronRight size={16} />
+              </button>
+            </div>
+          </div>
+
+          {/* Stat Cards Grid (2x2 Grid: Row 1 = TODAY & TOMORROW, Row 2 = THIS WEEK & THIS MONTH) */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            {/* Today */}
+            <div style={{
+              background: '#fefce8',
+              border: '1px solid #fef08a',
+              borderRadius: '12px',
+              padding: '12px 14px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between'
+            }}>
+              <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#ca8a04', letterSpacing: '0.5px' }}>TODAY</span>
+              <span style={{ fontSize: '22px', fontWeight: 900, color: '#eab308', lineHeight: 1 }}>3</span>
+            </div>
+
+            {/* Tomorrow */}
+            <div style={{
+              background: '#eff6ff',
+              border: '1px solid #bfdbfe',
+              borderRadius: '12px',
+              padding: '12px 14px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between'
+            }}>
+              <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#1d4ed8', letterSpacing: '0.5px' }}>TOMORROW</span>
+              <span style={{ fontSize: '22px', fontWeight: 900, color: '#2563eb', lineHeight: 1 }}>5</span>
+            </div>
+
+            {/* Week */}
+            <div style={{
+              background: '#faf5ff',
+              border: '1px solid #e9d5ff',
+              borderRadius: '12px',
+              padding: '12px 14px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between'
+            }}>
+              <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#7e22ce', letterSpacing: '0.5px' }}>THIS WEEK</span>
+              <span style={{ fontSize: '22px', fontWeight: 900, color: '#5F3568', lineHeight: 1 }}>12</span>
+            </div>
+
+            {/* Month */}
+            <div style={{
+              background: '#f0fdf4',
+              border: '1px solid #bbf7d0',
+              borderRadius: '12px',
+              padding: '12px 14px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between'
+            }}>
+              <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#15803d', letterSpacing: '0.5px' }}>THIS MONTH</span>
+              <span style={{ fontSize: '22px', fontWeight: 900, color: '#10b981', lineHeight: 1 }}>28</span>
             </div>
           </div>
         </div>
@@ -410,13 +623,9 @@ export default function AdminDashboard() {
                 <p className="panel-title-sub">Average score percentage by standard (Target: 85%)</p>
               </div>
             </div>
-            <div className="chart-legend-pills">
-              <span className="legend-pill purple"><span className="dot bg-purple"></span> Above Target</span>
-              <span className="legend-pill orange"><span className="dot bg-orange"></span> Needs Improvement</span>
-            </div>
           </div>
 
-          {/* SVG Bar Chart */}
+          {/* Interactive SVG Bar Chart */}
           <div className="bar-chart-container">
             <svg viewBox="0 0 500 190" className="dashboard-svg-chart">
               {/* Target Benchmark Line (85%) */}
@@ -428,17 +637,68 @@ export default function AdminDashboard() {
                 const xPos = 40 + idx * 56
                 const barHeight = (b.avg / 100) * 130
                 const yPos = 160 - barHeight
+                const isHovered = hoveredBarIndex === idx
 
                 return (
-                  <g key={`bar-${idx}`}>
+                  <g 
+                    key={`bar-${idx}`} 
+                    onMouseEnter={() => setHoveredBarIndex(idx)}
+                    onMouseLeave={() => setHoveredBarIndex(null)}
+                    style={{ cursor: 'pointer', transition: 'transform 0.2s ease' }}
+                  >
                     {/* Bar Background Track */}
                     <rect x={xPos} y="30" width="28" height="130" rx="6" fill="#f8fafc" />
-                    {/* Active Bar Fill */}
-                    <rect x={xPos} y={yPos} width="28" height={barHeight} rx="6" fill={b.color} />
+                    
+                    {/* Active Bar Fill with Interactive Glow / Hover highlight */}
+                    <rect 
+                      x={xPos} 
+                      y={yPos} 
+                      width="28" 
+                      height={barHeight} 
+                      rx="6" 
+                      fill={b.color}
+                      opacity={isHovered ? 1 : 0.88}
+                      stroke={isHovered ? '#0f172a' : 'none'}
+                      strokeWidth={isHovered ? 1.5 : 0}
+                      style={{
+                        transition: 'all 0.2s ease',
+                        filter: isHovered ? 'drop-shadow(0 4px 8px rgba(0,0,0,0.18))' : 'none'
+                      }}
+                    />
+                    
                     {/* Value Label */}
-                    <text x={xPos + 14} y={yPos - 6} textAnchor="middle" fontSize="10" fontWeight="700" fill={b.color}>{b.avg}%</text>
-                    {/* Class Label */}
-                    <text x={xPos + 14} y="178" textAnchor="middle" fontSize="10" fontWeight="600" fill="#64748b">C-{idx + 1}</text>
+                    <text 
+                      x={xPos + 14} 
+                      y={yPos - 6} 
+                      textAnchor="middle" 
+                      fontSize={isHovered ? "11" : "10"} 
+                      fontWeight="800" 
+                      fill={b.color}
+                    >
+                      {b.avg}%
+                    </text>
+                    
+                    {/* Class Label (Class 1, Class 2, etc.) */}
+                    <text 
+                      x={xPos + 14} 
+                      y="178" 
+                      textAnchor="middle" 
+                      fontSize={isHovered ? "10.5" : "9.5"} 
+                      fontWeight={isHovered ? "800" : "600"} 
+                      fill={isHovered ? '#0f172a' : '#64748b'}
+                    >
+                      {b.class}
+                    </text>
+
+                    {/* Hover Interactive Tooltip */}
+                    {isHovered && (
+                      <g transform={`translate(${xPos - 30}, ${yPos - 36})`}>
+                        <rect x="0" y="0" width="88" height="24" rx="6" fill="#0f172a" opacity="0.92" />
+                        <text x="44" y="16" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#ffffff">
+                          {b.class}: {b.avg}%
+                        </text>
+                      </g>
+                    )}
                   </g>
                 )
               })}
@@ -460,7 +720,6 @@ export default function AdminDashboard() {
                 <p className="panel-title-sub">Status breakdown of current academic evaluations</p>
               </div>
             </div>
-            <span className="panel-status-pill bg-purple-pill">24 Active Exams</span>
           </div>
 
           {/* Redesigned Visual Assessment Layout: SVG Semi-Circle Arc & Progress Columns */}
@@ -534,6 +793,132 @@ export default function AdminDashboard() {
           </div>
         </div>
       </div>
+
+      {/* Birthday List Modal Popup (VidhyardhiERP Modal & Table Design) */}
+      {showBirthdayModal && (
+        <div 
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.6)',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 9999,
+            padding: '20px'
+          }}
+          onClick={() => setShowBirthdayModal(false)}
+        >
+          <div 
+            style={{
+              background: '#ffffff',
+              color: '#1e293b',
+              borderRadius: '16px',
+              width: '100%',
+              maxWidth: '920px',
+              maxHeight: '85vh',
+              boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+              border: '1px solid #e2e8f0'
+            }}
+            onClick={e => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div style={{
+              padding: '18px 24px',
+              borderBottom: '1px solid #e2e8f0',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              background: '#5F3568'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <Cake size={22} style={{ color: '#ffffff' }} />
+                <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: '#ffffff' }}>
+                  Birthday List - Current Month
+                </h3>
+              </div>
+              <button 
+                onClick={() => setShowBirthdayModal(false)}
+                style={{
+                  background: 'rgba(255, 255, 255, 0.15)',
+                  border: 'none',
+                  color: '#ffffff',
+                  cursor: 'pointer',
+                  padding: '6px',
+                  borderRadius: '50%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Modal Body Table (VidhyardhiERP Table Design System) */}
+            <div className="users-table-wrapper" style={{ overflowY: 'auto', padding: '20px', maxHeight: 'calc(85vh - 70px)' }}>
+              <table className="users-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr style={{ borderBottom: '2px solid #f1f5f9' }}>
+                    <th style={{ textAlign: 'left', padding: '12px', color: '#64748b', fontSize: '12px', fontWeight: 700 }}>Name</th>
+                    <th style={{ textAlign: 'center', padding: '12px', color: '#64748b', fontSize: '12px', fontWeight: 700 }}>Role</th>
+                    <th style={{ textAlign: 'left', padding: '12px', color: '#64748b', fontSize: '12px', fontWeight: 700 }}>Class / Department</th>
+                    <th style={{ textAlign: 'left', padding: '12px', color: '#64748b', fontSize: '12px', fontWeight: 700 }}>Date of Birth</th>
+                    <th style={{ textAlign: 'center', padding: '12px', color: '#64748b', fontSize: '12px', fontWeight: 700 }}>Age</th>
+                    <th style={{ textAlign: 'right', padding: '12px', color: '#64748b', fontSize: '12px', fontWeight: 700 }}>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {fullBirthdayList.map((item) => (
+                    <tr key={item.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                      <td style={{ textAlign: 'left', padding: '16px 12px', fontWeight: 700, color: '#1e293b', fontSize: '13.5px' }}>{item.name}</td>
+                      <td style={{ textAlign: 'center', padding: '16px 12px' }}>
+                        <span style={{
+                          background: item.role === 'Faculty' ? 'rgba(95, 53, 104, 0.1)' : 'rgba(249, 115, 22, 0.1)',
+                          color: item.role === 'Faculty' ? '#5F3568' : '#c2410c',
+                          border: item.role === 'Faculty' ? '1px solid rgba(95, 53, 104, 0.2)' : '1px solid rgba(249, 115, 22, 0.2)',
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          padding: '3px 10px',
+                          borderRadius: '12px',
+                          display: 'inline-block'
+                        }}>
+                          {item.role}
+                        </span>
+                      </td>
+                      <td style={{ textAlign: 'left', padding: '16px 12px', color: '#475569', fontWeight: 600, fontSize: '13px' }}>{item.standard}</td>
+                      <td style={{ textAlign: 'left', padding: '16px 12px', color: '#64748b', fontSize: '13px' }}>{item.dob}</td>
+                      <td style={{ textAlign: 'center', padding: '16px 12px', fontWeight: 800, color: '#5F3568', fontSize: '13.5px' }}>{item.age}</td>
+                      <td style={{ textAlign: 'right', padding: '16px 12px' }}>
+                        <span style={{
+                          background: item.status.includes('Today') ? '#dcfce7' : item.status.includes('Tomorrow') ? '#eff6ff' : '#f8fafc',
+                          color: item.status.includes('Today') ? '#15803d' : item.status.includes('Tomorrow') ? '#1d4ed8' : '#64748b',
+                          border: item.status.includes('Today') ? '1px solid #bbf7d0' : item.status.includes('Tomorrow') ? '1px solid #bfdbfe' : '1px solid #e2e8f0',
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          padding: '3px 10px',
+                          borderRadius: '12px',
+                          display: 'inline-block'
+                        }}>
+                          {item.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
+

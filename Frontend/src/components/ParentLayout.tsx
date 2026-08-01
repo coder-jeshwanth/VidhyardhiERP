@@ -153,9 +153,9 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
     { label: 'View Time Table', path: '/parent/timetable', icon: CalendarDays },
     { label: 'Assessment', path: '/parent/assessment', icon: FileEdit },
     { label: 'Assignments', path: '/parent/assignments', icon: ClipboardList },
-    { label: 'Leave Request', path: '/parent/leave-request', icon: CalendarRange },
-    { label: 'Help & Queries', path: '/parent/help-queries', icon: HelpCircle },
-    { label: 'Events', path: '/parent/events', icon: PartyPopper },
+    { label: 'Leave Request', path: '/parent/leave-request', icon: CalendarRange, hidden: true },
+    { label: 'Help & Queries', path: '/parent/help-queries', icon: HelpCircle, hidden: true },
+    { label: 'Events', path: '/parent/events', icon: PartyPopper, hidden: true },
   ]
 
   const handleLogout = async () => {
@@ -182,7 +182,7 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
 
         {/* Navigation Menu */}
         <nav className="sidebar-nav">
-          {menuItems.map((item) => {
+          {menuItems.filter(item => !item.hidden).map((item) => {
             const Icon = item.icon
             return (
               <button
@@ -196,8 +196,6 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
               </button>
             )
           })}
-
-
         </nav>
 
         {/* Logout Button */}

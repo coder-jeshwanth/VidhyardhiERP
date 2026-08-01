@@ -37,4 +37,11 @@ public interface TimetableSlotRepository extends JpaRepository<TimetableSlot, Lo
         @Param("dayOfWeek") java.time.DayOfWeek dayOfWeek,
         @Param("classSectionSubjectId") Long classSectionSubjectId
     );
+
+    @Query("SELECT s FROM TimetableSlot s WHERE s.teacher.id = :teacherId AND s.dayOfWeek = :dayOfWeek")
+    List<TimetableSlot> findByTeacherIdAndDayOfWeek(
+        @Param("teacherId") Long teacherId,
+        @Param("dayOfWeek") java.time.DayOfWeek dayOfWeek
+    );
 }
+

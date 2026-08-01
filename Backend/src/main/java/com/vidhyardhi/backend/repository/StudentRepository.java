@@ -34,4 +34,15 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
 
     @Query("SELECT s FROM Student s WHERE s.schoolClass.id = :classId AND s.classSection.id = :sectionId AND (s.user.isDeleted = false OR s.user.isDeleted IS NULL)")
     List<Student> findAllBySchoolClassIdAndClassSectionId(@Param("classId") Long classId, @Param("sectionId") Long sectionId);
+
+    @Query("SELECT s FROM Student s WHERE s.academicYear.id = :academicYearId AND (s.user.isDeleted = false OR s.user.isDeleted IS NULL)")
+    List<Student> findByAcademicYearIdAndUserNotDeleted(@Param("academicYearId") Long academicYearId);
+
+    @Query("SELECT s.classSection.id, COUNT(s) " +
+           "FROM Student s " +
+           "WHERE s.academicYear.id = :academicYearId AND (s.user.isDeleted = false OR s.user.isDeleted IS NULL) AND s.classSection IS NOT NULL " +
+           "GROUP BY s.classSection.id")
+    List<Object[]> countStudentsPerSectionByAcademicYear(@Param("academicYearId") Long academicYearId);
 }
+
+

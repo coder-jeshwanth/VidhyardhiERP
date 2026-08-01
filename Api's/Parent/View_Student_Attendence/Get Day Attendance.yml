@@ -1,17 +1,17 @@
 info:
-  name: Download Submission
+  name: Get Day Attendance
   type: http
-  seq: 7
+  seq: 1
 
 http:
   method: GET
-  url: http://localhost:8081/api/v1/parent/assignments/download?studentId=10&studentAssignmentId=8
+  url: http://localhost:8081/api/v1/parent/attendance/day?studentId=10&date=2026-08-01
   params:
     - name: studentId
       value: "10"
       type: query
-    - name: studentAssignmentId
-      value: "8"
+    - name: date
+      value: 2026-08-01
       type: query
   auth:
     type: bearer

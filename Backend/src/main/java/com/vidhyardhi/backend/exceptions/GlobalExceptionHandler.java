@@ -57,6 +57,18 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(response, HttpStatus.valueOf(ex.getStatusCode()));
     }
 
+    @ExceptionHandler(MonthInvalidException.class)
+    public ResponseEntity<ApiResponse> handleMonthInvalidException(MonthInvalidException ex) {
+        ApiResponse response = new ApiResponse(ex.getStatusCode(), ex.getMessage());
+        return new ResponseEntity<>(response, HttpStatus.valueOf(ex.getStatusCode()));
+    }
+
+    @ExceptionHandler(YearInvalidException.class)
+    public ResponseEntity<ApiResponse> handleYearInvalidException(YearInvalidException ex) {
+        ApiResponse response = new ApiResponse(ex.getStatusCode(), ex.getMessage());
+        return new ResponseEntity<>(response, HttpStatus.valueOf(ex.getStatusCode()));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse> handleGeneralException(Exception ex) {
         ApiResponse response = new ApiResponse(500, ex.getMessage());

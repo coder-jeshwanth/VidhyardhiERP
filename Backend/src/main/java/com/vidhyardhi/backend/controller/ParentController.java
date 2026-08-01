@@ -94,4 +94,51 @@ public class ParentController {
             throw new com.vidhyardhi.backend.exceptions.AssessmentException(500, "Download failed: " + e.getMessage());
         }
     }
+
+    @GetMapping("/attendance/day")
+    public ResponseEntity<ApiResponse> getDayAttendance(
+            @RequestHeader(value = "Authorization", required = true) String authHeader,
+            @RequestParam("studentId") Long studentId,
+            @RequestParam("date") @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate date) {
+        ApiResponse response = parentService.getStudentDayAttendance(authHeader, studentId, date);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
+    @GetMapping("/attendance/week")
+    public ResponseEntity<ApiResponse> getWeekAttendance(
+            @RequestHeader(value = "Authorization", required = true) String authHeader,
+            @RequestParam("studentId") Long studentId,
+            @RequestParam("startDate") @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate startDate,
+            @RequestParam("endDate") @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate endDate) {
+        ApiResponse response = parentService.getStudentWeekAttendance(authHeader, studentId, startDate, endDate);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
+    @GetMapping("/attendance/month")
+    public ResponseEntity<ApiResponse> getMonthAttendance(
+            @RequestHeader(value = "Authorization", required = true) String authHeader,
+            @RequestParam("studentId") Long studentId,
+            @RequestParam(value = "month", required = false) Integer month,
+            @RequestParam(value = "year", required = false) Integer year) {
+        if (month == null) month = java.time.LocalDate.now().getMonthValue();
+        if (year == null) year = java.time.LocalDate.now().getYear();
+
+        if (month < 1 || month > 12) {
+            throw new com.vidhyardhi.backend.exceptions.MonthInvalidException("Invalid month, please enter between 1 to 12");
+        }
+        if (year != 2026) {
+            throw new com.vidhyardhi.backend.exceptions.YearInvalidException("Please select the current year");
+        }
+
+        ApiResponse response = parentService.getStudentMonthAttendance(authHeader, studentId, month, year);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
+    @GetMapping("/attendance/subject-wise")
+    public ResponseEntity<ApiResponse> getSubjectWiseAttendance(
+            @RequestHeader(value = "Authorization", required = true) String authHeader,
+            @RequestParam("studentId") Long studentId) {
+        ApiResponse response = parentService.getStudentSubjectWiseAttendance(authHeader, studentId);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
 }

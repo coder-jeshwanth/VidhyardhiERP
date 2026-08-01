@@ -15,8 +15,8 @@ public class AdminDashboardController {
 
     @GetMapping
     public ResponseEntity<ApiResponse> getDashboardData(
-            @RequestParam(value = "academicYearId", required = false) Long academicYearId) {
-        ApiResponse response = adminDashboardService.getDashboardData(academicYearId);
+            @RequestHeader(value = "Authorization", required = true) String authHeader) {
+        ApiResponse response = adminDashboardService.getDashboardData(authHeader);
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
 }

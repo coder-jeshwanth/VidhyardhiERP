@@ -17,6 +17,19 @@ import com.vidhyardhi.backend.repository.MappedAssessmentClassRepository;
 import com.vidhyardhi.backend.repository.ParentRepository;
 import com.vidhyardhi.backend.repository.StudentRepository;
 import com.vidhyardhi.backend.util.JwtUtil;
+import com.vidhyardhi.backend.dto.SubjectResponseDto;
+import com.vidhyardhi.backend.dto.ParentAssignmentResponseDto;
+import com.vidhyardhi.backend.dto.AssignmentSubmissionRequest;
+import com.vidhyardhi.backend.entity.ClassSectionSubject;
+import com.vidhyardhi.backend.entity.StudentAssignment;
+import com.vidhyardhi.backend.entity.Assignment;
+import com.vidhyardhi.backend.repository.ClassSectionSubjectRepository;
+import com.vidhyardhi.backend.repository.StudentAssignmentRepository;
+import com.vidhyardhi.backend.repository.AssignmentRepository;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.transaction.annotation.Transactional;
+import java.time.LocalDateTime;
+import java.io.IOException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -49,6 +62,18 @@ public class ParentService {
 
     @Autowired
     private GradeRepository gradeRepository;
+
+    @Autowired
+    private ClassSectionSubjectRepository classSectionSubjectRepository;
+
+    @Autowired
+    private StudentAssignmentRepository studentAssignmentRepository;
+
+    @Autowired
+    private AssignmentRepository assignmentRepository;
+
+    @Autowired
+    private S3Service s3Service;
 
     private List<Parent> verifyParentAndGetParents(String authHeader) {
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
@@ -251,5 +276,183 @@ public class ParentService {
         String monthName = date.getMonth().name();
         monthName = monthName.substring(0, 1).toUpperCase() + monthName.substring(1).toLowerCase();
         return monthName + " " + date.getYear();
+    }
+
+    public ApiResponse getStudentSubjects(String authHeader, Long studentId) {
+        List<Parent> parents = verifyParentAndGetParents(authHeader);
+        Student student = studentRepository.findById(studentId)
+                .orElseThrow(() -> new AssessmentException(404, "Student not found"));
+        verifyRelationship(parents, studentId);
+
+        if (student.getSchoolClass() == null) {
+            throw new AssessmentException(404, "Student is not assigned to any class");
+        }
+
+        Long classId = student.getSchoolClass().getId();
+        List<ClassSectionSubject> cssList = new ArrayList<>();
+        
+        List<ClassSectionSubject> classWide = classSectionSubjectRepository.findBySchoolClassIdAndIsActiveTrue(classId);
+        if (classWide != null) {
+            cssList.addAll(classWide);
+        }
+        
+        if (student.getClassSection() != null) {
+            List<ClassSectionSubject> sectionSpecific = classSectionSubjectRepository.findByClassSection(student.getClassSection());
+            if (sectionSpecific != null) {
+                cssList.addAll(sectionSpecific);
+            }
+        }
+
+        List<SubjectResponseDto> dtos = cssList.stream()
+                .filter(css -> css.getSubject() != null && (css.getIsActive() == null || css.getIsActive()) && Boolean.TRUE.equals(css.getSubject().getIsActive()))
+                .map(css -> new SubjectResponseDto(css.getSubject().getId(), css.getSubject().getSubjectName(), css.getSubject().getIsActive()))
+                .collect(Collectors.toList());
+
+        // Make list unique by subject ID
+        List<SubjectResponseDto> uniqueDtos = new ArrayList<>();
+        java.util.Set<Long> seenIds = new java.util.HashSet<>();
+        for (SubjectResponseDto dto : dtos) {
+            if (seenIds.add(dto.getSubjectId())) {
+                uniqueDtos.add(dto);
+            }
+        }
+
+        return new ApiResponse(200, uniqueDtos);
+    }
+
+    public ApiResponse getStudentAssignments(String authHeader, Long studentId, Long subjectId) {
+        List<Parent> parents = verifyParentAndGetParents(authHeader);
+        Student student = studentRepository.findById(studentId)
+                .orElseThrow(() -> new AssessmentException(404, "Student not found"));
+        verifyRelationship(parents, studentId);
+
+        List<StudentAssignment> list = studentAssignmentRepository.findByStudentId(studentId);
+
+        List<ParentAssignmentResponseDto> responseList = list.stream()
+                .filter(sa -> sa.getAssignment() != null && !Boolean.TRUE.equals(sa.getAssignment().getIsDeleted()))
+                .filter(sa -> subjectId == null || sa.getAssignment().getSubject().getId().equals(subjectId))
+                .map(sa -> {
+                    Assignment a = sa.getAssignment();
+                    
+                    // Determine status dynamically
+                    String status = sa.getStatus();
+                    if ("Pending".equalsIgnoreCase(status)) {
+                        if (LocalDate.now().isAfter(a.getDueDate())) {
+                            status = "Past Due";
+                        }
+                    }
+                    
+                    ParentAssignmentResponseDto.SubmissionDataDto submissionDto = null;
+                    if ("Submitted".equalsIgnoreCase(sa.getStatus()) || "Evaluated".equalsIgnoreCase(sa.getStatus())) {
+                        submissionDto = new ParentAssignmentResponseDto.SubmissionDataDto(
+                            sa.getFileUrl(),
+                            sa.getFileName(),
+                            sa.getFileSize(),
+                            sa.getDriveLink(),
+                            sa.getSubmittedAt(),
+                            sa.getRemarks()
+                        );
+                    }
+                    
+                    return new ParentAssignmentResponseDto(
+                        a.getId(),
+                        a.getSubject().getSubjectName(),
+                        a.getTitle(),
+                        a.getDueDate(),
+                        status,
+                        submissionDto
+                    );
+                })
+                .collect(Collectors.toList());
+
+        return new ApiResponse(200, responseList);
+    }
+
+    @Transactional
+    public ApiResponse submitAssignment(String authHeader, AssignmentSubmissionRequest request) {
+        List<Parent> parents = verifyParentAndGetParents(authHeader);
+        Student student = studentRepository.findById(request.getStudentId())
+                .orElseThrow(() -> new AssessmentException(404, "Student not found"));
+        verifyRelationship(parents, request.getStudentId());
+
+        StudentAssignment sa = studentAssignmentRepository.findByAssignmentIdAndStudentId(request.getAssignmentId(), request.getStudentId())
+                .orElseThrow(() -> new AssessmentException(404, "Assignment mapping not found for student"));
+
+        Assignment assignment = sa.getAssignment();
+        if (assignment == null || Boolean.TRUE.equals(assignment.getIsDeleted())) {
+            throw new AssessmentException(404, "Assignment not found or deleted");
+        }
+
+        MultipartFile file = request.getFile();
+        // Validation: file is compulsory
+        if (file == null || file.isEmpty()) {
+            throw new AssessmentException(400, "Please upload a file.");
+        }
+
+        // Validate file size (10 MB limit)
+        if (file.getSize() > 10 * 1024 * 1024) {
+            throw new AssessmentException(400, "File size exceeds the 10 MB limit.");
+        }
+
+        // Validate extension: PDF, PPT, PPTX, DOC, DOCX
+        String originalFilename = file.getOriginalFilename();
+        if (originalFilename == null || !originalFilename.contains(".")) {
+            throw new AssessmentException(400, "Invalid file name. It must have an extension.");
+        }
+        String fileExtension = originalFilename.substring(originalFilename.lastIndexOf(".") + 1).toLowerCase();
+        List<String> allowedExtensions = java.util.Arrays.asList("pdf", "ppt", "pptx", "doc", "docx");
+        if (!allowedExtensions.contains(fileExtension)) {
+            throw new AssessmentException(400, "Invalid file type. Please upload a PDF, PPT, or Word document.");
+        }
+
+        // Upload to S3 (or local fallback)
+        String s3Url;
+        try {
+            s3Url = s3Service.uploadFile(file);
+        } catch (IOException e) {
+            throw new AssessmentException(500, "Failed to upload file to storage: " + e.getMessage());
+        }
+
+        // Calculate size string
+        double sizeInMb = (double) file.getSize() / (1024 * 1024);
+        String sizeStr;
+        if (sizeInMb >= 0.1) {
+            sizeStr = String.format("%.1f MB", sizeInMb);
+        } else {
+            sizeStr = String.format("%.1f KB", (double) file.getSize() / 1024);
+        }
+
+        // Save details in DB
+        sa.setStatus("Submitted");
+        sa.setSubmittedAt(LocalDateTime.now());
+        sa.setFileUrl(s3Url);
+        sa.setFileName(originalFilename);
+        sa.setFileSize(sizeStr);
+        sa.setDriveLink(request.getDriveLink());
+        sa.setRemarks(request.getComments());
+
+        studentAssignmentRepository.save(sa);
+
+        return new ApiResponse(200, "Assignment submitted successfully");
+    }
+
+    public StudentAssignment getStudentAssignmentForDownload(String authHeader, Long studentId, Long studentAssignmentId) {
+        List<Parent> parents = verifyParentAndGetParents(authHeader);
+        Student student = studentRepository.findById(studentId)
+                .orElseThrow(() -> new AssessmentException(404, "Student not found"));
+        verifyRelationship(parents, studentId);
+
+        StudentAssignment sa = studentAssignmentRepository.findById(studentAssignmentId)
+                .orElseThrow(() -> new AssessmentException(404, "Student submission not found"));
+
+        if (!sa.getStudent().getId().equals(studentId)) {
+            throw new AssessmentException(403, "Access Denied: Submission does not belong to the student");
+        }
+
+        if (sa.getFileUrl() == null || sa.getFileUrl().trim().isEmpty()) {
+            throw new AssessmentException(404, "No file uploaded for this assignment");
+        }
+
+        return sa;
     }
 }

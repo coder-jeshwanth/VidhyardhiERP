@@ -28,6 +28,18 @@ public class StudentAssignment {
     @Column(name = "remarks")
     private String remarks;
 
+    @Column(name = "file_url", length = 500)
+    private String fileUrl;
+
+    @Column(name = "file_name", length = 255)
+    private String fileName;
+
+    @Column(name = "file_size", length = 50)
+    private String fileSize;
+
+    @Column(name = "drive_link", length = 500)
+    private String driveLink;
+
     public StudentAssignment() {}
 
     public StudentAssignment(Assignment assignment, Student student, String status) {
@@ -62,4 +74,16 @@ public class StudentAssignment {
 
     public String getRemarks() { return remarks; }
     public void setRemarks(String remarks) { this.remarks = remarks; }
+
+    public String getFileUrl() { return fileUrl; }
+    public void setFileUrl(String fileUrl) { this.fileUrl = fileUrl; }
+
+    public String getFileName() { return fileName; }
+    public void setFileName(String fileName) { this.fileName = fileName; }
+
+    public String getFileSize() { return fileSize; }
+    public void setFileSize(String fileSize) { this.fileSize = fileSize; }
+
+    public String getDriveLink() { return driveLink; }
+    public void setDriveLink(String driveLink) { this.driveLink = driveLink; }
 }

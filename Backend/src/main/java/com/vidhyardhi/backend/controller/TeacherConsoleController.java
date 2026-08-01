@@ -210,4 +210,13 @@ public class TeacherConsoleController {
         ApiResponse response = teacherConsoleService.getAssessmentTimetable(authHeader, assessmentId, classId);
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
+
+    @GetMapping("/dashboard")
+    public ResponseEntity<ApiResponse> getDashboardData(
+            @RequestHeader(value = "Authorization", required = true) String authHeader,
+            @RequestParam(value = "academicYearId", required = false) Long academicYearId) {
+        ApiResponse response = teacherConsoleService.getDashboardData(authHeader, academicYearId);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
 }
+

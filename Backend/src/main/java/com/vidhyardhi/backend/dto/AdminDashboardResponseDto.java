@@ -1,6 +1,7 @@
 package com.vidhyardhi.backend.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import java.time.LocalDate;
 import java.util.List;
 
 public class AdminDashboardResponseDto {
@@ -26,6 +27,9 @@ public class AdminDashboardResponseDto {
     @JsonProperty("pending_marks_count")
     private Long pendingMarksCount;
 
+    @JsonProperty("birthdays")
+    private BirthdaysDto birthdays;
+
     public AdminDashboardResponseDto() {}
 
     public AdminDashboardResponseDto(
@@ -35,7 +39,8 @@ public class AdminDashboardResponseDto {
             List<AttendanceTrendDto> attendanceTrend,
             List<ClassPerformanceDto> classPerformance,
             AssessmentProgressDto assessmentProgress,
-            Long pendingMarksCount) {
+            Long pendingMarksCount,
+            BirthdaysDto birthdays) {
         this.students = students;
         this.faculty = faculty;
         this.admins = admins;
@@ -43,6 +48,7 @@ public class AdminDashboardResponseDto {
         this.classPerformance = classPerformance;
         this.assessmentProgress = assessmentProgress;
         this.pendingMarksCount = pendingMarksCount;
+        this.birthdays = birthdays;
     }
 
     public DemographicSplit getStudents() { return students; }
@@ -240,5 +246,92 @@ public class AdminDashboardResponseDto {
 
         public Double getUpcomingPercentage() { return upcomingPercentage; }
         public void setUpcomingPercentage(Double upcomingPercentage) { this.upcomingPercentage = upcomingPercentage; }
+    }
+
+    public BirthdaysDto getBirthdays() { return birthdays; }
+    public void setBirthdays(BirthdaysDto birthdays) { this.birthdays = birthdays; }
+
+    public static class BirthdaysDto {
+        @JsonProperty("today_count")
+        private Long todayCount;
+
+        @JsonProperty("tomorrow_count")
+        private Long tomorrowCount;
+
+        @JsonProperty("this_week_count")
+        private Long thisWeekCount;
+
+        @JsonProperty("this_month_count")
+        private Long thisMonthCount;
+
+        private List<BirthdayItemDto> list;
+
+        public BirthdaysDto() {}
+
+        public BirthdaysDto(Long todayCount, Long tomorrowCount, Long thisWeekCount, Long thisMonthCount, List<BirthdayItemDto> list) {
+            this.todayCount = todayCount;
+            this.tomorrowCount = tomorrowCount;
+            this.thisWeekCount = thisWeekCount;
+            this.thisMonthCount = thisMonthCount;
+            this.list = list;
+        }
+
+        public Long getTodayCount() { return todayCount; }
+        public void setTodayCount(Long todayCount) { this.todayCount = todayCount; }
+
+        public Long getTomorrowCount() { return tomorrowCount; }
+        public void setTomorrowCount(Long tomorrowCount) { this.tomorrowCount = tomorrowCount; }
+
+        public Long getThisWeekCount() { return thisWeekCount; }
+        public void setThisWeekCount(Long thisWeekCount) { this.thisWeekCount = thisWeekCount; }
+
+        public Long getThisMonthCount() { return thisMonthCount; }
+        public void setThisMonthCount(Long thisMonthCount) { this.thisMonthCount = thisMonthCount; }
+
+        public List<BirthdayItemDto> getList() { return list; }
+        public void setList(List<BirthdayItemDto> list) { this.list = list; }
+    }
+
+    public static class BirthdayItemDto {
+        private String name;
+        private String role; // "Student" or "Faculty"
+
+        @JsonProperty("class_or_department")
+        private String classOrDepartment;
+
+        @JsonProperty("date_of_birth")
+        private LocalDate dateOfBirth;
+
+        private Integer age;
+        private String status; // "Celebrated Today", "Upcoming Tomorrow", "Upcoming"
+
+        public BirthdayItemDto() {}
+
+        public BirthdayItemDto(String name, String role, String classOrDepartment, LocalDate dateOfBirth, Integer age, String status) {
+            this.name = name;
+            this.role = role;
+            this.classOrDepartment = classOrDepartment;
+            this.dateOfBirth = dateOfBirth;
+            this.age = age;
+            this.status = status;
+        }
+
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+
+        public String getRole() { return role; }
+        public void setRole(String role) { this.role = role; }
+
+        public String getClassOrDepartment() { return classOrDepartment; }
+        public void setClassOrDepartment(String classOrDepartment) { this.classOrDepartment = classOrDepartment; }
+
+        public LocalDate getDateOfBirth() { return dateOfBirth; }
+        public void setDateOfBirth(LocalDate dateOfBirth) { this.dateOfBirth = dateOfBirth; }
+
+        public Integer getAge() { return age; }
+        public void setAge(Integer age) { this.age = age; }
+
+        public String getStatus() { return status; }
+        public void setStatus(String status) { this.status = status; }
     }
 }

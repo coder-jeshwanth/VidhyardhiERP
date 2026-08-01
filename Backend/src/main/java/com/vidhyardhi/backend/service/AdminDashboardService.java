@@ -110,6 +110,101 @@ public class AdminDashboardService {
         // 6. Pending Actions: Student Marks Unentered
         Long pendingMarksCount = calculatePendingMarksCount(ayId, assessments);
 
+        // 6.5. Birthdays of current month (Students and Faculty)
+        List<AdminDashboardResponseDto.BirthdayItemDto> birthdayList = new ArrayList<>();
+        long todayCount = 0;
+        long tomorrowCount = 0;
+        long thisWeekCount = 0;
+
+        LocalDate today = LocalDate.now();
+        int currentMonth = today.getMonthValue();
+
+        // Load teacher subjects mapping for departments
+        List<ClassSectionSubject> cssList = classSectionSubjectRepository.findByAcademicYearIdAndIsActiveTrue(ayId);
+        Map<Long, String> teacherDeptMap = new HashMap<>();
+        for (ClassSectionSubject css : cssList) {
+            if (css.getTeacher() != null && css.getSubject() != null) {
+                teacherDeptMap.put(css.getTeacher().getId(), css.getSubject().getSubjectName() + " Dept");
+            }
+        }
+
+        // Process Students
+        for (Student s : studentsList) {
+            User u = s.getUser();
+            if (u != null && u.getDateOfBirth() != null && u.getDateOfBirth().getMonthValue() == currentMonth) {
+                int age = today.getYear() - u.getDateOfBirth().getYear();
+                LocalDate birthdayThisYear = u.getDateOfBirth().withYear(today.getYear());
+                String status;
+                if (birthdayThisYear.isEqual(today)) {
+                    status = "Celebrated Today";
+                    todayCount++;
+                } else if (birthdayThisYear.isEqual(today.plusDays(1))) {
+                    status = "Upcoming Tomorrow";
+                    tomorrowCount++;
+                } else {
+                    status = "Upcoming";
+                }
+
+                if (isThisWeek(birthdayThisYear, today)) {
+                    thisWeekCount++;
+                }
+
+                String className = s.getSchoolClass() != null ? s.getSchoolClass().getName() : "Student";
+                birthdayList.add(new AdminDashboardResponseDto.BirthdayItemDto(
+                        u.getFirstName() + " " + (u.getLastName() != null ? u.getLastName() : ""),
+                        "Student",
+                        className,
+                        u.getDateOfBirth(),
+                        age,
+                        status
+                ));
+            }
+        }
+
+        // Process Teachers
+        for (Teacher t : teachersList) {
+            User u = t.getUser();
+            if (u != null && u.getDateOfBirth() != null && u.getDateOfBirth().getMonthValue() == currentMonth) {
+                int age = today.getYear() - u.getDateOfBirth().getYear();
+                LocalDate birthdayThisYear = u.getDateOfBirth().withYear(today.getYear());
+                String status;
+                if (birthdayThisYear.isEqual(today)) {
+                    status = "Celebrated Today";
+                    todayCount++;
+                } else if (birthdayThisYear.isEqual(today.plusDays(1))) {
+                    status = "Upcoming Tomorrow";
+                    tomorrowCount++;
+                } else {
+                    status = "Upcoming";
+                }
+
+                if (isThisWeek(birthdayThisYear, today)) {
+                    thisWeekCount++;
+                }
+
+                String deptName = teacherDeptMap.getOrDefault(t.getId(), "Faculty");
+                birthdayList.add(new AdminDashboardResponseDto.BirthdayItemDto(
+                        u.getFirstName() + " " + (u.getLastName() != null ? u.getLastName() : ""),
+                        "Faculty",
+                        deptName,
+                        u.getDateOfBirth(),
+                        age,
+                        status
+                ));
+            }
+        }
+
+        // Sort birthdays by day of month ascending
+        birthdayList.sort(Comparator.comparingInt(b -> b.getDateOfBirth().getDayOfMonth()));
+
+        AdminDashboardResponseDto.BirthdaysDto birthdays = new AdminDashboardResponseDto.BirthdaysDto(
+                todayCount,
+                tomorrowCount,
+                thisWeekCount,
+                (long) birthdayList.size(),
+                birthdayList
+        );
+
         // 7. Assemble and return response
         AdminDashboardResponseDto dashboardResponse = new AdminDashboardResponseDto(
                 studentSplit,
@@ -118,7 +213,8 @@ public class AdminDashboardService {
                 attendanceTrend,
                 classPerformance,
                 assessmentProgress,
-                pendingMarksCount
+                pendingMarksCount,
+                birthdays
         );
 
         return new ApiResponse(200, dashboardResponse);
@@ -354,5 +450,11 @@ public class AdminDashboardService {
         }
 
         return pendingMarksCount;
+    }
+
+    private boolean isThisWeek(LocalDate birthdayThisYear, LocalDate today) {
+        LocalDate startOfWeek = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY));
+        LocalDate endOfWeek = today.with(java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.SUNDAY));
+        return !birthdayThisYear.isBefore(startOfWeek) && !birthdayThisYear.isAfter(endOfWeek);
     }
 }

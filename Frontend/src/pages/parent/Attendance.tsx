@@ -360,7 +360,7 @@ const schedules: Record<string, Record<string, Record<string, { subject: string;
 
 
 export default function ParentAttendance() {
-  const [activeTab, setActiveTab] = useState<'period' | 'week' | 'month' | 'year'>('period')
+  const [activeTab, setActiveTab] = useState<'period' | 'week' | 'month' | 'year' | 'subject'>('period')
   const [selectedStandard, setSelectedStandard] = useState<'1' | '2' | '3' | '4' | '5'>(() => {
     const saved = localStorage.getItem('selectedStandard')
     if (saved && ['1', '2', '3', '4', '5'].includes(saved)) {
@@ -516,49 +516,7 @@ export default function ParentAttendance() {
     return `${fullName}\nActivities : ${activity}\nTime : ${cellData.time}\nFaculty : ${cellData.teacher}\nAttendance : ${statusFormatted}`
   }
 
-  const handleWeekWisePeriodClick = (
-    cellData: WeekCellData,
-    day: { key: string; dateNum: string; dayLabel: string },
-    periodIdx: number
-  ) => {
-    const fullDate = getFullDateString(day.key)
-    const periodNum = periodIdx + 1
-    setSelectedPeriod({
-      subject: cellData.subject,
-      time: cellData.time,
-      teacher: cellData.teacher,
-      status: cellData.status,
-      dateStr: fullDate,
-      periodNum
-    })
-    setCorrectionMessage(
-      `Dear Teacher, my child was marked absent for the ${cellData.subject} period on ${fullDate}, but I believe they were present in class. Could you please double-check this? Thank you!`
-    )
-    setMessageSentSuccess(false)
-    setIsSendingMessage(false)
-  }
 
-  const handleDayWisePeriodClick = (
-    periodNum: number,
-    time: string,
-    subject: string,
-    status: 'present' | 'absent' | 'not-marked' | 'not-conducted',
-    teacher: string
-  ) => {
-    setSelectedPeriod({
-      subject,
-      time,
-      teacher,
-      status,
-      dateStr: currentDateFull,
-      periodNum
-    })
-    setCorrectionMessage(
-      `Dear Teacher, my child was marked absent for the ${subject} period on ${currentDateFull}, but I believe they were present in class. Could you please double-check this? Thank you!`
-    )
-    setMessageSentSuccess(false)
-    setIsSendingMessage(false)
-  }
 
   const handleSendMessage = (e: React.FormEvent) => {
     e.preventDefault()
@@ -760,6 +718,12 @@ export default function ParentAttendance() {
             >
               Month-wise
             </button>
+            <button
+              className={`tab-btn ${activeTab === 'subject' ? 'active' : ''}`}
+              onClick={() => setActiveTab('subject')}
+            >
+              Subject-wise
+            </button>
           </div>
 
           <div className="tabs-right-controls">
@@ -819,8 +783,18 @@ export default function ParentAttendance() {
                     
                     <div className="attendance-metrics-group">
                       <div className="metrics-badges-row">
-                        <span className="metric-present"><CheckCircle size={14} /> {dayPresentCount} Present</span>
-                        <span className="metric-absent"><X size={14} /> {dayAbsentCount} Absent</span>
+                        <div className="day-stat-chip chip-present">
+                          <span className="chip-count">{dayPresentCount}</span>
+                          <span className="chip-label">Present</span>
+                        </div>
+                        <div className="day-stat-chip chip-absent">
+                          <span className="chip-count">{dayAbsentCount}</span>
+                          <span className="chip-label">Absent</span>
+                        </div>
+                        <div className="day-stat-chip chip-total">
+                          <span className="chip-count">{dayAttendance.length}</span>
+                          <span className="chip-label">Total</span>
+                        </div>
                       </div>
                       <div className="pick-date-wrapper">
                         <button className="pick-date-btn-new" onClick={() => datePickerRef.current?.showPicker()}><Calendar size={16} /> Pick Date</button>
@@ -842,7 +816,7 @@ export default function ParentAttendance() {
                         <tr><td colSpan={4} style={{ textAlign: 'center', padding: '40px 16px', color: '#9ca3af' }}>No classes on {currentDayName}</td></tr>
                       ) : (
                         dayAttendance.map((p) => (
-                          <tr key={p.period} style={{ cursor: 'pointer' }} onClick={() => handleDayWisePeriodClick(p.period, p.time, p.subject, p.status, p.teacher)}>
+                          <tr key={p.period}>
                             <td><span className="period-badge">P{p.period}</span></td>
                             <td>{p.time}</td>
                             <td><span className="subject-name" style={{ color: p.color }}>{p.subject}</span></td>
@@ -868,18 +842,18 @@ export default function ParentAttendance() {
           <div className="month-view-container">
             {/* Grid of Month Cards */}
             <div className="month-cards-grid-figma">
-              {standardsData[selectedStandard].months.map((month, index) => (
+              {standardsData[selectedStandard].months.map((month, index) => {
+                const pct = month.percentage
+                const strokeColor = pct >= 85 ? '#22c55e' : pct >= 75 ? '#f97316' : '#ef4444'
+                const circumference = 2 * Math.PI * 50
+                const dashArray = `${(pct / 100) * circumference} ${circumference}`
+                return (
                 <div
                   key={index}
                   className="month-attendance-card-figma"
-                  onClick={() => {
-                    setSelectedMonthModal(month.name)
-                    setModalTab('all')
-                    setSelectedSubjectMonth(month.name)
-                  }}
                 >
                   {/* Card Pill Header */}
-                  <div className="month-card-header-pill">
+                  <div className="month-card-header-pill" style={{ background: strokeColor }}>
                     <span>{month.name}</span>
                   </div>
 
@@ -888,21 +862,22 @@ export default function ParentAttendance() {
                     {/* Left Column: Gauge and Overall Stats */}
                     <div className="month-card-col-left">
                       <div className="month-circle-container">
-                        <svg className="month-circle-svg" viewBox="0 0 120 120">
-                          <circle cx="60" cy="60" r="54" className="circle-bg"></circle>
+                        <svg className="month-circle-svg" viewBox="0 0 120 120" style={{ transform: 'rotate(-90deg)' }}>
+                          <circle cx="60" cy="60" r="50" fill="none" stroke="#e5e7eb" strokeWidth="10"></circle>
                           <circle
                             cx="60"
                             cy="60"
-                            r="54"
-                            className="circle-progress"
-                            style={{
-                              stroke: getPerformanceColor(month.percentage),
-                              strokeDasharray: `${(month.percentage / 100) * 339.29} 339.29`
-                            }}
+                            r="50"
+                            fill="none"
+                            stroke={strokeColor}
+                            strokeWidth="10"
+                            strokeLinecap="round"
+                            strokeDasharray={dashArray}
+                            style={{ transition: 'stroke-dasharray 0.6s ease' }}
                           ></circle>
                         </svg>
                         <div className="month-circle-text">
-                          <span className="month-percentage">{month.percentage}%</span>
+                          <span className="month-percentage" style={{ color: strokeColor }}>{month.percentage}%</span>
                           <span className="month-label">Present</span>
                         </div>
                       </div>
@@ -927,23 +902,306 @@ export default function ParentAttendance() {
                     <div className="month-card-col-right">
                       <h4 className="subjects-heading">Subjects ({month.subjects.length})</h4>
                       <div className="month-subjects-list">
-                        {month.subjects.map((sub, sIdx) => (
+                        {month.subjects.map((sub, sIdx) => {
+                          const subColor = sub.percentage >= 85 ? '#22c55e' : sub.percentage >= 75 ? '#f97316' : '#ef4444'
+                          return (
                           <div key={sIdx} className="month-subject-row-item">
                             <span className="subject-row-name">{sub.name}</span>
                             <div className="subject-row-right">
                               <span className="subject-row-pct">{sub.percentage}%</span>
-                              <span className="subject-row-badge present">P</span>
+                              <span className="subject-row-badge" style={{ background: subColor }}>P</span>
                             </div>
                           </div>
-                        ))}
+                        )})}
                       </div>
                     </div>
                   </div>
                 </div>
-              ))}
+              )})}
             </div>
           </div>
         )}
+
+        {/* Subject-wise View */}
+        {activeTab === 'subject' && (() => {
+          // Subject-wise attendance data per standard
+          const subjectWiseData: Record<string, Array<{
+            name: string
+            shortCode: string
+            percentage: number
+            totalLectures: number
+            present: number
+            absent: number
+            activities: Array<{ name: string; percentage: number; status: 'good' | 'warning' | 'danger' }>
+          }>> = {
+            '5': [
+              {
+                name: 'Mathematics', shortCode: 'MATH', percentage: 88.5,
+                totalLectures: 152, present: 135, absent: 17,
+                activities: [
+                  { name: 'Lecture', percentage: 91, status: 'good' },
+                  { name: 'Internal Test', percentage: 100, status: 'good' },
+                  { name: 'Workshop', percentage: 75, status: 'warning' }
+                ]
+              },
+              {
+                name: 'English', shortCode: 'ENG', percentage: 92.3,
+                totalLectures: 130, present: 120, absent: 10,
+                activities: [
+                  { name: 'Lecture', percentage: 93, status: 'good' },
+                  { name: 'Internal Test', percentage: 100, status: 'good' },
+                  { name: 'Guest Lecture', percentage: 75, status: 'warning' }
+                ]
+              },
+              {
+                name: 'Science', shortCode: 'SCI', percentage: 80.4,
+                totalLectures: 140, present: 113, absent: 27,
+                activities: [
+                  { name: 'Lecture', percentage: 80, status: 'warning' },
+                  { name: 'Internal Test', percentage: 100, status: 'good' },
+                  { name: 'Lab Session', percentage: 68, status: 'danger' }
+                ]
+              },
+              {
+                name: 'Hindi', shortCode: 'HIN', percentage: 95.1,
+                totalLectures: 115, present: 109, absent: 6,
+                activities: [
+                  { name: 'Lecture', percentage: 96, status: 'good' },
+                  { name: 'Internal Test', percentage: 100, status: 'good' }
+                ]
+              },
+              {
+                name: 'Social Studies', shortCode: 'SST', percentage: 87.2,
+                totalLectures: 120, present: 105, absent: 15,
+                activities: [
+                  { name: 'Lecture', percentage: 88, status: 'good' },
+                  { name: 'Internal Test', percentage: 100, status: 'good' },
+                  { name: 'Project Work', percentage: 80, status: 'warning' }
+                ]
+              }
+            ],
+            '4': [
+              {
+                name: 'Mathematics', shortCode: 'MATH', percentage: 94.5,
+                totalLectures: 180, present: 170, absent: 10,
+                activities: [
+                  { name: 'Lecture', percentage: 95, status: 'good' },
+                  { name: 'Internal Test', percentage: 100, status: 'good' }
+                ]
+              },
+              {
+                name: 'English', shortCode: 'ENG', percentage: 93.2,
+                totalLectures: 160, present: 149, absent: 11,
+                activities: [
+                  { name: 'Lecture', percentage: 94, status: 'good' },
+                  { name: 'Internal Test', percentage: 100, status: 'good' }
+                ]
+              },
+              {
+                name: 'Science', shortCode: 'SCI', percentage: 91.8,
+                totalLectures: 155, present: 142, absent: 13,
+                activities: [
+                  { name: 'Lecture', percentage: 92, status: 'good' },
+                  { name: 'Lab Session', percentage: 100, status: 'good' }
+                ]
+              },
+              {
+                name: 'Hindi', shortCode: 'HIN', percentage: 96.7,
+                totalLectures: 140, present: 135, absent: 5,
+                activities: [
+                  { name: 'Lecture', percentage: 97, status: 'good' },
+                  { name: 'Internal Test', percentage: 100, status: 'good' }
+                ]
+              },
+              {
+                name: 'EVS', shortCode: 'EVS', percentage: 95.0,
+                totalLectures: 130, present: 123, absent: 7,
+                activities: [
+                  { name: 'Lecture', percentage: 95, status: 'good' },
+                  { name: 'Field Trip', percentage: 100, status: 'good' }
+                ]
+              }
+            ],
+            '3': [
+              {
+                name: 'Mathematics', shortCode: 'MATH', percentage: 91.2,
+                totalLectures: 150, present: 137, absent: 13,
+                activities: [
+                  { name: 'Lecture', percentage: 92, status: 'good' },
+                  { name: 'Internal Test', percentage: 100, status: 'good' }
+                ]
+              },
+              {
+                name: 'English', shortCode: 'ENG', percentage: 89.5,
+                totalLectures: 140, present: 125, absent: 15,
+                activities: [
+                  { name: 'Lecture', percentage: 90, status: 'good' },
+                  { name: 'Internal Test', percentage: 100, status: 'good' }
+                ]
+              },
+              {
+                name: 'EVS', shortCode: 'EVS', percentage: 92.0,
+                totalLectures: 130, present: 120, absent: 10,
+                activities: [
+                  { name: 'Lecture', percentage: 93, status: 'good' },
+                  { name: 'Project Work', percentage: 88, status: 'good' }
+                ]
+              },
+              {
+                name: 'Hindi', shortCode: 'HIN', percentage: 93.3,
+                totalLectures: 120, present: 112, absent: 8,
+                activities: [
+                  { name: 'Lecture', percentage: 94, status: 'good' },
+                  { name: 'Internal Test', percentage: 100, status: 'good' }
+                ]
+              }
+            ],
+            '2': [
+              {
+                name: 'Mathematics', shortCode: 'MATH', percentage: 89.2,
+                totalLectures: 130, present: 116, absent: 14,
+                activities: [
+                  { name: 'Lecture', percentage: 90, status: 'good' },
+                  { name: 'Internal Test', percentage: 100, status: 'good' }
+                ]
+              },
+              {
+                name: 'English', shortCode: 'ENG', percentage: 87.5,
+                totalLectures: 120, present: 105, absent: 15,
+                activities: [
+                  { name: 'Lecture', percentage: 88, status: 'good' },
+                  { name: 'Internal Test', percentage: 100, status: 'good' }
+                ]
+              },
+              {
+                name: 'EVS', shortCode: 'EVS', percentage: 88.0,
+                totalLectures: 115, present: 101, absent: 14,
+                activities: [
+                  { name: 'Lecture', percentage: 89, status: 'good' }
+                ]
+              },
+              {
+                name: 'Hindi', shortCode: 'HIN', percentage: 90.1,
+                totalLectures: 110, present: 99, absent: 11,
+                activities: [
+                  { name: 'Lecture', percentage: 91, status: 'good' }
+                ]
+              }
+            ],
+            '1': [
+              {
+                name: 'Mathematics', shortCode: 'MATH', percentage: 92.5,
+                totalLectures: 120, present: 111, absent: 9,
+                activities: [
+                  { name: 'Lecture', percentage: 93, status: 'good' },
+                  { name: 'Internal Test', percentage: 100, status: 'good' }
+                ]
+              },
+              {
+                name: 'English', shortCode: 'ENG', percentage: 91.8,
+                totalLectures: 115, present: 106, absent: 9,
+                activities: [
+                  { name: 'Lecture', percentage: 92, status: 'good' },
+                  { name: 'Internal Test', percentage: 100, status: 'good' }
+                ]
+              },
+              {
+                name: 'EVS', shortCode: 'EVS', percentage: 93.0,
+                totalLectures: 110, present: 102, absent: 8,
+                activities: [
+                  { name: 'Lecture', percentage: 94, status: 'good' }
+                ]
+              },
+              {
+                name: 'Hindi', shortCode: 'HIN', percentage: 92.1,
+                totalLectures: 105, present: 97, absent: 8,
+                activities: [
+                  { name: 'Lecture', percentage: 93, status: 'good' }
+                ]
+              }
+            ]
+          }
+
+          const subjects = subjectWiseData[selectedStandard] || subjectWiseData['5']
+
+          const getSubjectCircleColor = (pct: number) => {
+            if (pct >= 85) return '#22c55e'
+            if (pct >= 75) return '#f97316'
+            return '#ef4444'
+          }
+
+
+          return (
+            <div className="subject-wise-view">
+              <div className="subject-wise-header">
+                <div className="subject-wise-title-block">
+                  <h3 className="subject-wise-title">Subject-wise Attendance</h3>
+                  <p className="subject-wise-subtitle">{standardsData[selectedStandard].label} · Academic Year {standardsData[selectedStandard].academicYear}</p>
+                </div>
+                <div className="subject-wise-legend">
+                  <span className="sw-legend-item"><span className="sw-legend-dot" style={{ background: '#22c55e' }}></span>≥ 85% Good</span>
+                  <span className="sw-legend-item"><span className="sw-legend-dot" style={{ background: '#f97316' }}></span>75–84% Warning</span>
+                  <span className="sw-legend-item"><span className="sw-legend-dot" style={{ background: '#ef4444' }}></span>&lt; 75% Critical</span>
+                </div>
+              </div>
+
+              <div className="subject-wise-grid">
+                {subjects.map((subj, idx) => {
+                  const color = getSubjectCircleColor(subj.percentage)
+                  const circ = 2 * Math.PI * 46
+                  const dash = `${(subj.percentage / 100) * circ} ${circ}`
+                  return (
+                    <div key={idx} className="sw-subject-card">
+                      {/* Card title */}
+                      <h4 className="sw-card-title">{subj.name}</h4>
+
+                      {/* Card body: donut + stats only */}
+                      <div className="sw-card-body">
+                        {/* Left: Donut chart */}
+                        <div className="sw-donut-wrapper">
+                          <svg className="sw-donut-svg" viewBox="0 0 100 100">
+                            <circle cx="50" cy="50" r="46" fill="none" stroke="#e5e7eb" strokeWidth="8"></circle>
+                            <circle
+                              cx="50" cy="50" r="46"
+                              fill="none"
+                              stroke={color}
+                              strokeWidth="8"
+                              strokeLinecap="round"
+                              strokeDasharray={dash}
+                              style={{ transform: 'rotate(-90deg)', transformOrigin: '50% 50%', transition: 'stroke-dasharray 0.6s ease' }}
+                            ></circle>
+                          </svg>
+                          <div className="sw-donut-center">
+                            <span className="sw-donut-pct" style={{ color }}>{subj.percentage}%</span>
+                            <span className="sw-donut-label">Present</span>
+                          </div>
+                        </div>
+
+                        {/* Right: Stats only */}
+                        <div className="sw-card-right">
+                          <div className="sw-stats-table">
+                            <div className="sw-stat-row">
+                              <span className="sw-stat-label">Total Lectures</span>
+                              <span className="sw-stat-val">{subj.totalLectures}</span>
+                            </div>
+                            <div className="sw-stat-row">
+                              <span className="sw-stat-label">Present</span>
+                              <span className="sw-stat-val" style={{ color: '#22c55e' }}>{subj.present}</span>
+                            </div>
+                            <div className="sw-stat-row">
+                              <span className="sw-stat-label">Absent</span>
+                              <span className="sw-stat-val" style={{ color: '#ef4444' }}>{subj.absent}</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )
+        })()}
 
         {/* Year-wise View */}
         {activeTab === 'year' && (
@@ -1117,8 +1375,6 @@ export default function ParentAttendance() {
                               {!isEmpty && (
                                 <div
                                   className="class-card"
-                                  style={{ cursor: 'pointer' }}
-                                  onClick={() => handleWeekWisePeriodClick(cellData, day, periodIdx)}
                                   title={getCardTooltip(cellData)}
                                 >
                                   <div className="class-subject">{cellData.subject}</div>

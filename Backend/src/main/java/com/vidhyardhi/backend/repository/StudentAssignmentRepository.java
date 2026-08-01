@@ -12,6 +12,8 @@ public interface StudentAssignmentRepository extends JpaRepository<StudentAssign
 
     List<StudentAssignment> findByAssignmentId(Long assignmentId);
 
+    List<StudentAssignment> findByStudentId(Long studentId);
+
     long countByAssignmentId(Long assignmentId);
 
     long countByAssignmentIdAndStatus(Long assignmentId, String status);

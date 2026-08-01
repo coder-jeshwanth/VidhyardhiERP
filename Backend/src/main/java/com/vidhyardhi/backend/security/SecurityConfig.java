@@ -30,6 +30,7 @@ public class SecurityConfig {
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/admin").authenticated()
                 .requestMatchers("/api/v1/admin/**").hasRole("Admin")
                 .requestMatchers("/api/v1/teacher/**").hasRole("Teacher")
+                .requestMatchers("/api/v1/parent/**").hasRole("Parent")
                 .anyRequest().authenticated()
             )
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);

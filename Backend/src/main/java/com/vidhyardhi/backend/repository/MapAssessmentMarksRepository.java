@@ -45,6 +45,14 @@ public interface MapAssessmentMarksRepository extends JpaRepository<MapAssessmen
            "AND mam.student.classSection IS NOT NULL " +
            "GROUP BY mam.assessment.id, mam.student.classSection.id")
     List<Object[]> countActualMarksPerAssessmentAndSectionByAcademicYear(@Param("academicYearId") Long academicYearId);
+
+    @Query("SELECT mam.assessment.id, mam.classSectionSubject.id, COUNT(mam) " +
+           "FROM MapAssessmentMarks mam " +
+           "WHERE mam.assessment.academicYear.id = :academicYearId " +
+           "AND mam.obtainedMarks IS NOT NULL " +
+           "AND mam.classSectionSubject IS NOT NULL " +
+           "GROUP BY mam.assessment.id, mam.classSectionSubject.id")
+    List<Object[]> countActualMarksPerAssessmentAndCssByAcademicYear(@Param("academicYearId") Long academicYearId);
 }
 
 

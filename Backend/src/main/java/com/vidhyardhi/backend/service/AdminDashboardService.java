@@ -28,6 +28,9 @@ public class AdminDashboardService {
     private AcademicYearRepository academicYearRepository;
 
     @Autowired
+    private MapTimetableAssessmentRepository mapTimetableAssessmentRepository;
+
+    @Autowired
     private StudentRepository studentRepository;
 
     @Autowired
@@ -420,16 +423,6 @@ public class AdminDashboardService {
             return 0L;
         }
 
-        // Fetch mappings of assessment -> class
-        List<MappedAssessmentClass> mappedClasses = mappedAssessmentClassRepository.findMappedClassesByAcademicYearId(academicYearId);
-        Map<Long, List<Long>> assessmentClassesMap = new HashMap<>();
-        for (MappedAssessmentClass mac : mappedClasses) {
-            if (mac.getAssessment() != null && mac.getSchoolClass() != null) {
-                assessmentClassesMap.computeIfAbsent(mac.getAssessment().getId(), k -> new ArrayList<>())
-                        .add(mac.getSchoolClass().getId());
-            }
-        }
-
         // Fetch students counts per section
         List<Object[]> studentCounts = studentRepository.countStudentsPerSectionByAcademicYear(academicYearId);
         Map<Long, Long> studentsPerSection = new HashMap<>();
@@ -439,17 +432,8 @@ public class AdminDashboardService {
             }
         }
 
-        // Fetch subjects counts per section
-        List<Object[]> subjectCounts = classSectionSubjectRepository.countSubjectsPerSectionByAcademicYear(academicYearId);
-        Map<Long, Long> subjectsPerSection = new HashMap<>();
-        for (Object[] row : subjectCounts) {
-            if (row[0] != null) {
-                subjectsPerSection.put((Long) row[0], (Long) row[1]);
-            }
-        }
-
-        // Fetch actual marks entered counts grouped by assessment & section
-        List<Object[]> actualMarksCounts = mapAssessmentMarksRepository.countActualMarksPerAssessmentAndSectionByAcademicYear(academicYearId);
+        // Fetch actual marks entered counts grouped by assessment & class section subject
+        List<Object[]> actualMarksCounts = mapAssessmentMarksRepository.countActualMarksPerAssessmentAndCssByAcademicYear(academicYearId);
         Map<String, Long> actualMarksMap = new HashMap<>();
         for (Object[] row : actualMarksCounts) {
             if (row[0] != null && row[1] != null) {
@@ -457,30 +441,21 @@ public class AdminDashboardService {
             }
         }
 
-        // Fetch active sections grouped by class
-        List<ClassSection> sectionsList = classSectionRepository.findByIsActiveTrue();
-        Map<Long, List<ClassSection>> classSectionsMap = new HashMap<>();
-        for (ClassSection cs : sectionsList) {
-            if (cs.getSchoolClass() != null) {
-                classSectionsMap.computeIfAbsent(cs.getSchoolClass().getId(), k -> new ArrayList<>()).add(cs);
-            }
-        }
-
         long pendingMarksCount = 0;
         for (Assessment assessment : assessments) {
             Long assessmentId = assessment.getId();
-            List<Long> mappedClassIds = assessmentClassesMap.getOrDefault(assessmentId, Collections.emptyList());
-            for (Long classId : mappedClassIds) {
-                List<ClassSection> sections = classSectionsMap.getOrDefault(classId, Collections.emptyList());
-                for (ClassSection section : sections) {
-                    Long sectionId = section.getId();
-                    long studentsCount = studentsPerSection.getOrDefault(sectionId, 0L);
-                    long subjectsCount = subjectsPerSection.getOrDefault(sectionId, 0L);
-                    long expected = studentsCount * subjectsCount;
-                    long actual = actualMarksMap.getOrDefault(assessmentId + "_" + sectionId, 0L);
-                    long unentered = Math.max(0L, expected - actual);
-                    pendingMarksCount += unentered;
+            List<MapTimetableAssessment> scheduledExams = mapTimetableAssessmentRepository.findByAssessmentIdAndIsDeletedFalse(assessmentId);
+            for (MapTimetableAssessment exam : scheduledExams) {
+                ClassSectionSubject css = exam.getClassSectionSubject();
+                if (css == null || css.getClassSection() == null) {
+                    continue;
                 }
+                Long sectionId = css.getClassSection().getId();
+                Long cssId = css.getId();
+                long studentsCount = studentsPerSection.getOrDefault(sectionId, 0L);
+                long actual = actualMarksMap.getOrDefault(assessmentId + "_" + cssId, 0L);
+                long unentered = Math.max(0L, studentsCount - actual);
+                pendingMarksCount += unentered;
             }
         }
 

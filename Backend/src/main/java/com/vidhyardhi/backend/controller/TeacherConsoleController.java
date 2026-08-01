@@ -213,9 +213,8 @@ public class TeacherConsoleController {
 
     @GetMapping("/dashboard")
     public ResponseEntity<ApiResponse> getDashboardData(
-            @RequestHeader(value = "Authorization", required = true) String authHeader,
-            @RequestParam(value = "academicYearId", required = false) Long academicYearId) {
-        ApiResponse response = teacherConsoleService.getDashboardData(authHeader, academicYearId);
+            @RequestHeader(value = "Authorization", required = true) String authHeader) {
+        ApiResponse response = teacherConsoleService.getDashboardData(authHeader);
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
 }

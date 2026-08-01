@@ -9,11 +9,20 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import com.vidhyardhi.backend.util.JwtUtil;
+import com.vidhyardhi.backend.enums.Role;
 import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
 public class AdminDashboardService {
+
+    @Autowired
+    private JwtUtil jwtUtil;
+
+    @Autowired
+    private UserRepository userRepository;
 
     @Autowired
     private AcademicYearRepository academicYearRepository;
@@ -48,21 +57,47 @@ public class AdminDashboardService {
     @Autowired
     private MappedAssessmentClassRepository mappedAssessmentClassRepository;
 
-    public ApiResponse getDashboardData(Long academicYearId) {
-        // 1. Resolve Academic Year
+    public ApiResponse getDashboardData(String authHeader) {
+        // Enforce Admin role verification
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            return new ApiResponse(401, "Access Denied: Missing or invalid Authorization header");
+        }
+        String token = authHeader.substring(7).trim();
+        String tokenRole = jwtUtil.extractRole(token);
+        if (!"Admin".equalsIgnoreCase(tokenRole)) {
+            return new ApiResponse(403, "Access Denied: Role in token is not Admin");
+        }
+        String email = jwtUtil.extractUsername(token);
+        Optional<User> userOpt = userRepository.findByEmailOrPhoneNumber(email, email);
+        if (userOpt.isEmpty()) {
+            return new ApiResponse(404, "Access Denied: User not found in database");
+        }
+        User user = userOpt.get();
+        if (user.getRole() != Role.Admin) {
+            return new ApiResponse(403, "Access Denied: User role in database is not Admin");
+        }
+        if (Boolean.TRUE.equals(user.getIsDeleted())) {
+            return new ApiResponse(403, "Access Denied: User account has been deleted");
+        }
+        if (Boolean.FALSE.equals(user.getIsActive())) {
+            return new ApiResponse(403, "Access Denied: User account is inactive");
+        }
+
+        // 1. Resolve Academic Year using local system date & time
+        LocalDateTime now = LocalDateTime.now();
+        List<AcademicYear> allYears = academicYearRepository.findAll();
         AcademicYear academicYear = null;
-        if (academicYearId != null) {
-            Optional<AcademicYear> ayOptional = academicYearRepository.findById(academicYearId);
-            if (ayOptional.isEmpty()) {
-                return new ApiResponse(404, "Academic year not found");
+        for (AcademicYear ay : allYears) {
+            if (ay.getFromTimestamp() != null && ay.getToTimestamp() != null) {
+                if (!now.isBefore(ay.getFromTimestamp()) && !now.isAfter(ay.getToTimestamp())) {
+                    academicYear = ay;
+                    break;
+                }
             }
-            academicYear = ayOptional.get();
-        } else {
-            List<AcademicYear> allYears = academicYearRepository.findAll();
-            if (!allYears.isEmpty()) {
-                allYears.sort((a, b) -> b.getFromTimestamp().compareTo(a.getFromTimestamp()));
-                academicYear = allYears.get(0);
-            }
+        }
+        if (academicYear == null && !allYears.isEmpty()) {
+            allYears.sort((a, b) -> b.getFromTimestamp().compareTo(a.getFromTimestamp()));
+            academicYear = allYears.get(0);
         }
         if (academicYear == null) {
             return new ApiResponse(404, "No academic year found in the system.");

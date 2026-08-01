@@ -1,154 +1,157 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Clock, User, ChevronRight } from 'lucide-react'
 import '../styles/Timetable.css'
+import { getParentTimetable } from '../../utils/timetable'
 
-interface Session {
-  subject: string
-  teacher: string
-  theme: string
+interface DaySlot {
+  slot_id?: number
+  class_section_subject_id?: number
+  subject_id?: number
+  subject_name?: string
+  teacher_id?: number | null
+  teacher_name?: string | null
 }
 
-// Periods configuration matching the school times
-const periods = [
-  { id: 'p1', time: '08:00 AM - 08:45 AM', name: 'Period 1' },
-  { id: 'p2', time: '08:45 AM - 09:30 AM', name: 'Period 2' },
-  { id: 'break1', time: '09:30 AM - 09:45 AM', name: 'Break', isBreak: true },
-  { id: 'p3', time: '09:45 AM - 10:30 AM', name: 'Period 3' },
-  { id: 'p4', time: '10:30 AM - 11:15 AM', name: 'Period 4' },
-  { id: 'lunch', time: '11:15 AM - 12:00 PM', name: 'Lunch', isBreak: true },
-  { id: 'p5', time: '12:00 PM - 12:45 PM', name: 'Period 5' },
-  { id: 'p6', time: '12:45 PM - 01:30 PM', name: 'Period 6' }
+interface ApiPeriodItem {
+  period_id: number
+  period_name: string
+  start_time: string
+  end_time: string
+  is_break: boolean
+  sequence_order: number
+  days?: Record<string, DaySlot>
+}
+
+interface ApiTimetableData {
+  class_id?: number
+  class_name?: string
+  section_id?: number | null
+  section_name?: string | null
+  periods?: ApiPeriodItem[]
+}
+
+interface RenderPeriodItem {
+  id: string
+  period_id: number
+  name: string
+  time: string
+  isBreak: boolean
+  days: Record<string, DaySlot>
+}
+
+// Fallback 12 Periods configuration matching exact user requested timings
+const defaultPeriods = [
+  { id: 'p1', time: '09:15 AM - 09:55 AM', name: 'Period 1' },
+  { id: 'p2', time: '09:55 AM - 10:35 AM', name: 'Period 2' },
+  { id: 'snacks', time: '10:35 AM - 10:45 AM', name: 'Snacks Break', isBreak: true },
+  { id: 'p3', time: '10:45 AM - 11:25 AM', name: 'Period 3' },
+  { id: 'p4', time: '11:25 AM - 12:05 PM', name: 'Period 4' },
+  { id: 'p5', time: '12:05 PM - 12:45 PM', name: 'Period 5' },
+  { id: 'lunch', time: '12:45 PM - 01:15 PM', name: 'Lunch Break', isBreak: true },
+  { id: 'p6', time: '01:15 PM - 01:55 PM', name: 'Period 6' },
+  { id: 'p7', time: '01:55 PM - 02:35 PM', name: 'Period 7' },
+  { id: 'p8', time: '02:35 PM - 03:15 PM', name: 'Period 8' },
+  { id: 'p9', time: '03:15 PM - 03:55 PM', name: 'Period 9' },
+  { id: 'activity', time: '03:55 PM - 04:30 PM', name: 'Activity' }
 ]
 
 const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
-// Class schedules for different standards
-const schedules: Record<string, Record<string, Record<string, Session | null>>> = {
-  // 5th Standard Schedule (Arjun)
-  '5': {
-    'Monday': {
-      'p1': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
-      'p2': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
-      'p3': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
-      'p4': { subject: 'Social Studies', teacher: 'MR. RAJESH PILLAI', theme: 'theme-social' },
-      'p5': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
-      'p6': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' }
-    },
-    'Tuesday': {
-      'p1': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
-      'p2': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
-      'p3': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
-      'p4': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
-      'p5': { subject: 'Social Studies', teacher: 'MR. RAJESH PILLAI', theme: 'theme-social' },
-      'p6': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' }
-    },
-    'Wednesday': {
-      'p1': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
-      'p2': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
-      'p3': { subject: 'Social Studies', teacher: 'MR. RAJESH PILLAI', theme: 'theme-social' },
-      'p4': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
-      'p5': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
-      'p6': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' }
-    },
-    'Thursday': {
-      'p1': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
-      'p2': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
-      'p3': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
-      'p4': { subject: 'Social Studies', teacher: 'MR. RAJESH PILLAI', theme: 'theme-social' },
-      'p5': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
-      'p6': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' }
-    },
-    'Friday': {
-      'p1': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
-      'p2': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
-      'p3': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
-      'p4': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
-      'p5': { subject: 'Social Studies', teacher: 'MR. RAJESH PILLAI', theme: 'theme-social' },
-      'p6': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' }
-    },
-    'Saturday': {
-      'p1': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
-      'p2': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
-      'p3': { subject: 'Social Studies', teacher: 'MR. RAJESH PILLAI', theme: 'theme-social' },
-      'p4': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
-      'p5': null,
-      'p6': null
-    }
-  },
-  // 4th Standard Schedule (Rohan)
-  '4': {
-    'Monday': {
-      'p1': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
-      'p2': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
-      'p3': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
-      'p4': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
-      'p5': { subject: 'EVS', teacher: 'MRS. ANITA RAO', theme: 'theme-science' },
-      'p6': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' }
-    },
-    'Tuesday': {
-      'p1': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
-      'p2': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
-      'p3': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
-      'p4': { subject: 'EVS', teacher: 'MRS. ANITA RAO', theme: 'theme-science' },
-      'p5': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
-      'p6': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' }
-    },
-    'Wednesday': {
-      'p1': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
-      'p2': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
-      'p3': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
-      'p4': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
-      'p5': { subject: 'EVS', teacher: 'MRS. ANITA RAO', theme: 'theme-science' },
-      'p6': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' }
-    },
-    'Thursday': {
-      'p1': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
-      'p2': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
-      'p3': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
-      'p4': { subject: 'EVS', teacher: 'MRS. ANITA RAO', theme: 'theme-science' },
-      'p5': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
-      'p6': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' }
-    },
-    'Friday': {
-      'p1': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
-      'p2': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
-      'p3': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
-      'p4': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
-      'p5': { subject: 'EVS', teacher: 'MRS. ANITA RAO', theme: 'theme-science' },
-      'p6': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' }
-    },
-    'Saturday': {
-      'p1': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
-      'p2': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
-      'p3': { subject: 'EVS', teacher: 'MRS. ANITA RAO', theme: 'theme-science' },
-      'p4': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
-      'p5': null,
-      'p6': null
-    }
-  }
+const getSubjectTheme = (subjectName: string = ''): string => {
+  const lower = subjectName.toLowerCase()
+  if (lower.includes('math')) return 'theme-math'
+  if (lower.includes('sci') || lower.includes('bio') || lower.includes('phy') || lower.includes('chem')) return 'theme-science'
+  if (lower.includes('eng')) return 'theme-english'
+  if (lower.includes('soc') || lower.includes('his') || lower.includes('geo')) return 'theme-social'
+  if (lower.includes('hin') || lower.includes('tel') || lower.includes('tam') || lower.includes('kan') || lower.includes('lan')) return 'theme-hindi'
+  return 'theme-science'
+}
+
+const formatTimeStr = (timeStr?: string): string => {
+  if (!timeStr) return ''
+  const parts = timeStr.split(':')
+  if (parts.length < 2) return timeStr
+  let h = parseInt(parts[0], 10)
+  const m = parts[1]
+  const ampm = h >= 12 ? 'PM' : 'AM'
+  h = h % 12
+  if (h === 0) h = 12
+  const hStr = h < 10 ? `0${h}` : `${h}`
+  return `${hStr}:${m} ${ampm}`
 }
 
 export default function ParentTimetable() {
   const [activeTab, setActiveTab] = useState<'weekly' | 'daily'>('weekly')
+  const [timetableData, setTimetableData] = useState<ApiTimetableData | null>(null)
+  const [loading, setLoading] = useState<boolean>(true)
+  const [error, setError] = useState<string | null>(null)
 
-  // Load the active student and standard
+  // Load active student
   const activeStudentStr = localStorage.getItem('activeStudent')
-  const activeStudent = activeStudentStr ? JSON.parse(activeStudentStr) : { name: 'Arjun Kumar', standard: '5' }
-  const standard = activeStudent.standard || '5'
+  const activeStudent = activeStudentStr ? JSON.parse(activeStudentStr) : { name: 'Arjun Kumar', id: 10 }
+  const studentId = activeStudent.id || activeStudent.studentId || 10
 
-  // Retrieve current standard schedule, default to standard 5
-  const currentSchedule = schedules[standard] || schedules['5']
+  // Fetch Parent Timetable from API: GET /api/v1/parent/timetable?studentId=...
+  useEffect(() => {
+    const fetchTimetable = async () => {
+      setLoading(true)
+      setError(null)
+      try {
+        const res = await getParentTimetable(studentId)
+        const d = res.data || res.message || res
+        if (d && typeof d === 'object') {
+          setTimetableData(d)
+        }
+      } catch (err: any) {
+        console.error('Error fetching parent timetable API:', err)
+        setError(err.message || 'Failed to fetch timetable')
+      } finally {
+        setLoading(false)
+      }
+    }
+    fetchTimetable()
+  }, [studentId])
 
   const currentDay = new Date().toLocaleDateString('en-US', { weekday: 'long' })
   const validDay = days.includes(currentDay) ? currentDay : 'Monday'
-  const todaySchedule = currentSchedule[validDay] || {}
+
+  // Prepare periods to render (API periods sorted by sequence_order, or fallback defaultPeriods)
+  const renderPeriods: RenderPeriodItem[] = timetableData?.periods && timetableData.periods.length > 0
+    ? [...timetableData.periods].sort((a, b) => a.sequence_order - b.sequence_order).map(p => ({
+        id: `period_${p.period_id}`,
+        period_id: p.period_id,
+        name: p.period_name,
+        time: `${formatTimeStr(p.start_time)} - ${formatTimeStr(p.end_time)}`,
+        isBreak: Boolean(p.is_break),
+        days: (p.days || {}) as Record<string, DaySlot>
+      }))
+    : defaultPeriods.map(p => ({
+        id: p.id,
+        period_id: 0,
+        name: p.name,
+        time: p.time,
+        isBreak: Boolean(p.isBreak),
+        days: {} as Record<string, DaySlot>
+      }))
 
   return (
     <div className="parent-timetable-container">
+      {/* Top Header info */}
+      {timetableData?.class_name && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', padding: '12px 20px', background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+          <div>
+            <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#0f172a' }}>
+              {timetableData.class_name} {timetableData.section_name ? `- Section ${timetableData.section_name}` : ''} Timetable
+            </h3>
+            <p style={{ margin: '2px 0 0 0', fontSize: '12px', color: '#64748b' }}>
+              Official class schedule for student: <strong>{activeStudent.name}</strong>
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Legend & Tabs */}
       <div className="timetable-top-bar">
-
-
         <div className="modern-tabs-bg">
           <button 
             className={`modern-tab ${activeTab === 'weekly' ? 'active' : ''}`}
@@ -165,7 +168,15 @@ export default function ParentTimetable() {
         </div>
       </div>
 
-      {activeTab === 'weekly' ? (
+      {loading ? (
+        <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>
+          Loading timetable schedule...
+        </div>
+      ) : error && (!renderPeriods || renderPeriods.length === 0) ? (
+        <div style={{ padding: '40px', textAlign: 'center', color: '#ef4444' }}>
+          {error}
+        </div>
+      ) : activeTab === 'weekly' ? (
         <div className="timetable-wrapper">
           <table className="image-table">
             <thead>
@@ -183,7 +194,7 @@ export default function ParentTimetable() {
               </tr>
             </thead>
             <tbody>
-              {periods.map(period => (
+              {renderPeriods.map(period => (
                 <tr key={period.id}>
                   <td className="time-col">
                     <div className="period-title">{period.name}</div>
@@ -192,22 +203,25 @@ export default function ParentTimetable() {
                   
                   {period.isBreak ? (
                     days.map(d => (
-                      <td key={`${d}-break`} className="break-cell">
-                        <span className="break-text">{period.name.split(' ')[0]}</span>
+                      <td key={`${d}-${period.id}`} className="break-cell">
+                        <span className="break-text">{period.name}</span>
                       </td>
                     ))
                   ) : (
                     days.map(day => {
-                      const session = currentSchedule[day]?.[period.id]
-                      if (!session) {
+                      const dayUpper = day.toUpperCase()
+                      // Search in period.days using uppercase or exact day key
+                      const daySlot = period.days[dayUpper] || period.days[day]
+                      if (!daySlot || !daySlot.subject_name) {
                         return <td key={`${day}-${period.id}`} className="empty-cell">—</td>
                       }
                       
+                      const theme = getSubjectTheme(daySlot.subject_name)
                       return (
                         <td key={`${day}-${period.id}`} className="session-td">
-                          <div className={`session-block ${session.theme}`}>
-                            <div className="session-subj">{session.subject}</div>
-                            <div className="session-teacher">{session.teacher}</div>
+                          <div className={`session-block ${theme}`}>
+                            <div className="session-subj">{daySlot.subject_name}</div>
+                            <div className="session-teacher">{daySlot.teacher_name || 'Teacher'}</div>
                           </div>
                         </td>
                       )
@@ -229,13 +243,13 @@ export default function ParentTimetable() {
               </div>
               <div className="banner-text">
                 <h2>{activeStudent.name}'s Schedule</h2>
-                <p>Today is {validDay}. There are {Object.values(todaySchedule).filter(Boolean).length} periods scheduled.</p>
+                <p>Today is {validDay}. Overview of scheduled periods and timings.</p>
               </div>
             </div>
           </div>
           
           <div className="premium-timeline">
-            {periods.map((period) => {
+            {renderPeriods.map((period) => {
               if (period.isBreak) {
                 return (
                   <div key={period.id} className="timeline-event">
@@ -250,7 +264,8 @@ export default function ParentTimetable() {
                 )
               }
 
-              const session = todaySchedule[period.id]
+              const dayUpper = validDay.toUpperCase()
+              const daySlot = period.days[dayUpper] || period.days[validDay]
               
               return (
                 <div key={period.id} className="timeline-event">
@@ -259,18 +274,18 @@ export default function ParentTimetable() {
                     <span className="time-secondary">{period.time.split(' - ')[1]}</span>
                   </div>
                   <div className="timeline-content-block">
-                    {session ? (
-                      <div className={`timeline-class-card ${session.theme}`}>
+                    {daySlot && daySlot.subject_name ? (
+                      <div className={`timeline-class-card ${getSubjectTheme(daySlot.subject_name)}`}>
                         <div className="card-main-info">
                           <span className="class-pill">{period.name}</span>
-                          <h3 className="subject-name">{session.subject}</h3>
+                          <h3 className="subject-name">{daySlot.subject_name}</h3>
                         </div>
                         <div className="card-meta">
                           <div className="meta-item">
                             <Clock size={14} /> {period.time}
                           </div>
                           <div className="meta-item">
-                            <User size={14} /> {session.teacher}
+                            <User size={14} /> {daySlot.teacher_name || 'Subject Teacher'}
                           </div>
                         </div>
                         <ChevronRight className="card-arrow" size={20} />

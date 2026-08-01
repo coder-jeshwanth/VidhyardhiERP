@@ -356,3 +356,13 @@ export const getTeacherConsoleTimetable = async (
   }
 };
 
+export const getParentTimetable = async (studentId?: number | string): Promise<any> => {
+  const query = studentId ? `?studentId=${studentId}` : '';
+  const response = await authenticatedFetch(`/api/v1/parent/timetable${query}`);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch parent timetable');
+  }
+  return data;
+};
+

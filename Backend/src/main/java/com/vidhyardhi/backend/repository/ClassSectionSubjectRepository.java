@@ -24,5 +24,8 @@ public interface ClassSectionSubjectRepository extends JpaRepository<ClassSectio
            "WHERE css.academicYear.id = :academicYearId AND css.isActive = true AND css.classSection IS NOT NULL " +
            "GROUP BY css.classSection.id")
     List<Object[]> countSubjectsPerSectionByAcademicYear(@Param("academicYearId") Long academicYearId);
+
+    @Query("SELECT css FROM ClassSectionSubject css WHERE css.academicYear.id = :academicYearId AND css.isActive = true")
+    List<ClassSectionSubject> findByAcademicYearIdAndIsActiveTrue(@Param("academicYearId") Long academicYearId);
 }
 

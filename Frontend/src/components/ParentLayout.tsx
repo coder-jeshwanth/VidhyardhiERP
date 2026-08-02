@@ -342,8 +342,8 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
         </nav>
 
         {/* Page Content */}
-        <div className={`page-content ${location.pathname.includes('/help-queries') || location.pathname.includes('/events') || location.pathname.includes('/dashboard') ? 'full-page-no-padding' : ''}`}>
-          {location.pathname.includes('/help-queries') || location.pathname.includes('/events') || location.pathname.includes('/dashboard') ? (
+        <div className={`page-content ${location.pathname.includes('/help-queries') || location.pathname.includes('/events') ? 'full-page-no-padding' : ''}`}>
+          {location.pathname.includes('/help-queries') || location.pathname.includes('/events') ? (
             children
           ) : (
             <div className="content-card">

@@ -325,7 +325,7 @@ export default function TeacherDashboard() {
         </div>
 
         {/* Timeline Axis Line & Stops Layout */}
-        <div style={{ position: 'relative', padding: '16px 10px 10px 10px' }}>
+        <div className="teacher-timeline-scroll" style={{ position: 'relative', padding: '16px 10px 10px 10px' }}>
           {/* Horizontal Connecting Timeline Axis Line */}
           <div style={{
             position: 'absolute',
@@ -339,7 +339,7 @@ export default function TeacherDashboard() {
 
           {/* Period Stop Nodes Grid */}
           {timeline.periods && timeline.periods.length > 0 ? (
-            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${timeline.periods.length}, 1fr)`, gap: '6px', position: 'relative', zIndex: 2 }}>
+            <div className="teacher-timeline-grid" style={{ gridTemplateColumns: `repeat(${timeline.periods.length}, minmax(80px, 1fr))` }}>
               {timeline.periods.map((slot) => {
                 const isCurrent = timeline.active_period_name && timeline.active_period_name.toLowerCase() === slot.period_name.toLowerCase()
                 return (
@@ -410,7 +410,7 @@ export default function TeacherDashboard() {
       </div>
 
       {/* Row 3: My Class Birthdays (Left 50%) & Teacher Examination Progress (Right 50%) */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+      <div className="teacher-dashboard-row3">
         
         {/* Left: My Class Birthdays Section */}
         <div className="dashboard-content-panel" style={{ padding: '20px', background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '12px' }}>
@@ -687,7 +687,7 @@ export default function TeacherDashboard() {
 
         {/* Dynamic Assignment Cards Grid */}
         {assignments.list && assignments.list.length > 0 ? (
-          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(assignments.list.length, 4)}, 1fr)`, gap: '14px' }}>
+          <div className="teacher-assignments-grid">
             {assignments.list.map(asg => {
               const pct = Math.round(asg.done_percentage)
               const color = PALETTE_COLORS[asg.assignment_id % PALETTE_COLORS.length] || '#2563eb'

@@ -648,4 +648,43 @@
   .break-content-block {
     min-height: 60px;
   }
+
+  .parent-timetable-container {
+    padding: 10px 4px !important;
+  }
+
+  .asgn-kpi-grid {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+
+  .daily-overview-banner {
+    padding: 24px 20px !important;
+    border-radius: 16px !important;
+  }
+
+  .banner-content {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 16px !important;
+  }
+
+  .date-badge {
+    width: 90px !important;
+    height: 76px !important;
+    border-radius: 14px !important;
+  }
+
+  .date-number {
+    font-size: 24px !important;
+  }
+
+  .banner-text h2 {
+    font-size: 20px !important;
+  }
+
+  .banner-text p {
+    font-size: 13px !important;
+  }
 }
+

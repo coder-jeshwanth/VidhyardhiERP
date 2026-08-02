@@ -3415,4 +3415,45 @@
   .sw-card-right {
     width: 100%;
   }
-}
+}
+
+/* Parent Attendance Container Mobile Enhancements */
+@media (max-width: 768px) {
+  .attendance-container {
+    padding: 16px !important;
+  }
+
+  .attendance-header {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 12px !important;
+  }
+
+  .header-controls {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch !important;
+  }
+
+  .period-selector {
+    padding: 16px !important;
+    flex-direction: column;
+    align-items: stretch !important;
+  }
+
+  .overall-stats-card {
+    padding: 20px 16px !important;
+  }
+
+  .months-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .attendance-table-container,
+  .timetable-wrapper {
+    overflow-x: auto !important;
+    width: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+

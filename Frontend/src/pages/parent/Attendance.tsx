@@ -422,7 +422,7 @@ export default function ParentAttendance() {
   const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
   const currentDayName = dayNames[parsedDate.getDay()]
   const currentDateFormatted = `${parsedDate.getDate()} ${monthNames[parsedDate.getMonth()]} ${parsedDate.getFullYear()}`
-  const currentDateFull = `${currentDayName}, ${currentDateFormatted}`
+
 
   const navigateDate = (direction: 'prev' | 'next') => {
     const d = new Date(currentDate + 'T00:00:00')
@@ -496,16 +496,7 @@ export default function ParentAttendance() {
   const dayPresentCount = dayAttendance.filter(p => p.status === 'present').length
   const dayAbsentCount = dayAttendance.filter(p => p.status === 'absent').length
 
-  const getFullDateString = (dayKey: string) => {
-    const foundDay = weekDays.find(d => d.key === dayKey)
-    if (foundDay) {
-      const d = new Date(foundDay.formattedDate + 'T00:00:00')
-      const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-      const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-      return `${dayNames[d.getDay()]}, ${d.getDate()} ${monthNames[d.getMonth()]} ${d.getFullYear()}`
-    }
-    return dayKey
-  }
+
 
   const getCardTooltip = (cellData: WeekCellData) => {
     const fullName = subjectFullNames[cellData.subject] || cellData.subject

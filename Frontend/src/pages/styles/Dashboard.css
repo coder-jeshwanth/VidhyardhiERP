@@ -408,3 +408,45 @@
   font-size: 12px;
   color: #94a3b8;
 }
+
+/* Mobile Responsiveness Rules */
+@media (max-width: 768px) {
+  .dashboard-wrapper {
+    padding: 16px;
+  }
+  
+  .welcome-card {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 20px;
+    gap: 16px;
+  }
+
+  .welcome-info h1 {
+    font-size: 22px;
+  }
+
+  .student-avatar-large {
+    width: 60px;
+    height: 60px;
+    font-size: 24px;
+    align-self: flex-start;
+  }
+
+  .quick-actions-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .dash-card {
+    padding: 16px;
+    margin-bottom: 20px;
+    border-radius: 14px;
+  }
+
+  .kpi-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+}

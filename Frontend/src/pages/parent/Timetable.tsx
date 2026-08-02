@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react'
-import { Clock, User, ChevronRight } from 'lucide-react'
+import { useState, useEffect, useMemo } from 'react'
+import { Clock, User, ChevronRight, BookOpen, AlertCircle } from 'lucide-react'
 import '../styles/Timetable.css'
 import { getParentTimetable } from '../../utils/timetable'
 
@@ -60,7 +60,7 @@ const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'
 const getSubjectTheme = (subjectName: string = ''): string => {
   const lower = subjectName.toLowerCase()
   if (lower.includes('math')) return 'theme-math'
-  if (lower.includes('sci') || lower.includes('bio') || lower.includes('phy') || lower.includes('chem')) return 'theme-science'
+  if (lower.includes('sci') || lower.includes('bio') || lower.includes('phy') || lower.includes('chem') || lower.includes('evs')) return 'theme-science'
   if (lower.includes('eng')) return 'theme-english'
   if (lower.includes('soc') || lower.includes('his') || lower.includes('geo')) return 'theme-social'
   if (lower.includes('hin') || lower.includes('tel') || lower.includes('tam') || lower.includes('kan') || lower.includes('lan')) return 'theme-hindi'
@@ -91,7 +91,7 @@ export default function ParentTimetable() {
   const activeStudent = activeStudentStr ? JSON.parse(activeStudentStr) : { name: 'Arjun Kumar', id: 10 }
   const studentId = activeStudent.id || activeStudent.studentId || 10
 
-  // Fetch Parent Timetable from API: GET /api/v1/parent/timetable?studentId=...
+  // Fetch Parent Timetable from API
   useEffect(() => {
     const fetchTimetable = async () => {
       setLoading(true)
@@ -112,19 +112,39 @@ export default function ParentTimetable() {
     fetchTimetable()
   }, [studentId])
 
-  const currentDay = new Date().toLocaleDateString('en-US', { weekday: 'long' })
-  const validDay = days.includes(currentDay) ? currentDay : 'Monday'
+  const rawWeekday = new Date().toLocaleDateString('en-US', { weekday: 'long' })
+  const [selectedDailyDay, setSelectedDailyDay] = useState<string>(rawWeekday)
 
-  // Prepare periods to render (API periods sorted by sequence_order, or fallback defaultPeriods)
+  // Helper to parse time string to total minutes from midnight for robust chronological sorting
+  const timeToMinutes = (timeStr: string | null | undefined): number => {
+    if (!timeStr) return 0
+    const parts = String(timeStr).split(':')
+    const hours = parseInt(parts[0] || '0', 10)
+    const minutes = parseInt(parts[1] || '0', 10)
+    return hours * 60 + minutes
+  }
+
+  // Prepare periods to render (sorted chronologically by start_time, exactly matching admin/teacher views)
   const renderPeriods: RenderPeriodItem[] = timetableData?.periods && timetableData.periods.length > 0
-    ? [...timetableData.periods].sort((a, b) => a.sequence_order - b.sequence_order).map(p => ({
-        id: `period_${p.period_id}`,
-        period_id: p.period_id,
-        name: p.period_name,
-        time: `${formatTimeStr(p.start_time)} - ${formatTimeStr(p.end_time)}`,
-        isBreak: Boolean(p.is_break),
-        days: (p.days || {}) as Record<string, DaySlot>
-      }))
+    ? [...timetableData.periods]
+        .sort((a, b) => {
+          const minsA = timeToMinutes(a.start_time)
+          const minsB = timeToMinutes(b.start_time)
+          if (minsA !== minsB) {
+            return minsA - minsB
+          }
+          return (a.sequence_order || a.period_id || 0) - (b.sequence_order || b.period_id || 0)
+        })
+        .map(p => ({
+          id: `period_${p.period_id}`,
+          period_id: p.period_id,
+          name: p.period_name,
+          start_time: p.start_time,
+          end_time: p.end_time,
+          time: `${formatTimeStr(p.start_time)} - ${formatTimeStr(p.end_time)}`,
+          isBreak: Boolean(p.is_break),
+          days: (p.days || {}) as Record<string, DaySlot>
+        }))
     : defaultPeriods.map(p => ({
         id: p.id,
         period_id: 0,
@@ -134,49 +154,144 @@ export default function ParentTimetable() {
         days: {} as Record<string, DaySlot>
       }))
 
+  // Dynamic Daily KPI Metrics Calculation based on selected day / current time
+  const dynamicMetrics = useMemo(() => {
+    if (selectedDailyDay === 'Sunday') {
+      return {
+        todayClasses: 0,
+        subjectsToday: [],
+        firstClass: 'No Classes',
+        statusText: 'Sunday Holiday'
+      }
+    }
+
+    const dayUpper = selectedDailyDay.toUpperCase()
+    const scheduledSlots: { periodName: string; time: string; subjectName: string; teacherName: string }[] = []
+    let totalAcademicToday = 0
+
+    renderPeriods.forEach(p => {
+      if (!p.isBreak) {
+        totalAcademicToday++
+        const daySlot = p.days[dayUpper] || p.days[selectedDailyDay]
+        if (daySlot?.subject_name) {
+          scheduledSlots.push({
+            periodName: p.name,
+            time: p.time,
+            subjectName: daySlot.subject_name,
+            teacherName: daySlot.teacher_name || 'Subject Teacher'
+          })
+        }
+      }
+    })
+
+    const uniqueSubjectsToday = Array.from(new Set(scheduledSlots.map(s => s.subjectName)))
+    const uniqueTeachersToday = Array.from(new Set(scheduledSlots.map(s => s.teacherName).filter(t => t && t !== 'Subject Teacher')))
+    const firstClassStr = scheduledSlots.length > 0 ? `${scheduledSlots[0].subjectName} (${scheduledSlots[0].time.split(' - ')[0]})` : 'None Scheduled'
+    
+    // Primary teacher or list of teachers scheduled
+    const teacherDisplay = uniqueTeachersToday.length > 0 
+      ? uniqueTeachersToday.join(', ')
+      : scheduledSlots.length > 0 ? scheduledSlots[0].teacherName : 'Not Assigned'
+
+    return {
+      todayClasses: scheduledSlots.length,
+      totalPeriods: totalAcademicToday,
+      subjectsToday: uniqueSubjectsToday,
+      teachersToday: uniqueTeachersToday,
+      teacherDisplay,
+      firstClass: firstClassStr,
+      scheduledSlots
+    }
+  }, [renderPeriods, selectedDailyDay])
+
   return (
     <div className="parent-timetable-container">
-      {/* Top Header info */}
-      {timetableData?.class_name && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', padding: '12px 20px', background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-          <div>
-            <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#0f172a' }}>
-              {timetableData.class_name} {timetableData.section_name ? `- Section ${timetableData.section_name}` : ''} Timetable
-            </h3>
-            <p style={{ margin: '2px 0 0 0', fontSize: '12px', color: '#64748b' }}>
-              Official class schedule for student: <strong>{activeStudent.name}</strong>
-            </p>
+      
+      {/* ── Dynamic Daily KPI Cards Row (Real-time Day Schedule Snapshot) ── */}
+      <div className="asgn-kpi-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px', marginBottom: '20px' }}>
+        
+        {/* KPI Card 1: Dynamic Today's Class Count & Selected Day Status */}
+        <div className="asgn-kpi-card">
+          <div className="asgn-kpi-icon asgn-kpi-purple">
+            <BookOpen size={22} />
+          </div>
+          <div className="asgn-kpi-info">
+            <span className="asgn-kpi-label">{selectedDailyDay}'s Classes</span>
+            <span className="asgn-kpi-value">
+              {dynamicMetrics.todayClasses} <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>Scheduled ({timetableData?.class_name || 'Class'})</span>
+            </span>
           </div>
         </div>
-      )}
 
-      {/* Legend & Tabs */}
-      <div className="timetable-top-bar">
+        {/* KPI Card 2: Class Teacher / Teachers Scheduled Today */}
+        <div className="asgn-kpi-card">
+          <div className="asgn-kpi-icon asgn-kpi-orange">
+            <User size={22} />
+          </div>
+          <div className="asgn-kpi-info">
+            <span className="asgn-kpi-label">Teachers List</span>
+            <span className="asgn-kpi-value" style={{ fontSize: '16px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '210px' }}>
+              {dynamicMetrics.teacherDisplay}
+            </span>
+          </div>
+        </div>
+
+        {/* KPI Card 3: Morning Starter Class */}
+        <div className="asgn-kpi-card">
+          <div className="asgn-kpi-icon asgn-kpi-green">
+            <Clock size={22} />
+          </div>
+          <div className="asgn-kpi-info">
+            <span className="asgn-kpi-label">Opening Class</span>
+            <span className="asgn-kpi-value" style={{ fontSize: '16px' }}>
+              {dynamicMetrics.firstClass}
+            </span>
+          </div>
+        </div>
+
+      </div>
+
+      {/* View Mode Bar */}
+      <div className="timetable-top-bar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: '#0f172a' }}>
+            Timetable Schedule
+          </h3>
+          <span style={{ fontSize: '12px', color: '#64748b', background: '#f1f5f9', padding: '2px 10px', borderRadius: '12px', fontWeight: 600 }}>
+            {activeStudent.name}
+          </span>
+        </div>
+
         <div className="modern-tabs-bg">
           <button 
             className={`modern-tab ${activeTab === 'weekly' ? 'active' : ''}`}
             onClick={() => setActiveTab('weekly')}
           >
-            Weekly View
+            Weekly Grid View
           </button>
           <button 
             className={`modern-tab ${activeTab === 'daily' ? 'active' : ''}`}
             onClick={() => setActiveTab('daily')}
           >
-            Daily View
+            Daily Timeline View
           </button>
         </div>
       </div>
 
       {loading ? (
         <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>
-          Loading timetable schedule...
+          <div className="assignments-loading-state">
+            <div className="assignments-shimmer" style={{ width: '100%', height: '40px', borderRadius: '8px' }} />
+            <div className="assignments-shimmer" style={{ width: '100%', height: '200px', borderRadius: '12px', marginTop: '12px' }} />
+          </div>
         </div>
       ) : error && (!renderPeriods || renderPeriods.length === 0) ? (
-        <div style={{ padding: '40px', textAlign: 'center', color: '#ef4444' }}>
-          {error}
+        <div className="assignments-error-state">
+          <AlertCircle size={32} className="error-icon" />
+          <p>{error}</p>
         </div>
       ) : activeTab === 'weekly' ? (
+        /* ── Weekly View Grid ── */
         <div className="timetable-wrapper">
           <table className="image-table">
             <thead>
@@ -184,7 +299,7 @@ export default function ParentTimetable() {
                 <th className="th-time">Period / Time</th>
                 {days.map(day => {
                   const shortDay = day.substring(0, 3)
-                  const isActive = day === validDay
+                  const isActive = day === rawWeekday
                   return (
                     <th key={day} className={isActive ? 'active-day-header' : ''}>
                       {shortDay} {isActive && <span className="active-dot"></span>}
@@ -210,7 +325,6 @@ export default function ParentTimetable() {
                   ) : (
                     days.map(day => {
                       const dayUpper = day.toUpperCase()
-                      // Search in period.days using uppercase or exact day key
                       const daySlot = period.days[dayUpper] || period.days[day]
                       if (!daySlot || !daySlot.subject_name) {
                         return <td key={`${day}-${period.id}`} className="empty-cell">—</td>
@@ -233,74 +347,157 @@ export default function ParentTimetable() {
           </table>
         </div>
       ) : (
-        /* Daily View Banner & Timeline Layout */
+        /* ── Daily Timeline View ── */
         <div className="premium-daily-container">
+          {/* Day Selection Pills */}
+          <div className="day-pills-row" style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px', overflowX: 'auto', paddingBottom: '6px' }}>
+            {['Sunday', ...days].map(dayName => {
+              const isToday = dayName === rawWeekday
+              const isSelected = dayName === selectedDailyDay
+              return (
+                <button
+                  key={dayName}
+                  onClick={() => setSelectedDailyDay(dayName)}
+                  style={{
+                    padding: '8px 16px',
+                    borderRadius: '20px',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    border: isSelected ? '1px solid #5F3568' : '1px solid #e2e8f0',
+                    background: isSelected ? '#5F3568' : '#ffffff',
+                    color: isSelected ? '#ffffff' : '#475569',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    whiteSpace: 'nowrap',
+                    boxShadow: isSelected ? '0 4px 12px rgba(95, 53, 104, 0.2)' : '0 1px 2px rgba(0,0,0,0.03)',
+                    transition: 'all 0.2s ease'
+                  }}
+                >
+                  {dayName}
+                  {isToday && (
+                    <span style={{
+                      fontSize: '9.5px',
+                      fontWeight: 800,
+                      padding: '2px 6px',
+                      borderRadius: '10px',
+                      background: isSelected ? 'rgba(255,255,255,0.25)' : '#e0e7ff',
+                      color: isSelected ? '#ffffff' : '#3730a3'
+                    }}>
+                      Today
+                    </span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+
+          {/* Daily Header Banner */}
           <div className="daily-overview-banner">
             <div className="banner-content">
               <div className="date-badge">
-                <span className="day-name">{validDay}</span>
+                <span className="day-name">{selectedDailyDay.substring(0, 3)}</span>
                 <span className="date-number">{new Date().getDate()}</span>
               </div>
               <div className="banner-text">
                 <h2>{activeStudent.name}'s Schedule</h2>
-                <p>Today is {validDay}. Overview of scheduled periods and timings.</p>
+                <p>
+                  {selectedDailyDay === 'Sunday'
+                    ? 'Sunday is a weekly holiday. No classes scheduled.'
+                    : `Viewing timeline schedule for ${selectedDailyDay}${selectedDailyDay === rawWeekday ? ' (Today)' : ''}.`}
+                </p>
               </div>
             </div>
           </div>
-          
-          <div className="premium-timeline">
-            {renderPeriods.map((period) => {
-              if (period.isBreak) {
+
+          {/* Sunday Holiday Screen vs Periods Timeline */}
+          {selectedDailyDay === 'Sunday' ? (
+            <div style={{
+              background: '#ffffff',
+              borderRadius: '16px',
+              border: '1px solid #e2e8f0',
+              padding: '48px 24px',
+              textAlign: 'center',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '14px',
+              boxShadow: '0 4px 12px rgba(0,0,0,0.03)'
+            }}>
+              <div style={{
+                width: '60px',
+                height: '60px',
+                borderRadius: '50%',
+                background: '#fef3c7',
+                color: '#d97706',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '28px'
+              }}>
+                ☀️
+              </div>
+              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: '#0f172a' }}>Sunday Holiday</h3>
+              <p style={{ margin: 0, fontSize: '13px', color: '#64748b', maxWidth: '380px', lineHeight: 1.5 }}>
+                There are no academic classes scheduled on Sunday. Enjoy your holiday!
+              </p>
+            </div>
+          ) : (
+            <div className="premium-timeline">
+              {renderPeriods.map((period) => {
+                if (period.isBreak) {
+                  return (
+                    <div key={period.id} className="timeline-event">
+                      <div className="timeline-time-block">
+                        <span className="time-primary">{period.time.split(' - ')[0]}</span>
+                        <span className="time-secondary">{period.time.split(' - ')[1]}</span>
+                      </div>
+                      <div className="timeline-content-block break-content-block">
+                        <span>{period.name}</span>
+                      </div>
+                    </div>
+                  )
+                }
+
+                const dayUpper = selectedDailyDay.toUpperCase()
+                const daySlot = period.days[dayUpper] || period.days[selectedDailyDay]
+                
                 return (
                   <div key={period.id} className="timeline-event">
                     <div className="timeline-time-block">
                       <span className="time-primary">{period.time.split(' - ')[0]}</span>
                       <span className="time-secondary">{period.time.split(' - ')[1]}</span>
                     </div>
-                    <div className="timeline-content-block break-content-block">
-                      <span>{period.name}</span>
+                    <div className="timeline-content-block">
+                      {daySlot && daySlot.subject_name ? (
+                        <div className={`timeline-class-card ${getSubjectTheme(daySlot.subject_name)}`}>
+                          <div className="card-main-info">
+                            <span className="class-pill">{period.name}</span>
+                            <h3 className="subject-name">{daySlot.subject_name}</h3>
+                          </div>
+                          <div className="card-meta">
+                            <div className="meta-item">
+                              <Clock size={14} /> {period.time}
+                            </div>
+                            <div className="meta-item">
+                              <User size={14} /> {daySlot.teacher_name || 'Subject Teacher'}
+                            </div>
+                          </div>
+                          <ChevronRight className="card-arrow" size={20} />
+                        </div>
+                      ) : (
+                        <div className="timeline-free-card">
+                          <div className="free-text">No Class</div>
+                          <div className="free-subtext">No class scheduled for this period</div>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )
-              }
-
-              const dayUpper = validDay.toUpperCase()
-              const daySlot = period.days[dayUpper] || period.days[validDay]
-              
-              return (
-                <div key={period.id} className="timeline-event">
-                  <div className="timeline-time-block">
-                    <span className="time-primary">{period.time.split(' - ')[0]}</span>
-                    <span className="time-secondary">{period.time.split(' - ')[1]}</span>
-                  </div>
-                  <div className="timeline-content-block">
-                    {daySlot && daySlot.subject_name ? (
-                      <div className={`timeline-class-card ${getSubjectTheme(daySlot.subject_name)}`}>
-                        <div className="card-main-info">
-                          <span className="class-pill">{period.name}</span>
-                          <h3 className="subject-name">{daySlot.subject_name}</h3>
-                        </div>
-                        <div className="card-meta">
-                          <div className="meta-item">
-                            <Clock size={14} /> {period.time}
-                          </div>
-                          <div className="meta-item">
-                            <User size={14} /> {daySlot.teacher_name || 'Subject Teacher'}
-                          </div>
-                        </div>
-                        <ChevronRight className="card-arrow" size={20} />
-                      </div>
-                    ) : (
-                      <div className="timeline-free-card">
-                        <div className="free-text">No Class</div>
-                        <div className="free-subtext">No class scheduled for this period</div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )
-            })}
-          </div>
+              })}
+            </div>
+          )}
         </div>
       )}
     </div>

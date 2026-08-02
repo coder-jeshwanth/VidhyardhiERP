@@ -196,41 +196,22 @@ export const getAssignmentsResponse = async (
   status?: string
 ): Promise<GetAssignmentsResponse> => {
   const params = new URLSearchParams();
-  if (academicYearId && academicYearId !== 'All' && String(academicYearId) !== '') {
+  if (academicYearId && academicYearId !== 'All' && String(academicYearId) !== '' && String(academicYearId) !== 'undefined') {
     params.append('academicYearId', String(academicYearId));
   }
-  if (classId && classId !== 'All' && String(classId) !== '') {
+  if (classId && classId !== 'All' && String(classId) !== '' && String(classId) !== 'undefined') {
     params.append('classId', String(classId));
   }
-  if (subjectId && subjectId !== 'All' && String(subjectId) !== '') {
+  if (subjectId && subjectId !== 'All' && String(subjectId) !== '' && String(subjectId) !== 'undefined') {
     params.append('subjectId', String(subjectId));
   }
-  if (status && status !== 'All Status' && status !== 'All' && status !== '') {
+  if (status && status !== 'All Status' && status !== 'All' && status !== '' && status !== 'undefined') {
     params.append('status', status);
   }
 
   const queryString = params.toString();
   const teacherUrl = TEACHER_API_CONFIG.ASSIGNMENTS.GET_LIST(queryString);
   const baseOverviewUrl = TEACHER_API_CONFIG.BASE_ASSIGNMENTS_OVERVIEW(queryString);
-
-  try {
-    const response = await authenticatedFetch(teacherUrl);
-    if (response.ok) {
-      const json = await response.json();
-      const payload = json.data || json;
-      const rawList = Array.isArray(payload) ? payload : (payload.assignments || payload.rows || []);
-
-      const mappedList = Array.isArray(rawList) ? rawList.map((a: any) => mapAssignmentItem(a, academicYearId)) : [];
-      return {
-        totalAssignments: Number(payload.total_assignments ?? payload.totalAssignments ?? mappedList.length),
-        activeAssignments: Number(payload.active_assignments ?? payload.activeAssignments ?? mappedList.filter(a => a.status === 'Active').length),
-        completedAssignments: Number(payload.completed_assignments ?? payload.completedAssignments ?? mappedList.filter(a => a.status === 'Completed').length),
-        assignments: mappedList
-      };
-    }
-  } catch (err) {
-    console.warn('Error querying teacher console assignments:', err);
-  }
 
   try {
     const response = await authenticatedFetch(baseOverviewUrl);
@@ -248,7 +229,26 @@ export const getAssignmentsResponse = async (
       };
     }
   } catch (err) {
-    console.warn('Error fetching overview assignments fallback:', err);
+    console.warn('Overview assignments endpoint query failed:', err);
+  }
+
+  try {
+    const response = await authenticatedFetch(teacherUrl);
+    if (response.ok) {
+      const json = await response.json();
+      const payload = json.data || json;
+      const rawList = Array.isArray(payload) ? payload : (payload.assignments || payload.rows || []);
+
+      const mappedList = Array.isArray(rawList) ? rawList.map((a: any) => mapAssignmentItem(a, academicYearId)) : [];
+      return {
+        totalAssignments: Number(payload.total_assignments ?? payload.totalAssignments ?? mappedList.length),
+        activeAssignments: Number(payload.active_assignments ?? payload.activeAssignments ?? mappedList.filter(a => a.status === 'Active').length),
+        completedAssignments: Number(payload.completed_assignments ?? payload.completedAssignments ?? mappedList.filter(a => a.status === 'Completed').length),
+        assignments: mappedList
+      };
+    }
+  } catch (err) {
+    console.warn('Teacher console assignments endpoint error:', err);
   }
 
   return {

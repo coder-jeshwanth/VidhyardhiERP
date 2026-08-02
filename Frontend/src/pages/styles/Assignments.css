@@ -1357,3 +1357,51 @@
   align-items: center;
   gap: 10px;
 }
+
+/* Parent Assignments Mobile Responsiveness Rules */
+@media (max-width: 768px) {
+  .assignments-container {
+    padding: 12px 8px !important;
+  }
+
+  .assignments-header-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 14px !important;
+    margin-bottom: 20px !important;
+  }
+
+  .search-bar {
+    width: 100% !important;
+  }
+
+  .asgn-kpi-grid {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+    margin-bottom: 20px !important;
+  }
+
+  .assignments-controls-bar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 12px !important;
+  }
+
+  .filter-pills {
+    overflow-x: auto;
+    padding-bottom: 4px;
+    width: 100%;
+  }
+
+  .table-controls-section {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .assignments-table-card {
+    overflow-x: auto !important;
+    width: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+

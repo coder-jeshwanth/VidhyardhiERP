@@ -193,6 +193,14 @@ public class TeacherConsoleController {
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
 
+    @GetMapping("/assignments/id/{id}/submissions")
+    public ResponseEntity<ApiResponse> getAssignmentSubmissions(
+            @RequestHeader(value = "Authorization", required = true) String authHeader,
+            @PathVariable("id") Long assignmentId) {
+        ApiResponse response = teacherConsoleService.getAssignmentSubmissions(authHeader, assignmentId);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
     @GetMapping("/timetable")
     public ResponseEntity<ApiResponse> getTimetable(
             @RequestHeader(value = "Authorization", required = true) String authHeader,

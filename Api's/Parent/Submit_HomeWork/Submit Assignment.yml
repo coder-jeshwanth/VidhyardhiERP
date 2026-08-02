@@ -11,7 +11,7 @@ http:
     data:
       - name: studentId
         type: text
-        value: "10"
+        value: "3"
       - name: assignmentId
         type: text
         value: "1"

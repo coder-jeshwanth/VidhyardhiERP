@@ -63,6 +63,7 @@ import com.vidhyardhi.backend.repository.MapTimetableAssessmentRepository;
 import com.vidhyardhi.backend.entity.User;
 import java.io.IOException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -73,6 +74,22 @@ import java.util.stream.Collectors;
 
 @Service
 public class ParentService {
+
+    @Value("${aws.s3.bucket-name:vidhyardhi-assignments}")
+    private String bucketName;
+
+    @Value("${aws.s3.region:us-east-1}")
+    private String region;
+
+    private String getFullS3Url(String fileUrl) {
+        if (fileUrl == null || fileUrl.trim().isEmpty()) {
+            return null;
+        }
+        if (fileUrl.startsWith("http://") || fileUrl.startsWith("https://")) {
+            return fileUrl;
+        }
+        return "https://" + bucketName + ".s3." + region + ".amazonaws.com/" + fileUrl;
+    }
 
     @Autowired
     private ParentRepository parentRepository;
@@ -395,7 +412,7 @@ public class ParentService {
                     ParentAssignmentResponseDto.SubmissionDataDto submissionDto = null;
                     if ("Submitted".equalsIgnoreCase(sa.getStatus()) || "Evaluated".equalsIgnoreCase(sa.getStatus())) {
                         submissionDto = new ParentAssignmentResponseDto.SubmissionDataDto(
-                            sa.getFileUrl(),
+                            getFullS3Url(sa.getFileUrl()),
                             sa.getFileName(),
                             sa.getFileSize(),
                             sa.getDriveLink(),
@@ -475,7 +492,11 @@ public class ParentService {
         // Save details in DB
         sa.setStatus("Submitted");
         sa.setSubmittedAt(LocalDateTime.now());
-        sa.setFileUrl(s3Url);
+        String fileKey = s3Url;
+        if (s3Url != null && s3Url.contains("/")) {
+            fileKey = s3Url.substring(s3Url.lastIndexOf("/") + 1);
+        }
+        sa.setFileUrl(fileKey);
         sa.setFileName(originalFilename);
         sa.setFileSize(sizeStr);
         sa.setDriveLink(request.getDriveLink());
@@ -503,6 +524,8 @@ public class ParentService {
             throw new AssessmentException(404, "No file uploaded for this assignment");
         }
 
+        String fullUrl = getFullS3Url(sa.getFileUrl());
+        sa.setFileUrl(fullUrl);
         return sa;
     }
 

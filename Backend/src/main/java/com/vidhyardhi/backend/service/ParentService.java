@@ -28,7 +28,9 @@ import com.vidhyardhi.backend.dto.AssignmentSubmissionRequest;
 import com.vidhyardhi.backend.entity.ClassSectionSubject;
 import com.vidhyardhi.backend.entity.StudentAssignment;
 import com.vidhyardhi.backend.entity.Assignment;
+import com.vidhyardhi.backend.entity.TeacherSubjectMapping;
 import com.vidhyardhi.backend.repository.ClassSectionSubjectRepository;
+import com.vidhyardhi.backend.repository.TeacherSubjectMappingRepository;
 import com.vidhyardhi.backend.repository.StudentAssignmentRepository;
 import com.vidhyardhi.backend.repository.AssignmentRepository;
 import org.springframework.web.multipart.MultipartFile;
@@ -107,6 +109,9 @@ public class ParentService {
 
     @Autowired
     private TimePeriodRepository timePeriodRepository;
+
+    @Autowired
+    private TeacherSubjectMappingRepository teacherSubjectMappingRepository;
 
     @Autowired
     private TimetableSlotRepository timetableSlotRepository;
@@ -1190,6 +1195,53 @@ public class ParentService {
                 }
                 
                 teacherMap.put(teacherId, new ParentDashboardResponseDto.TeacherRosterDto(teacherId, role, name, email, phone, false));
+            }
+        }
+
+        if (!cssList.isEmpty()) {
+            List<TeacherSubjectMapping> mappings = teacherSubjectMappingRepository.findByClassSectionSubjectIn(cssList);
+            for (TeacherSubjectMapping mapping : mappings) {
+                if (Boolean.FALSE.equals(mapping.getIsActive())) continue;
+                
+                Teacher t = mapping.getTeacher();
+                if (t == null || t.getUser() == null) continue;
+                
+                ClassSectionSubject css = mapping.getClassSectionSubject();
+                if (css == null || css.getSubject() == null) continue;
+                if (css.getIsActive() != null && !css.getIsActive()) continue;
+
+                User u = t.getUser();
+                Long teacherId = t.getId();
+                String subjectName = css.getSubject().getSubjectName();
+
+                if (teacherMap.containsKey(teacherId)) {
+                    ParentDashboardResponseDto.TeacherRosterDto existing = teacherMap.get(teacherId);
+                    String existingRole = existing.getRole();
+                    if (!existingRole.contains(subjectName)) {
+                        if (existing.getIsClassTeacher()) {
+                            if (existingRole.equals("Class Teacher")) {
+                                existing.setRole("Class Teacher & " + subjectName);
+                            } else {
+                                existing.setRole(existingRole + " & " + subjectName);
+                            }
+                        } else {
+                            existing.setRole(existingRole.replace(" Teacher", "") + " & " + subjectName + " Teacher");
+                        }
+                    }
+                } else {
+                    String name = u.getFirstName() + " " + (u.getLastName() != null ? u.getLastName() : "");
+                    String email = u.getEmail() != null ? u.getEmail() : "";
+                    String phone = u.getPhoneNumber() != null ? u.getPhoneNumber() : "";
+                    
+                    String role = subjectName;
+                    if (subjectName.toLowerCase().contains("sports") || subjectName.toLowerCase().contains("pe") || subjectName.toLowerCase().contains("coach")) {
+                        role = subjectName + " Coach";
+                    } else {
+                        role = subjectName + " Teacher";
+                    }
+                    
+                    teacherMap.put(teacherId, new ParentDashboardResponseDto.TeacherRosterDto(teacherId, role, name, email, phone, false));
+                }
             }
         }
 

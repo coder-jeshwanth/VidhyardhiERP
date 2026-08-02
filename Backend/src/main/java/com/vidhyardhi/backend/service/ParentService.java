@@ -29,6 +29,29 @@ import com.vidhyardhi.backend.repository.AssignmentRepository;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
+import com.vidhyardhi.backend.dto.ParentAttendanceDayResponseDto;
+import com.vidhyardhi.backend.dto.ParentAttendanceWeekResponseDto;
+import com.vidhyardhi.backend.dto.ParentAttendanceMonthResponseDto;
+import com.vidhyardhi.backend.dto.ParentAttendanceSubjectWiseResponseDto;
+import com.vidhyardhi.backend.entity.TimetableSlot;
+import com.vidhyardhi.backend.entity.TimePeriod;
+import com.vidhyardhi.backend.entity.Attendance;
+import com.vidhyardhi.backend.entity.StudentAttendance;
+import com.vidhyardhi.backend.repository.TimePeriodRepository;
+import com.vidhyardhi.backend.repository.TimetableSlotRepository;
+import com.vidhyardhi.backend.repository.AttendanceRepository;
+import com.vidhyardhi.backend.repository.StudentAttendanceRepository;
+import java.time.DayOfWeek;
+import java.time.LocalTime;
+import java.time.format.TextStyle;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.TreeMap;
+import java.util.LinkedHashMap;
+import java.util.Collections;
+import com.vidhyardhi.backend.entity.User;
 import java.io.IOException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -74,6 +97,18 @@ public class ParentService {
 
     @Autowired
     private S3Service s3Service;
+
+    @Autowired
+    private TimePeriodRepository timePeriodRepository;
+
+    @Autowired
+    private TimetableSlotRepository timetableSlotRepository;
+
+    @Autowired
+    private AttendanceRepository attendanceRepository;
+
+    @Autowired
+    private StudentAttendanceRepository studentAttendanceRepository;
 
     private List<Parent> verifyParentAndGetParents(String authHeader) {
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
@@ -454,5 +489,353 @@ public class ParentService {
         }
 
         return sa;
+    }
+
+    private String formatTiming(LocalTime start, LocalTime end) {
+        if (start == null || end == null) return "";
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("hh:mm a", Locale.ENGLISH);
+        return start.format(formatter) + " - " + end.format(formatter);
+    }
+
+    public ApiResponse getStudentDayAttendance(String authHeader, Long studentId, LocalDate date) {
+        List<Parent> parents = verifyParentAndGetParents(authHeader);
+        Student student = studentRepository.findById(studentId)
+                .orElseThrow(() -> new AssessmentException(404, "Student not found"));
+        verifyRelationship(parents, studentId);
+
+        if (student.getSchoolClass() == null) {
+            throw new AssessmentException(404, "Student is not assigned to any class");
+        }
+
+        Long classId = student.getSchoolClass().getId();
+        Long sectionId = student.getClassSection() != null ? student.getClassSection().getId() : null;
+
+        List<TimePeriod> periods = timePeriodRepository.findBySchoolClassIdOrderBySequenceOrderAsc(classId);
+
+        DayOfWeek dayOfWeek = date.getDayOfWeek();
+        List<TimetableSlot> slots = timetableSlotRepository.findByClassAndOptionalSection(classId, sectionId);
+
+        Map<Long, TimetableSlot> slotMap = new HashMap<>();
+        for (TimetableSlot slot : slots) {
+            if (slot.getDayOfWeek() == dayOfWeek && slot.getTimePeriod() != null) {
+                slotMap.put(slot.getTimePeriod().getId(), slot);
+            }
+        }
+
+        List<StudentAttendance> attendanceRecords = studentAttendanceRepository.findByStudentId(studentId);
+        Map<Long, StudentAttendance> attendanceMap = new HashMap<>();
+        for (StudentAttendance sa : attendanceRecords) {
+            if (sa.getAttendance() != null && sa.getAttendance().getDate().equals(date) && sa.getAttendance().getTimePeriod() != null) {
+                attendanceMap.put(sa.getAttendance().getTimePeriod().getId(), sa);
+            }
+        }
+
+        List<ParentAttendanceDayResponseDto.PeriodRecord> records = new ArrayList<>();
+        int presentCount = 0;
+        int absentCount = 0;
+        int totalMarked = 0;
+
+        for (TimePeriod period : periods) {
+            if (Boolean.TRUE.equals(period.getIsBreak())) {
+                records.add(new ParentAttendanceDayResponseDto.PeriodRecord(
+                    period.getPeriodName(),
+                    formatTiming(period.getStartTime(), period.getEndTime()),
+                    "Break",
+                    "not-conducted",
+                    null
+                ));
+                continue;
+            }
+
+            TimetableSlot slot = slotMap.get(period.getId());
+            if (slot == null) {
+                records.add(new ParentAttendanceDayResponseDto.PeriodRecord(
+                    period.getPeriodName(),
+                    formatTiming(period.getStartTime(), period.getEndTime()),
+                    "Free Period",
+                    "not-conducted",
+                    null
+                ));
+                continue;
+            }
+
+            String subjectName = slot.getClassSectionSubject() != null && slot.getClassSectionSubject().getSubject() != null
+                    ? slot.getClassSectionSubject().getSubject().getSubjectName() : "N/A";
+
+            StudentAttendance sa = attendanceMap.get(period.getId());
+            String status;
+            String remarks = null;
+            if (sa != null) {
+                remarks = sa.getRemarks();
+                if (Boolean.TRUE.equals(sa.getStatus())) {
+                    status = "Present";
+                    presentCount++;
+                    totalMarked++;
+                } else {
+                    status = "Absent";
+                    absentCount++;
+                    totalMarked++;
+                }
+            } else {
+                status = "Not Marked";
+            }
+
+            records.add(new ParentAttendanceDayResponseDto.PeriodRecord(
+                period.getPeriodName(),
+                formatTiming(period.getStartTime(), period.getEndTime()),
+                subjectName,
+                status,
+                remarks
+            ));
+        }
+
+        ParentAttendanceDayResponseDto response = new ParentAttendanceDayResponseDto(
+            date,
+            student.getSchoolClass().getName(),
+            totalMarked,
+            presentCount,
+            absentCount,
+            records
+        );
+
+        return new ApiResponse(200, response);
+    }
+
+    public ApiResponse getStudentWeekAttendance(String authHeader, Long studentId, LocalDate startDate, LocalDate endDate) {
+        List<Parent> parents = verifyParentAndGetParents(authHeader);
+        Student student = studentRepository.findById(studentId)
+                .orElseThrow(() -> new AssessmentException(404, "Student not found"));
+        verifyRelationship(parents, studentId);
+
+        if (student.getSchoolClass() == null) {
+            throw new AssessmentException(404, "Student is not assigned to any class");
+        }
+
+        Long classId = student.getSchoolClass().getId();
+        Long sectionId = student.getClassSection() != null ? student.getClassSection().getId() : null;
+
+        List<TimePeriod> periods = timePeriodRepository.findBySchoolClassIdOrderBySequenceOrderAsc(classId);
+        List<TimetableSlot> slots = timetableSlotRepository.findByClassAndOptionalSection(classId, sectionId);
+
+        List<StudentAttendance> allRecords = studentAttendanceRepository.findByStudentId(studentId);
+        
+        Map<LocalDate, Map<Long, StudentAttendance>> attendanceByDateMap = new HashMap<>();
+        for (StudentAttendance sa : allRecords) {
+            if (sa.getAttendance() != null) {
+                LocalDate date = sa.getAttendance().getDate();
+                if (!date.isBefore(startDate) && !date.isAfter(endDate)) {
+                    attendanceByDateMap.computeIfAbsent(date, k -> new HashMap<>())
+                            .put(sa.getAttendance().getTimePeriod().getId(), sa);
+                }
+            }
+        }
+
+        Map<String, List<ParentAttendanceWeekResponseDto.WeekPeriodRecord>> daysMap = new LinkedHashMap<>();
+        LocalDate[] weekDates = new LocalDate[6];
+        for (int i = 0; i < 6; i++) {
+            weekDates[i] = startDate.plusDays(i);
+        }
+
+        for (LocalDate date : weekDates) {
+            DayOfWeek day = date.getDayOfWeek();
+            String dayName = day.getDisplayName(TextStyle.SHORT, Locale.ENGLISH);
+            String mapKey = String.format("%02d %s", date.getDayOfMonth(), dayName);
+            
+            Map<Long, TimetableSlot> slotMap = new HashMap<>();
+            for (TimetableSlot slot : slots) {
+                if (slot.getDayOfWeek() == day && slot.getTimePeriod() != null) {
+                    slotMap.put(slot.getTimePeriod().getId(), slot);
+                }
+            }
+
+            Map<Long, StudentAttendance> dailyAttendance = attendanceByDateMap.getOrDefault(date, Collections.emptyMap());
+            List<ParentAttendanceWeekResponseDto.WeekPeriodRecord> records = new ArrayList<>();
+
+            for (TimePeriod period : periods) {
+                if (Boolean.TRUE.equals(period.getIsBreak())) {
+                    records.add(new ParentAttendanceWeekResponseDto.WeekPeriodRecord(
+                        period.getPeriodName(),
+                        formatTiming(period.getStartTime(), period.getEndTime()),
+                        "Break",
+                        "",
+                        "not-conducted"
+                    ));
+                    continue;
+                }
+
+                TimetableSlot slot = slotMap.get(period.getId());
+                if (slot == null) {
+                    records.add(new ParentAttendanceWeekResponseDto.WeekPeriodRecord(
+                        period.getPeriodName(),
+                        formatTiming(period.getStartTime(), period.getEndTime()),
+                        "Free Period",
+                        "",
+                        "not-conducted"
+                    ));
+                    continue;
+                }
+
+                String subjectName = slot.getClassSectionSubject() != null && slot.getClassSectionSubject().getSubject() != null
+                        ? slot.getClassSectionSubject().getSubject().getSubjectName() : "N/A";
+                
+                String teacherName = "";
+                if (slot.getTeacher() != null && slot.getTeacher().getUser() != null) {
+                    User u = slot.getTeacher().getUser();
+                    teacherName = "MRS. " + (u.getLastName() != null ? u.getLastName() : "").toUpperCase();
+                } else if (slot.getClassSectionSubject() != null && slot.getClassSectionSubject().getTeacher() != null && slot.getClassSectionSubject().getTeacher().getUser() != null) {
+                    User u = slot.getClassSectionSubject().getTeacher().getUser();
+                    teacherName = "MRS. " + (u.getLastName() != null ? u.getLastName() : "").toUpperCase();
+                }
+
+                StudentAttendance sa = dailyAttendance.get(period.getId());
+                String status;
+                if (sa != null) {
+                    status = Boolean.TRUE.equals(sa.getStatus()) ? "present" : "absent";
+                } else {
+                    status = "not-marked";
+                }
+
+                records.add(new ParentAttendanceWeekResponseDto.WeekPeriodRecord(
+                    period.getPeriodName(),
+                    formatTiming(period.getStartTime(), period.getEndTime()),
+                    subjectName,
+                    teacherName,
+                    status
+                ));
+            }
+
+            daysMap.put(mapKey, records);
+        }
+
+        ParentAttendanceWeekResponseDto response = new ParentAttendanceWeekResponseDto(startDate, endDate, daysMap);
+        return new ApiResponse(200, response);
+    }
+
+    public ApiResponse getStudentMonthAttendance(String authHeader, Long studentId, Integer month, Integer year) {
+        List<Parent> parents = verifyParentAndGetParents(authHeader);
+        Student student = studentRepository.findById(studentId)
+                .orElseThrow(() -> new AssessmentException(404, "Student not found"));
+        verifyRelationship(parents, studentId);
+
+        List<StudentAttendance> allRecords = studentAttendanceRepository.findByStudentId(studentId);
+
+        List<StudentAttendance> monthRecords = allRecords.stream()
+                .filter(sa -> sa.getAttendance() != null &&
+                              sa.getAttendance().getDate().getMonthValue() == month &&
+                              sa.getAttendance().getDate().getYear() == year)
+                .collect(Collectors.toList());
+
+        Map<String, List<StudentAttendance>> subjectGroup = monthRecords.stream()
+                .filter(sa -> sa.getAttendance().getClassSectionSubject() != null &&
+                              sa.getAttendance().getClassSectionSubject().getSubject() != null)
+                .collect(Collectors.groupingBy(sa -> sa.getAttendance().getClassSectionSubject().getSubject().getSubjectName()));
+
+        List<ParentAttendanceMonthResponseDto.MonthSubjectDto> subjectDtos = new ArrayList<>();
+        int overallTotal = 0;
+        int overallPresent = 0;
+        int overallAbsent = 0;
+
+        for (Map.Entry<String, List<StudentAttendance>> entry : subjectGroup.entrySet()) {
+            String subjectName = entry.getKey();
+            List<StudentAttendance> records = entry.getValue();
+
+            int total = records.size();
+            int present = (int) records.stream().filter(sa -> Boolean.TRUE.equals(sa.getStatus())).count();
+            int absent = total - present;
+
+            double percentage = total > 0 ? ((double) present / total) * 100.0 : 0.0;
+            percentage = Math.round(percentage * 10.0) / 10.0;
+
+            subjectDtos.add(new ParentAttendanceMonthResponseDto.MonthSubjectDto(
+                subjectName,
+                percentage,
+                total,
+                present,
+                absent
+            ));
+
+            overallTotal += total;
+            overallPresent += present;
+            overallAbsent += absent;
+        }
+
+        double overallPercentage = overallTotal > 0 ? ((double) overallPresent / overallTotal) * 100.0 : 0.0;
+        overallPercentage = Math.round(overallPercentage * 10.0) / 10.0;
+
+        String monthName = java.time.Month.of(month).getDisplayName(TextStyle.FULL, Locale.ENGLISH) + " " + year;
+
+        ParentAttendanceMonthResponseDto response = new ParentAttendanceMonthResponseDto(
+            monthName,
+            overallPercentage,
+            overallTotal,
+            overallPresent,
+            overallAbsent,
+            subjectDtos
+        );
+
+        return new ApiResponse(200, response);
+    }
+
+    public ApiResponse getStudentSubjectWiseAttendance(String authHeader, Long studentId) {
+        List<Parent> parents = verifyParentAndGetParents(authHeader);
+        Student student = studentRepository.findById(studentId)
+                .orElseThrow(() -> new AssessmentException(404, "Student not found"));
+        verifyRelationship(parents, studentId);
+
+        AcademicYear academicYear = student.getAcademicYear();
+        if (academicYear == null) {
+            throw new AssessmentException(404, "Student has no academic year assigned");
+        }
+
+        LocalDate fromDate = academicYear.getFromTimestamp() != null ? academicYear.getFromTimestamp().toLocalDate() : LocalDate.of(1970, 1, 1);
+        LocalDate toDate = academicYear.getToTimestamp() != null ? academicYear.getToTimestamp().toLocalDate() : LocalDate.of(2099, 12, 31);
+
+        List<StudentAttendance> allRecords = studentAttendanceRepository.findByStudentId(studentId);
+
+        List<StudentAttendance> yearRecords = allRecords.stream()
+                .filter(sa -> sa.getAttendance() != null)
+                .filter(sa -> {
+                    LocalDate date = sa.getAttendance().getDate();
+                    return !date.isBefore(fromDate) && !date.isAfter(toDate);
+                })
+                .collect(Collectors.toList());
+
+        Map<String, List<StudentAttendance>> subjectGroup = yearRecords.stream()
+                .filter(sa -> sa.getAttendance().getClassSectionSubject() != null &&
+                              sa.getAttendance().getClassSectionSubject().getSubject() != null)
+                .collect(Collectors.groupingBy(sa -> sa.getAttendance().getClassSectionSubject().getSubject().getSubjectName()));
+
+        List<ParentAttendanceSubjectWiseResponseDto.SubjectYearlyAttendanceDto> subjectDtos = new ArrayList<>();
+
+        for (Map.Entry<String, List<StudentAttendance>> entry : subjectGroup.entrySet()) {
+            String subjectName = entry.getKey();
+            List<StudentAttendance> records = entry.getValue();
+
+            int total = records.size();
+            int present = (int) records.stream().filter(sa -> Boolean.TRUE.equals(sa.getStatus())).count();
+            int absent = total - present;
+
+            double percentage = total > 0 ? ((double) present / total) * 100.0 : 0.0;
+            percentage = Math.round(percentage * 10.0) / 10.0;
+
+            subjectDtos.add(new ParentAttendanceSubjectWiseResponseDto.SubjectYearlyAttendanceDto(
+                subjectName,
+                percentage,
+                total,
+                present,
+                absent
+            ));
+        }
+
+        String className = student.getSchoolClass() != null ? student.getSchoolClass().getName() : "N/A";
+        String ayLabel = formatAcademicYearShort(academicYear);
+
+        ParentAttendanceSubjectWiseResponseDto response = new ParentAttendanceSubjectWiseResponseDto(
+            className,
+            ayLabel,
+            subjectDtos
+        );
+
+        return new ApiResponse(200, response);
     }
 }

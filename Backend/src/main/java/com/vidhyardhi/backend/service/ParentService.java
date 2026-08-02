@@ -3,13 +3,18 @@ package com.vidhyardhi.backend.service;
 import com.vidhyardhi.backend.dto.ApiResponse;
 import com.vidhyardhi.backend.dto.ParentAcademicRecordResponseDto;
 import com.vidhyardhi.backend.dto.ParentAssessmentResponseDto;
+import com.vidhyardhi.backend.dto.ParentAssessmentScheduleResponseDto;
 import com.vidhyardhi.backend.entity.AcademicYear;
+import java.time.Instant;
+import java.time.ZoneId;
 import com.vidhyardhi.backend.entity.Assessment;
 import com.vidhyardhi.backend.entity.Grade;
 import com.vidhyardhi.backend.entity.MapAssessmentMarks;
+import com.vidhyardhi.backend.entity.MapTimetableAssessment;
 import com.vidhyardhi.backend.entity.MappedAssessmentClass;
 import com.vidhyardhi.backend.entity.Parent;
 import com.vidhyardhi.backend.entity.Student;
+import com.vidhyardhi.backend.entity.Teacher;
 import com.vidhyardhi.backend.exceptions.AssessmentException;
 import com.vidhyardhi.backend.repository.GradeRepository;
 import com.vidhyardhi.backend.repository.MapAssessmentMarksRepository;
@@ -51,6 +56,8 @@ import java.util.HashMap;
 import java.util.TreeMap;
 import java.util.LinkedHashMap;
 import java.util.Collections;
+import com.vidhyardhi.backend.dto.ParentDashboardResponseDto;
+import com.vidhyardhi.backend.repository.MapTimetableAssessmentRepository;
 import com.vidhyardhi.backend.entity.User;
 import java.io.IOException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -109,6 +116,9 @@ public class ParentService {
 
     @Autowired
     private StudentAttendanceRepository studentAttendanceRepository;
+
+    @Autowired
+    private MapTimetableAssessmentRepository mapTimetableAssessmentRepository;
 
     private List<Parent> verifyParentAndGetParents(String authHeader) {
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
@@ -837,5 +847,503 @@ public class ParentService {
         );
 
         return new ApiResponse(200, response);
+    }
+
+    private String calculateClassRank(Long studentId, Long classId) {
+        List<Student> classmates = studentRepository.findAllBySchoolClassId(classId);
+        if (classmates.isEmpty()) return "1st";
+        
+        class StudentScore {
+            Long studentId;
+            double percentage;
+            
+            StudentScore(Long studentId, double percentage) {
+                this.studentId = studentId;
+                this.percentage = percentage;
+            }
+        }
+
+        List<StudentScore> scores = new ArrayList<>();
+        for (Student s : classmates) {
+            List<MapAssessmentMarks> marks = mapAssessmentMarksRepository.findByStudentId(s.getId());
+            double totalObtained = 0;
+            double totalMax = 0;
+            for (MapAssessmentMarks mam : marks) {
+                Double ob = mam.getObtainedMarks();
+                double maxVal = (mam.getAssessment() != null && mam.getAssessment().getMaxMarks() != null) 
+                                ? mam.getAssessment().getMaxMarks() : 100.0;
+                totalObtained += (ob != null ? ob : 0.0);
+                totalMax += maxVal;
+            }
+            double pct = totalMax > 0 ? (totalObtained / totalMax) * 100.0 : 0.0;
+            scores.add(new StudentScore(s.getId(), pct));
+        }
+        
+        scores.sort((a, b) -> Double.compare(b.percentage, a.percentage));
+        
+        int rank = 1;
+        for (int i = 0; i < scores.size(); i++) {
+            if (scores.get(i).studentId.equals(studentId)) {
+                rank = i + 1;
+                break;
+            }
+        }
+        
+        if (rank == 1) return "1st";
+        if (rank == 2) return "2nd";
+        if (rank == 3) return "3rd";
+        if (rank % 10 == 1 && rank != 11) return rank + "st";
+        if (rank % 10 == 2 && rank != 12) return rank + "nd";
+        if (rank % 10 == 3 && rank != 13) return rank + "rd";
+        return rank + "th";
+    }
+
+    public ApiResponse getParentDashboard(String authHeader, Long studentId) {
+        List<Parent> parents = verifyParentAndGetParents(authHeader);
+        Student student = studentRepository.findById(studentId)
+                .orElseThrow(() -> new AssessmentException(404, "Student not found"));
+        verifyRelationship(parents, studentId);
+
+        if (student.getSchoolClass() == null) {
+            throw new AssessmentException(404, "Student is not assigned to any class");
+        }
+        Long classId = student.getSchoolClass().getId();
+        Long sectionId = student.getClassSection() != null ? student.getClassSection().getId() : null;
+
+        // 1. Calculate overall attendance
+        List<StudentAttendance> allAttendance = studentAttendanceRepository.findByStudentId(studentId);
+        int totalMarked = allAttendance.size();
+        int presentCount = (int) allAttendance.stream().filter(sa -> Boolean.TRUE.equals(sa.getStatus())).count();
+        double attendancePercentage = totalMarked > 0 ? (presentCount * 100.0 / totalMarked) : 100.0;
+        attendancePercentage = Math.round(attendancePercentage * 10.0) / 10.0;
+
+        long totalDays = allAttendance.stream()
+                .filter(sa -> sa.getAttendance() != null)
+                .map(sa -> sa.getAttendance().getDate())
+                .distinct().count();
+        long presentDays = allAttendance.stream()
+                .filter(sa -> sa.getAttendance() != null && Boolean.TRUE.equals(sa.getStatus()))
+                .map(sa -> sa.getAttendance().getDate())
+                .distinct().count();
+        String attendanceSub = "Present " + presentDays + " of " + totalDays + " Days";
+
+        // 2. Calculate overall assessment percentage and class rank
+        List<MapAssessmentMarks> studentMarks = mapAssessmentMarksRepository.findByStudentId(studentId);
+        double obtainedSum = 0;
+        double maxSum = 0;
+        for (MapAssessmentMarks mam : studentMarks) {
+            Double ob = mam.getObtainedMarks();
+            double maxVal = (mam.getAssessment() != null && mam.getAssessment().getMaxMarks() != null) 
+                            ? mam.getAssessment().getMaxMarks() : 100.0;
+            obtainedSum += (ob != null ? ob : 0.0);
+            maxSum += maxVal;
+        }
+        double assessmentPercentage = maxSum > 0 ? (obtainedSum / maxSum) * 100.0 : 0.0;
+        assessmentPercentage = Math.round(assessmentPercentage * 10.0) / 10.0;
+        String classRank = calculateClassRank(studentId, classId);
+
+        // 3. Calculate assignment progress
+        List<StudentAssignment> allAssignments = studentAssignmentRepository.findByStudentId(studentId).stream()
+                .filter(sa -> sa.getAssignment() != null && !Boolean.TRUE.equals(sa.getAssignment().getIsDeleted()))
+                .collect(Collectors.toList());
+        int totalAssignmentsCount = allAssignments.size();
+        int submittedCount = (int) allAssignments.stream()
+                .filter(sa -> "Submitted".equalsIgnoreCase(sa.getStatus()) || "Evaluated".equalsIgnoreCase(sa.getStatus()))
+                .count();
+        int pendingCount = totalAssignmentsCount - submittedCount;
+        double assignmentsPercentage = totalAssignmentsCount > 0 ? (submittedCount * 100.0 / totalAssignmentsCount) : 100.0;
+        assignmentsPercentage = Math.round(assignmentsPercentage * 10.0) / 10.0;
+        String assignmentsSub = pendingCount + " Pending Submission" + (pendingCount == 1 ? "" : "s");
+
+        ParentDashboardResponseDto.KpiMetrics kpi = new ParentDashboardResponseDto.KpiMetrics(
+                attendancePercentage + "%",
+                attendanceSub,
+                attendancePercentage,
+                assessmentPercentage + "%",
+                "Class Rank: " + classRank,
+                assessmentPercentage,
+                submittedCount + " / " + totalAssignmentsCount,
+                assignmentsSub,
+                assignmentsPercentage
+        );
+
+        // 4. Today's Class Schedule (Timeline slots)
+        List<TimePeriod> periods = timePeriodRepository.findBySchoolClassIdOrderBySequenceOrderAsc(classId);
+        DayOfWeek todayDay = LocalDate.now().getDayOfWeek();
+        List<TimetableSlot> timetableSlots = timetableSlotRepository.findByClassAndOptionalSection(classId, sectionId);
+
+        Map<Long, TimetableSlot> slotMap = new HashMap<>();
+        for (TimetableSlot slot : timetableSlots) {
+            if (slot.getDayOfWeek() == todayDay && slot.getTimePeriod() != null) {
+                slotMap.put(slot.getTimePeriod().getId(), slot);
+            }
+        }
+
+        List<ParentDashboardResponseDto.TimelineSlotDto> timelineSchedule = new ArrayList<>();
+        List<String> colors = java.util.Arrays.asList("#3B82F6", "#F59E0B", "#10B981", "#5F3568", "#EC4899", "#8B5CF6", "#06B6D4", "#F97316", "#6366F1", "#14B8A6");
+        DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("hh:mm a", Locale.ENGLISH);
+
+        int periodIndex = 0;
+        for (TimePeriod period : periods) {
+            if (Boolean.TRUE.equals(period.getIsBreak())) {
+                continue;
+            }
+
+            TimetableSlot slot = slotMap.get(period.getId());
+            String subject = "Free Period";
+            String teacher = "N/A";
+            if (slot != null) {
+                if (slot.getClassSectionSubject() != null && slot.getClassSectionSubject().getSubject() != null) {
+                    subject = slot.getClassSectionSubject().getSubject().getSubjectName();
+                }
+                User u = slot.getTeacher() != null ? slot.getTeacher().getUser() : 
+                        (slot.getClassSectionSubject() != null && slot.getClassSectionSubject().getTeacher() != null ? 
+                         slot.getClassSectionSubject().getTeacher().getUser() : null);
+                if (u != null) {
+                    teacher = u.getFirstName() + " " + (u.getLastName() != null ? u.getLastName() : "");
+                }
+            }
+
+            LocalTime nowTime = LocalTime.now();
+            String status = "Upcoming";
+            if (nowTime.isAfter(period.getEndTime())) {
+                status = "Completed";
+            } else if (!nowTime.isBefore(period.getStartTime()) && !nowTime.isAfter(period.getEndTime())) {
+                status = "In Progress";
+            }
+
+            String formattedTime = period.getStartTime() != null ? period.getStartTime().format(timeFormatter) : "";
+            boolean isTop = (periodIndex % 2 == 0);
+
+            timelineSchedule.add(new ParentDashboardResponseDto.TimelineSlotDto(
+                    period.getPeriodName(),
+                    formattedTime,
+                    subject,
+                    teacher,
+                    status,
+                    isTop
+            ));
+            periodIndex++;
+        }
+
+        // 5. Exam & Assessment Schedule
+        List<MappedAssessmentClass> mappedClasses = mappedAssessmentClassRepository.findBySchoolClassId(classId);
+        List<Assessment> assessments = mappedClasses.stream()
+                .map(MappedAssessmentClass::getAssessment)
+                .filter(a -> a != null && !Boolean.TRUE.equals(a.getIsDeleted()) && !Boolean.FALSE.equals(a.getIsActive()))
+                .collect(Collectors.toList());
+
+        List<ParentDashboardResponseDto.UpcomingExamDto> upcomingExams = new ArrayList<>();
+        LocalDate todayDate = LocalDate.now();
+        DateTimeFormatter examDateFormatter = DateTimeFormatter.ofPattern("MMM dd, yyyy", Locale.ENGLISH);
+
+        for (Assessment assessment : assessments) {
+            LocalDate startDate = assessment.getStartDate();
+            LocalDate endDate = assessment.getEndDate();
+            if (startDate == null) continue;
+
+            long daysLeft = java.time.temporal.ChronoUnit.DAYS.between(todayDate, startDate);
+            daysLeft = Math.max(0, daysLeft);
+
+            int totalSubjects = (int) mapTimetableAssessmentRepository.findByAssessmentIdAndIsDeletedFalse(assessment.getId()).stream()
+                    .filter(mta -> mta.getSchoolClass() != null && mta.getSchoolClass().getId().equals(classId))
+                    .count();
+
+            String examStatus = "Upcoming";
+            if (endDate != null && todayDate.isAfter(endDate)) {
+                examStatus = "Completed";
+            } else if ((endDate != null && !todayDate.isBefore(startDate) && !todayDate.isAfter(endDate)) || todayDate.plusDays(1).equals(startDate)) {
+                examStatus = "Ongoing";
+            } else {
+                boolean hasTimetable = totalSubjects > 0;
+                if (hasTimetable) {
+                    examStatus = "Scheduled";
+                } else {
+                    examStatus = "Upcoming";
+                }
+            }
+
+            String startDateStr = startDate.format(examDateFormatter);
+            upcomingExams.add(new ParentDashboardResponseDto.UpcomingExamDto(
+                    assessment.getAssessmentName(),
+                    daysLeft,
+                    startDateStr,
+                    totalSubjects,
+                    examStatus
+            ));
+        }
+
+        upcomingExams.sort((a, b) -> {
+            int scoreA = "Ongoing".equals(a.getStatus()) ? 0 : ("Scheduled".equals(a.getStatus()) || "Upcoming".equals(a.getStatus()) ? 1 : 2);
+            int scoreB = "Ongoing".equals(b.getStatus()) ? 0 : ("Scheduled".equals(b.getStatus()) || "Upcoming".equals(b.getStatus()) ? 1 : 2);
+            if (scoreA != scoreB) {
+                return Integer.compare(scoreA, scoreB);
+            }
+            return Long.compare(a.getDaysLeft(), b.getDaysLeft());
+        });
+
+        // 6. Assignments & Work Analytics (Top 6 most recent)
+        List<ParentDashboardResponseDto.AssignmentAnalyticDto> assignmentAnalytics = new ArrayList<>();
+        
+        List<StudentAssignment> sortedSAs = allAssignments.stream()
+                .sorted((sa1, sa2) -> {
+                    LocalDate d1 = sa1.getAssignment().getDueDate();
+                    LocalDate d2 = sa2.getAssignment().getDueDate();
+                    if (d1 == null) return 1;
+                    if (d2 == null) return -1;
+                    int comp = d2.compareTo(d1);
+                    if (comp != 0) return comp;
+                    return sa2.getId().compareTo(sa1.getId());
+                })
+                .limit(6)
+                .collect(Collectors.toList());
+
+        for (StudentAssignment sa : sortedSAs) {
+            Assignment assign = sa.getAssignment();
+            String subjName = assign.getSubject() != null ? assign.getSubject().getSubjectName() : "N/A";
+            String title = subjName + " - " + assign.getTitle();
+            String formattedDueDate = assign.getDueDate() != null ? assign.getDueDate().format(examDateFormatter) : "N/A";
+
+            String saStatus = sa.getStatus();
+            String score = "-";
+            if ("Submitted".equalsIgnoreCase(saStatus)) {
+                saStatus = "Submitted";
+                score = "Pending Evaluation";
+            } else if ("Evaluated".equalsIgnoreCase(saStatus)) {
+                saStatus = "Submitted";
+                score = sa.getRemarks() != null && !sa.getRemarks().trim().isEmpty() ? "Graded (" + sa.getRemarks() + ")" : "Graded";
+            } else {
+                saStatus = "Pending Submission";
+                if (assign.getDueDate() != null) {
+                    if (todayDate.isAfter(assign.getDueDate())) {
+                        score = "Past Due";
+                    } else if (todayDate.isEqual(assign.getDueDate())) {
+                        score = "Due Today";
+                    } else {
+                        score = "Due Soon";
+                    }
+                } else {
+                    score = "Due Soon";
+                }
+            }
+
+            assignmentAnalytics.add(new ParentDashboardResponseDto.AssignmentAnalyticDto(
+                    title,
+                    formattedDueDate,
+                    saStatus
+            ));
+        }
+
+        // 7. Teacher Roster
+        List<ClassSectionSubject> cssList = new ArrayList<>();
+        List<ClassSectionSubject> classWide = classSectionSubjectRepository.findBySchoolClassIdAndIsActiveTrue(classId);
+        if (classWide != null) {
+            cssList.addAll(classWide);
+        }
+        if (student.getClassSection() != null) {
+            List<ClassSectionSubject> sectionSpecific = classSectionSubjectRepository.findByClassSection(student.getClassSection());
+            if (sectionSpecific != null) {
+                cssList.addAll(sectionSpecific);
+            }
+        }
+
+        Map<Long, ParentDashboardResponseDto.TeacherRosterDto> teacherMap = new LinkedHashMap<>();
+        
+        Teacher classTeacher = student.getSchoolClass().getClassTeacher();
+        if (classTeacher != null && classTeacher.getUser() != null) {
+            User u = classTeacher.getUser();
+            String name = u.getFirstName() + " " + (u.getLastName() != null ? u.getLastName() : "");
+            String email = u.getEmail() != null ? u.getEmail() : "";
+            String phone = u.getPhoneNumber() != null ? u.getPhoneNumber() : "";
+            teacherMap.put(classTeacher.getId(), new ParentDashboardResponseDto.TeacherRosterDto("Class Teacher", name, email, phone, true));
+        }
+
+        for (ClassSectionSubject css : cssList) {
+            if (css.getTeacher() == null || css.getTeacher().getUser() == null || css.getSubject() == null) continue;
+            if (css.getIsActive() != null && !css.getIsActive()) continue;
+            
+            Teacher t = css.getTeacher();
+            User u = t.getUser();
+            Long teacherId = t.getId();
+            String subjectName = css.getSubject().getSubjectName();
+            
+            if (teacherMap.containsKey(teacherId)) {
+                ParentDashboardResponseDto.TeacherRosterDto existing = teacherMap.get(teacherId);
+                String existingRole = existing.getRole();
+                if (!existingRole.contains(subjectName)) {
+                    if (existing.getIsClassTeacher()) {
+                        if (existingRole.equals("Class Teacher")) {
+                            existing.setRole("Class Teacher & " + subjectName);
+                        } else {
+                            existing.setRole(existingRole + " & " + subjectName);
+                        }
+                    } else {
+                        existing.setRole(existingRole.replace(" Teacher", "") + " & " + subjectName + " Teacher");
+                    }
+                }
+            } else {
+                String name = u.getFirstName() + " " + (u.getLastName() != null ? u.getLastName() : "");
+                String email = u.getEmail() != null ? u.getEmail() : "";
+                String phone = u.getPhoneNumber() != null ? u.getPhoneNumber() : "";
+                
+                String role = subjectName;
+                if (subjectName.toLowerCase().contains("sports") || subjectName.toLowerCase().contains("pe") || subjectName.toLowerCase().contains("coach")) {
+                    role = subjectName + " Coach";
+                } else {
+                    role = subjectName + " Teacher";
+                }
+                
+                teacherMap.put(teacherId, new ParentDashboardResponseDto.TeacherRosterDto(role, name, email, phone, false));
+            }
+        }
+
+        List<ParentDashboardResponseDto.TeacherRosterDto> teacherRoster = new ArrayList<>(teacherMap.values());
+
+        ParentDashboardResponseDto response = new ParentDashboardResponseDto(
+                kpi,
+                timelineSchedule,
+                upcomingExams,
+                assignmentAnalytics,
+                teacherRoster
+        );
+
+        return new ApiResponse(200, response);
+    }
+
+    public ApiResponse getStudentAssessmentSchedule(String authHeader, Long studentId) {
+        List<Parent> parents = verifyParentAndGetParents(authHeader);
+        Student student = studentRepository.findById(studentId)
+                .orElseThrow(() -> new AssessmentException(404, "Student not found"));
+        verifyRelationship(parents, studentId);
+
+        if (student.getSchoolClass() == null) {
+            throw new AssessmentException(404, "Student is not assigned to any class");
+        }
+        Long classId = student.getSchoolClass().getId();
+
+        List<MappedAssessmentClass> mappedClasses = mappedAssessmentClassRepository.findBySchoolClassId(classId);
+        List<Assessment> assessments = mappedClasses.stream()
+                .map(MappedAssessmentClass::getAssessment)
+                .filter(a -> a != null && !Boolean.TRUE.equals(a.getIsDeleted()) && !Boolean.FALSE.equals(a.getIsActive()))
+                .collect(Collectors.toList());
+
+        if (assessments.isEmpty()) {
+            throw new AssessmentException(404, "No exam or assessment is being created");
+        }
+
+        List<ParentAssessmentScheduleResponseDto> responseList = new ArrayList<>();
+        LocalDate todayDate = LocalDate.now();
+        DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("MMM dd, yyyy", Locale.ENGLISH);
+        DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("hh:mm a", Locale.ENGLISH);
+
+        List<String> badgeBgs = java.util.Arrays.asList("#F3E8FF", "#FEF2F2", "#E0F2FE", "#DCFCE7", "#FEF3C7");
+        List<String> badgeColors = java.util.Arrays.asList("#5F3568", "#DC2626", "#0369A1", "#15803D", "#D97706");
+        List<String> gradeColors = java.util.Arrays.asList("#10B981", "#3B82F6", "#8B5CF6", "#F59E0B", "#EF4444");
+
+        int index = 0;
+        for (Assessment assessment : assessments) {
+            LocalDate startDate = assessment.getStartDate();
+            LocalDate endDate = assessment.getEndDate();
+            if (startDate == null) continue;
+
+            String formattedStart = startDate.format(dateFormatter);
+            String formattedEnd = endDate != null ? endDate.format(dateFormatter) : formattedStart;
+
+            // Compute status
+            String examStatus = "Upcoming";
+            if (endDate != null && todayDate.isAfter(endDate)) {
+                examStatus = "Completed";
+            } else if ((endDate != null && !todayDate.isBefore(startDate) && !todayDate.isAfter(endDate)) || todayDate.plusDays(1).equals(startDate)) {
+                examStatus = "Ongoing";
+            } else {
+                List<MapTimetableAssessment> mtaList = mapTimetableAssessmentRepository.findByAssessmentIdAndIsDeletedFalse(assessment.getId());
+                boolean hasTimetable = mtaList.stream().anyMatch(mta -> mta.getSchoolClass() != null && mta.getSchoolClass().getId().equals(classId));
+                if (hasTimetable) {
+                    examStatus = "Scheduled";
+                } else {
+                    examStatus = "Upcoming";
+                }
+            }
+
+            // Get subjects exams
+            List<MapTimetableAssessment> mtaList = mapTimetableAssessmentRepository.findByAssessmentIdAndIsDeletedFalse(assessment.getId()).stream()
+                    .filter(mta -> mta.getSchoolClass() != null && mta.getSchoolClass().getId().equals(classId))
+                    .collect(Collectors.toList());
+
+            List<ParentAssessmentScheduleResponseDto.SubjectExamDto> subjectExamDtos = new ArrayList<>();
+            for (MapTimetableAssessment mta : mtaList) {
+                String subjectName = mta.getClassSectionSubject() != null && mta.getClassSectionSubject().getSubject() != null
+                        ? mta.getClassSectionSubject().getSubject().getSubjectName() : "N/A";
+                
+                String teacherName = "N/A";
+                if (mta.getClassSectionSubject() != null && mta.getClassSectionSubject().getTeacher() != null) {
+                    User u = mta.getClassSectionSubject().getTeacher().getUser();
+                    if (u != null) {
+                        teacherName = u.getFirstName() + " " + (u.getLastName() != null ? u.getLastName() : "");
+                    }
+                }
+
+                String examDateStr = "N/A";
+                String dayStr = "N/A";
+                String durationStr = "N/A";
+                String timeSlotStr = "N/A";
+
+                if (mta.getFromTimestamp() != null && mta.getToTimestamp() != null) {
+                    LocalDate examLocalDate = Instant.ofEpochMilli(mta.getFromTimestamp()).atZone(ZoneId.systemDefault()).toLocalDate();
+                    examDateStr = examLocalDate.format(dateFormatter);
+                    dayStr = examLocalDate.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.ENGLISH);
+
+                    long durationMs = mta.getToTimestamp() - mta.getFromTimestamp();
+                    long hours = durationMs / (3600 * 1000);
+                    long mins = (durationMs % (3600 * 1000)) / (60 * 1000);
+                    durationStr = hours > 0 ? (hours + " Hr" + (hours == 1 ? "" : "s") + (mins > 0 ? " " + mins + " Mins" : "")) : (mins + " Mins");
+
+                    LocalTime startTime = Instant.ofEpochMilli(mta.getFromTimestamp()).atZone(ZoneId.systemDefault()).toLocalTime();
+                    LocalTime endTime = Instant.ofEpochMilli(mta.getToTimestamp()).atZone(ZoneId.systemDefault()).toLocalTime();
+                    timeSlotStr = startTime.format(timeFormatter) + " - " + endTime.format(timeFormatter);
+                }
+
+                subjectExamDtos.add(new ParentAssessmentScheduleResponseDto.SubjectExamDto(
+                        subjectName,
+                        examDateStr,
+                        dayStr,
+                        durationStr,
+                        timeSlotStr,
+                        teacherName,
+                        assessment.getMaxMarks()
+                ));
+            }
+
+            // Get configured grades
+            List<Grade> grades = gradeRepository.findByAssessmentId(assessment.getId());
+            List<ParentAssessmentScheduleResponseDto.GradeDto> gradeDtos = new ArrayList<>();
+            int gradeIndex = 0;
+            if (grades != null && !grades.isEmpty()) {
+                for (Grade g : grades) {
+                    String range = (g.getFromNum() != null && g.getToNum() != null) ? g.getFromNum() + "-" + g.getToNum() + "%" : "";
+                    gradeDtos.add(new ParentAssessmentScheduleResponseDto.GradeDto(g.getGradeName(), range));
+                }
+            } else {
+                // Fallback standard grade scales
+                gradeDtos.add(new ParentAssessmentScheduleResponseDto.GradeDto("A+", "90-100%"));
+                gradeDtos.add(new ParentAssessmentScheduleResponseDto.GradeDto("A", "80-89%"));
+                gradeDtos.add(new ParentAssessmentScheduleResponseDto.GradeDto("B+", "70-79%"));
+                gradeDtos.add(new ParentAssessmentScheduleResponseDto.GradeDto("B", "60-69%"));
+            }
+
+            responseList.add(new ParentAssessmentScheduleResponseDto(
+                    assessment.getId(),
+                    assessment.getAssessmentName(),
+                    examStatus,
+                    formattedStart,
+                    formattedEnd,
+                    assessment.getMaxMarks(),
+                    subjectExamDtos,
+                    gradeDtos
+            ));
+            index++;
+        }
+
+        return new ApiResponse(200, responseList);
     }
 }

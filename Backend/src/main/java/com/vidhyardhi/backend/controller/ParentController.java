@@ -141,4 +141,20 @@ public class ParentController {
         ApiResponse response = parentService.getStudentSubjectWiseAttendance(authHeader, studentId);
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
+
+    @GetMapping("/dashboard")
+    public ResponseEntity<ApiResponse> getParentDashboard(
+            @RequestHeader(value = "Authorization", required = true) String authHeader,
+            @RequestParam("studentId") Long studentId) {
+        ApiResponse response = parentService.getParentDashboard(authHeader, studentId);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
+    @GetMapping("/assessments/schedule")
+    public ResponseEntity<ApiResponse> getStudentAssessmentSchedule(
+            @RequestHeader(value = "Authorization", required = true) String authHeader,
+            @RequestParam("studentId") Long studentId) {
+        ApiResponse response = parentService.getStudentAssessmentSchedule(authHeader, studentId);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
 }

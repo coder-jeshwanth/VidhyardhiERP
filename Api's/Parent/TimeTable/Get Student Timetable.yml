@@ -5,7 +5,7 @@ info:
 
 http:
   method: GET
-  url: http://localhost:8081/api/v1/parent/timetable?studentId=10&studentId=5
+  url: http://localhost:8081/api/v1/parent/timetable?studentId=10
   params:
     - name: studentId
       value: "10"
@@ -13,6 +13,7 @@ http:
     - name: studentId
       value: "5"
       type: query
+      disabled: true
   auth:
     type: bearer
     token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJtYXJ5LnNtaXRoQGV4YW1wbGUuY29tIiwicm9sZSI6IlBhcmVudCIsImlhdCI6MTc4NTU4NzQxOCwiZXhwIjoyMTAwOTQ3NDE4fQ.kiE7Kk1OSz4X4GOPLxl6ohojJbpY5z4qAhttYGeHHW7kVn23_UeB-gtv8BelF0YBswpNvQUCkG6YbDHQvui7XQ

@@ -1,0 +1,18 @@
+info:
+  name: Get Assignment Submissions
+  type: http
+  seq: 5
+
+http:
+  method: GET
+  url: http://localhost:8081/api/v1/teacher/console/assignments/id/1/submissions
+  params: []
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJrcmlzaG5hQGdtYWlsLmNvbSIsInJvbGUiOiJUZWFjaGVyIiwiaWF0IjoxNzg1MTU0OTQ5LCJleHAiOjIxMDA1MTQ5NDl9.jTIeRZ9h2W8pHQz9sj7DRXzNu66u20cvbQlJf0rCVOJoC3VHiTjsgOfcJ9u78DHsZD0yMb6GCOLtX78KbiRrjg
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

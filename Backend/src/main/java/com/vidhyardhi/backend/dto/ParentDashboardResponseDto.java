@@ -7,6 +7,8 @@ public class ParentDashboardResponseDto {
     private Long studentId;
     private String studentName;
     private String currentDate;
+    private String className;
+    private String rollNo;
     private KpiMetrics kpi;
     private List<TimelineSlotDto> timelineSchedule;
     private List<UpcomingExamDto> upcomingExams;
@@ -15,12 +17,14 @@ public class ParentDashboardResponseDto {
 
     public ParentDashboardResponseDto() {}
 
-    public ParentDashboardResponseDto(Long studentId, String studentName, String currentDate, KpiMetrics kpi, 
-                                      List<TimelineSlotDto> timelineSchedule, List<UpcomingExamDto> upcomingExams, 
+    public ParentDashboardResponseDto(Long studentId, String studentName, String currentDate, String className, String rollNo,
+                                      KpiMetrics kpi, List<TimelineSlotDto> timelineSchedule, List<UpcomingExamDto> upcomingExams, 
                                       List<AssignmentAnalyticDto> assignmentAnalytics, List<TeacherRosterDto> teacherRoster) {
         this.studentId = studentId;
         this.studentName = studentName;
         this.currentDate = currentDate;
+        this.className = className;
+        this.rollNo = rollNo;
         this.kpi = kpi;
         this.timelineSchedule = timelineSchedule;
         this.upcomingExams = upcomingExams;
@@ -36,6 +40,12 @@ public class ParentDashboardResponseDto {
 
     public String getCurrentDate() { return currentDate; }
     public void setCurrentDate(String currentDate) { this.currentDate = currentDate; }
+
+    public String getClassName() { return className; }
+    public void setClassName(String className) { this.className = className; }
+
+    public String getRollNo() { return rollNo; }
+    public void setRollNo(String rollNo) { this.rollNo = rollNo; }
 
     public KpiMetrics getKpi() { return kpi; }
     public void setKpi(KpiMetrics kpi) { this.kpi = kpi; }

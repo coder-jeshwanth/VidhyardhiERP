@@ -1249,11 +1249,15 @@ public class ParentService {
 
         String studentName = student.getUser() != null ? (student.getUser().getFirstName() + (student.getUser().getLastName() != null ? " " + student.getUser().getLastName() : "")) : "N/A";
         String currentDate = LocalDate.now().format(DateTimeFormatter.ofPattern("MMM dd, yyyy", Locale.ENGLISH));
+        String className = student.getSchoolClass() != null ? student.getSchoolClass().getName() : "N/A";
+        String rollNo = student.getRollNo() != null ? student.getRollNo() : "";
 
         ParentDashboardResponseDto response = new ParentDashboardResponseDto(
                 studentId,
                 studentName,
                 currentDate,
+                className,
+                rollNo,
                 kpi,
                 timelineSchedule,
                 upcomingExams,

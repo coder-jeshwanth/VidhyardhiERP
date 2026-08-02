@@ -9,7 +9,9 @@ import com.vidhyardhi.backend.exceptions.MarksInvalidException;
 import com.vidhyardhi.backend.repository.*;
 import com.vidhyardhi.backend.util.JwtUtil;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import java.time.format.DateTimeFormatter;
 
 import java.util.*;
 import java.time.LocalDate;
@@ -81,6 +83,12 @@ public class TeacherConsoleService {
 
     @Autowired
     private TimePeriodRepository timePeriodRepository;
+
+    @Value("${aws.s3.bucket-name:vidhyardhi-assignments}")
+    private String bucketName;
+
+    @Value("${aws.s3.region:us-east-1}")
+    private String region;
 
     public User verifyTeacherAndGetUser(String authHeader) {
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
@@ -2278,6 +2286,77 @@ public class TeacherConsoleService {
         LocalDate startOfWeek = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY));
         LocalDate endOfWeek = today.with(java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.SUNDAY));
         return !birthdayThisYear.isBefore(startOfWeek) && !birthdayThisYear.isAfter(endOfWeek);
+    }
+
+    public ApiResponse getAssignmentSubmissions(String authHeader, Long assignmentId) {
+        verifyTeacherAndGetUser(authHeader);
+
+        Assignment assignment = assignmentRepository.findById(assignmentId)
+                .orElseThrow(() -> new TeacherConsoleException(404, "Assignment not found"));
+
+        SchoolClass sc = assignment.getSchoolClass();
+        String className = sc != null ? sc.getName() : "N/A";
+        String subject = assignment.getSubject() != null ? assignment.getSubject().getSubjectName() : "N/A";
+        
+        DateTimeFormatter dueFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+        String dueDateStr = assignment.getDueDate() != null ? assignment.getDueDate().format(dueFormatter) : "N/A";
+
+        // Query all students assigned to this class
+        List<Student> students = studentRepository.findAllBySchoolClassId(sc.getId());
+
+        // Query all submissions for this assignment
+        List<StudentAssignment> submissions = studentAssignmentRepository.findByAssignmentId(assignmentId);
+        Map<Long, StudentAssignment> submissionMap = submissions.stream()
+                .collect(Collectors.toMap(sa -> sa.getStudent().getId(), sa -> sa, (sa1, sa2) -> sa1));
+
+        DateTimeFormatter submitFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd hh:mm a", Locale.ENGLISH);
+        String s3BaseUrl = "https://" + bucketName + ".s3." + region + ".amazonaws.com/";
+
+        List<TeacherAssignmentSubmissionsResponseDto.SubmissionDto> submissionDtos = new ArrayList<>();
+        for (Student student : students) {
+            Long studentId = student.getId();
+            String name = student.getUser() != null ? (student.getUser().getFirstName() + (student.getUser().getLastName() != null ? " " + student.getUser().getLastName() : "")) : "N/A";
+            String rollNo = student.getRollNo() != null ? student.getRollNo() : "";
+            
+            StudentAssignment sa = submissionMap.get(studentId);
+            String status = "Pending";
+            String submittedDateStr = "-";
+            String fileUrl = null;
+
+            if (sa != null) {
+                status = sa.getStatus() != null ? sa.getStatus() : "Pending";
+                if (sa.getSubmittedAt() != null) {
+                    submittedDateStr = sa.getSubmittedAt().format(submitFormatter);
+                }
+                
+                String dbFileUrl = sa.getFileUrl();
+                if (dbFileUrl != null && !dbFileUrl.trim().isEmpty()) {
+                    if (dbFileUrl.startsWith("http://") || dbFileUrl.startsWith("https://")) {
+                        fileUrl = dbFileUrl;
+                    } else {
+                        fileUrl = s3BaseUrl + dbFileUrl;
+                    }
+                }
+            }
+
+            submissionDtos.add(new TeacherAssignmentSubmissionsResponseDto.SubmissionDto(
+                    studentId,
+                    name,
+                    rollNo,
+                    submittedDateStr,
+                    status,
+                    fileUrl
+            ));
+        }
+
+        TeacherAssignmentSubmissionsResponseDto response = new TeacherAssignmentSubmissionsResponseDto(
+                className,
+                subject,
+                dueDateStr,
+                submissionDtos
+        );
+
+        return new ApiResponse(200, response);
     }
 }
 

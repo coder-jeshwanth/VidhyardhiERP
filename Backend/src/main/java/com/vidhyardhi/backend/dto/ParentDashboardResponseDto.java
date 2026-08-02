@@ -4,6 +4,9 @@ import java.util.List;
 
 public class ParentDashboardResponseDto {
 
+    private Long studentId;
+    private String studentName;
+    private String currentDate;
     private KpiMetrics kpi;
     private List<TimelineSlotDto> timelineSchedule;
     private List<UpcomingExamDto> upcomingExams;
@@ -12,13 +15,27 @@ public class ParentDashboardResponseDto {
 
     public ParentDashboardResponseDto() {}
 
-    public ParentDashboardResponseDto(KpiMetrics kpi, List<TimelineSlotDto> timelineSchedule, List<UpcomingExamDto> upcomingExams, List<AssignmentAnalyticDto> assignmentAnalytics, List<TeacherRosterDto> teacherRoster) {
+    public ParentDashboardResponseDto(Long studentId, String studentName, String currentDate, KpiMetrics kpi, 
+                                      List<TimelineSlotDto> timelineSchedule, List<UpcomingExamDto> upcomingExams, 
+                                      List<AssignmentAnalyticDto> assignmentAnalytics, List<TeacherRosterDto> teacherRoster) {
+        this.studentId = studentId;
+        this.studentName = studentName;
+        this.currentDate = currentDate;
         this.kpi = kpi;
         this.timelineSchedule = timelineSchedule;
         this.upcomingExams = upcomingExams;
         this.assignmentAnalytics = assignmentAnalytics;
         this.teacherRoster = teacherRoster;
     }
+
+    public Long getStudentId() { return studentId; }
+    public void setStudentId(Long studentId) { this.studentId = studentId; }
+
+    public String getStudentName() { return studentName; }
+    public void setStudentName(String studentName) { this.studentName = studentName; }
+
+    public String getCurrentDate() { return currentDate; }
+    public void setCurrentDate(String currentDate) { this.currentDate = currentDate; }
 
     public KpiMetrics getKpi() { return kpi; }
     public void setKpi(KpiMetrics kpi) { this.kpi = kpi; }
@@ -170,6 +187,7 @@ public class ParentDashboardResponseDto {
     }
 
     public static class TeacherRosterDto {
+        private Long teacherId;
         private String role;
         private String name;
         private String email;
@@ -178,13 +196,17 @@ public class ParentDashboardResponseDto {
 
         public TeacherRosterDto() {}
 
-        public TeacherRosterDto(String role, String name, String email, String phone, boolean isClassTeacher) {
+        public TeacherRosterDto(Long teacherId, String role, String name, String email, String phone, boolean isClassTeacher) {
+            this.teacherId = teacherId;
             this.role = role;
             this.name = name;
             this.email = email;
             this.phone = phone;
             this.isClassTeacher = isClassTeacher;
         }
+
+        public Long getTeacherId() { return teacherId; }
+        public void setTeacherId(Long teacherId) { this.teacherId = teacherId; }
 
         public String getRole() { return role; }
         public void setRole(String role) { this.role = role; }

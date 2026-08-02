@@ -1043,24 +1043,20 @@ public class ParentService {
             if (startDate == null) continue;
 
             long daysLeft = java.time.temporal.ChronoUnit.DAYS.between(todayDate, startDate);
-            daysLeft = Math.max(0, daysLeft);
-
             int totalSubjects = (int) mapTimetableAssessmentRepository.findByAssessmentIdAndIsDeletedFalse(assessment.getId()).stream()
                     .filter(mta -> mta.getSchoolClass() != null && mta.getSchoolClass().getId().equals(classId))
                     .count();
 
             String examStatus = "Upcoming";
-            if (endDate != null && todayDate.isAfter(endDate)) {
-                examStatus = "Completed";
-            } else if ((endDate != null && !todayDate.isBefore(startDate) && !todayDate.isAfter(endDate)) || todayDate.plusDays(1).equals(startDate)) {
+            if (todayDate.isBefore(startDate)) {
+                examStatus = "Upcoming";
+                daysLeft = Math.max(0, daysLeft);
+            } else if (!todayDate.isBefore(startDate) && (endDate == null || !todayDate.isAfter(endDate))) {
                 examStatus = "Ongoing";
+                daysLeft = 0;
             } else {
-                boolean hasTimetable = totalSubjects > 0;
-                if (hasTimetable) {
-                    examStatus = "Scheduled";
-                } else {
-                    examStatus = "Upcoming";
-                }
+                examStatus = "Completed";
+                daysLeft = 0;
             }
 
             String startDateStr = startDate.format(examDateFormatter);
@@ -1155,7 +1151,7 @@ public class ParentService {
             String name = u.getFirstName() + " " + (u.getLastName() != null ? u.getLastName() : "");
             String email = u.getEmail() != null ? u.getEmail() : "";
             String phone = u.getPhoneNumber() != null ? u.getPhoneNumber() : "";
-            teacherMap.put(classTeacher.getId(), new ParentDashboardResponseDto.TeacherRosterDto("Class Teacher", name, email, phone, true));
+            teacherMap.put(classTeacher.getId(), new ParentDashboardResponseDto.TeacherRosterDto(classTeacher.getId(), "Class Teacher", name, email, phone, true));
         }
 
         for (ClassSectionSubject css : cssList) {
@@ -1193,13 +1189,19 @@ public class ParentService {
                     role = subjectName + " Teacher";
                 }
                 
-                teacherMap.put(teacherId, new ParentDashboardResponseDto.TeacherRosterDto(role, name, email, phone, false));
+                teacherMap.put(teacherId, new ParentDashboardResponseDto.TeacherRosterDto(teacherId, role, name, email, phone, false));
             }
         }
 
         List<ParentDashboardResponseDto.TeacherRosterDto> teacherRoster = new ArrayList<>(teacherMap.values());
 
+        String studentName = student.getUser() != null ? (student.getUser().getFirstName() + (student.getUser().getLastName() != null ? " " + student.getUser().getLastName() : "")) : "N/A";
+        String currentDate = LocalDate.now().format(DateTimeFormatter.ofPattern("MMM dd, yyyy", Locale.ENGLISH));
+
         ParentDashboardResponseDto response = new ParentDashboardResponseDto(
+                studentId,
+                studentName,
+                currentDate,
                 kpi,
                 timelineSchedule,
                 upcomingExams,

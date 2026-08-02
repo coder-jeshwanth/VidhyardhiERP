@@ -394,13 +394,14 @@ export default function ManageTimetable() {
 
     const existingPeriods = displayPeriods.length > 0 ? displayPeriods : (gridData?.periods || [])
     
+    // Count only non-break academic periods for "Period N" numbering
+    const nonBreakCount = existingPeriods.filter(p => !p.is_break).length
     let nextStart = '09:15'
     let nextEnd = '09:55'
-    let nextName = 'Period 1'
+    let nextName = `Period ${nonBreakCount + 1}`
 
     if (existingPeriods.length > 0) {
       const lastP = existingPeriods[existingPeriods.length - 1]
-      nextName = `Period ${existingPeriods.length + 1}`
 
       if (lastP.end_time) {
         const timeParts = String(lastP.end_time).split(':')
@@ -969,7 +970,19 @@ export default function ManageTimetable() {
                     type="checkbox"
                     id="isBreakCheck"
                     checked={periodFormIsBreak}
-                    onChange={e => setPeriodFormIsBreak(e.target.checked)}
+                    onChange={e => {
+                      const isChecked = e.target.checked
+                      setPeriodFormIsBreak(isChecked)
+                      if (isChecked) {
+                        if (periodFormName.startsWith('Period ')) {
+                          setPeriodFormName('Snack Break')
+                        }
+                      } else {
+                        const existingPeriods = displayPeriods.length > 0 ? displayPeriods : (gridData?.periods || [])
+                        const nonBreakCount = existingPeriods.filter(p => !p.is_break).length
+                        setPeriodFormName(`Period ${nonBreakCount + 1}`)
+                      }
+                    }}
                     style={{ marginTop: '3px', cursor: 'pointer' }}
                   />
                   <div>

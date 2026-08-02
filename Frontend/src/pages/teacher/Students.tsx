@@ -17,8 +17,8 @@ import {
 } from 'lucide-react'
 
 import { getUserName } from '../../utils/apiService'
+import { getCurrentAcademicYear } from '../../utils/academicYear'
 import { getTeacherAcademicYears, getTeacherClasses } from '../../utils/classesAndSubjects'
-import { getAllAcademicYears, getCurrentAcademicYear } from '../../utils/academicYear'
 import { 
   getTeacherStudentsOverview, 
   getTeacherClassRoster, 
@@ -119,20 +119,8 @@ export default function Students() {
     const initData = async () => {
       // Academic Years
       try {
-        let ayData: any[] = []
-        try {
-          const allRes = await getAllAcademicYears()
-          const parsedAll = allRes.data || allRes.message || allRes
-          if (Array.isArray(parsedAll)) {
-            ayData = parsedAll
-          }
-        } catch (e) {
-          console.warn('Could not fetch all academic years:', e)
-        }
-
         const ayRes = await getTeacherAcademicYears()
-        const ayList = Array.isArray(ayRes) ? ayRes : (ayRes.data || [])
-        const listToUse = (Array.isArray(ayList) && ayList.length > 0) ? ayList : ayData
+        const listToUse = Array.isArray(ayRes) ? ayRes : (ayRes.data || [])
 
         if (Array.isArray(listToUse) && listToUse.length > 0) {
           const mappedAy: AcademicYearOption[] = [
@@ -153,7 +141,7 @@ export default function Students() {
           setAcademicYears(mappedAy)
 
           // Auto-select current academic year by default
-          const currentAY = getCurrentAcademicYear(ayData.length > 0 ? ayData : listToUse)
+          const currentAY = getCurrentAcademicYear(listToUse)
           if (currentAY) {
             const currentId = currentAY.id || currentAY.academic_year_id
             const matchedOption = mappedAy.find(m => String(m.id) === String(currentId))

@@ -2331,10 +2331,17 @@ public class TeacherConsoleService {
                 
                 String dbFileUrl = sa.getFileUrl();
                 if (dbFileUrl != null && !dbFileUrl.trim().isEmpty()) {
+                    String rawUrl;
                     if (dbFileUrl.startsWith("http://") || dbFileUrl.startsWith("https://")) {
-                        fileUrl = dbFileUrl;
+                        rawUrl = dbFileUrl;
                     } else {
-                        fileUrl = s3BaseUrl + dbFileUrl;
+                        rawUrl = s3BaseUrl + dbFileUrl;
+                    }
+                    try {
+                        fileUrl = "/api/v1/public/assignments/submissions/download?fileUrl=" + 
+                                  java.net.URLEncoder.encode(rawUrl, "UTF-8");
+                    } catch (java.io.UnsupportedEncodingException e) {
+                        fileUrl = rawUrl;
                     }
                 }
             }

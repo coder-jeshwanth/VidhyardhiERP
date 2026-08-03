@@ -88,5 +88,311 @@ export const getTeacherStudentDetails = async (studentId: number | string): Prom
   return data.data || data;
 };
 
+export interface ParentAcademicRecord {
+  student_id: number;
+  class_id: number;
+  class_name: string;
+  academic_year_id: number;
+  academic_year: string;
+}
+
+export interface ParentSubjectMark {
+  name: string;
+  marks: number;
+  total: number;
+  grade: string;
+  percentage: number;
+}
+
+export interface ParentAssessmentItem {
+  id: string;
+  name: string;
+  type: string;
+  date: string;
+  isRecent: boolean;
+  totalMarks: number;
+  totalObtained: number;
+  percentage: number;
+  subjects: ParentSubjectMark[];
+  recent?: boolean;
+}
+
+export const getParentAcademicRecords = async (studentId: number | string): Promise<ParentAcademicRecord[]> => {
+  const response = await authenticatedFetch(`/api/v1/parent/academic-records?studentId=${studentId}`);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch academic records');
+  }
+  return data.data || data;
+};
+
+export const getParentAssessments = async (studentId: number | string): Promise<ParentAssessmentItem[]> => {
+  const response = await authenticatedFetch(`/api/v1/parent/assessments?studentId=${studentId}`);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch parent assessments');
+  }
+  return data.data || data;
+};
+
+// ── Parent Dashboard API Interfaces & Helper ──────────────────────────
+export interface ParentDashboardKPI {
+  overall_attendance: string;
+  overall_attendance_sub_label: string;
+  overall_attendance_percentage: number;
+  assessment_performance: string;
+  assessment_performance_sub_label: string;
+  assessment_performance_percentage: number;
+  assignments_progress: string;
+  assignments_progress_sub_label: string;
+  assignments_progress_percentage: number;
+}
+
+export interface ParentDashboardTimelineItem {
+  period: string;
+  time: string;
+  subject: string;
+  teacher: string;
+  status: string;
+  is_top: boolean;
+}
+
+export interface ParentDashboardExamItem {
+  title: string;
+  days_left: number;
+  start_date: string;
+  total_subjects: number;
+  status: string;
+}
+
+export interface ParentDashboardAssignmentItem {
+  subject: string;
+  due_date: string;
+  status: string;
+}
+
+export interface ParentDashboardTeacherItem {
+  role: string;
+  name: string;
+  email: string;
+  phone: string;
+  is_class_teacher: boolean;
+}
+
+export interface ParentDashboardStudentInfo {
+  student_id: number;
+  student_name: string;
+  class_name: string;
+  section_name?: string;
+  roll_number: string;
+  admission_number?: string;
+}
+
+export interface ParentDashboardData {
+  student_info?: ParentDashboardStudentInfo;
+  kpi: ParentDashboardKPI;
+  timeline_schedule: ParentDashboardTimelineItem[];
+  upcoming_exams: ParentDashboardExamItem[];
+  assignment_analytics: ParentDashboardAssignmentItem[];
+  teacher_roster: ParentDashboardTeacherItem[];
+}
+
+export const getParentDashboard = async (studentId: number | string): Promise<ParentDashboardData> => {
+  const response = await authenticatedFetch(`/api/v1/parent/dashboard?studentId=${studentId}`);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch parent dashboard data');
+  }
+  return data.data || data;
+};
+
+// ── Parent Attendance API Interfaces & Helpers ───────────────────────
+
+export interface ParentAttendanceDayRecord {
+  period_name: string;
+  timing: string;
+  subject_name: string;
+  status: string;
+  remarks: string | null;
+  teacher_name?: string;
+}
+
+export interface ParentAttendanceDayData {
+  date: string;
+  class_name: string;
+  total_count: number;
+  present_count: number;
+  absent_count: number;
+  records: ParentAttendanceDayRecord[];
+}
+
+export interface ParentAttendanceWeekData {
+  start_date: string;
+  end_date: string;
+  days: Record<string, ParentAttendanceDayRecord[]>;
+}
+
+export interface ParentAttendanceMonthSubject {
+  subject_name: string;
+  overall_percentage?: number;
+  percentage?: number;
+  total_lectures: number;
+  present_count: number;
+  absent_count: number;
+}
+
+export interface ParentAttendanceMonthData {
+  month_name: string;
+  overall_percentage: number;
+  total_lectures: number;
+  present_count: number;
+  absent_count: number;
+  subjects: ParentAttendanceMonthSubject[];
+}
+
+export interface ParentAttendanceSubjectWiseData {
+  class_name: string;
+  academic_year: string;
+  subjects: ParentAttendanceMonthSubject[];
+}
+
+export const getParentAttendanceDay = async (studentId: number | string, date: string): Promise<ParentAttendanceDayData> => {
+  const response = await authenticatedFetch(`/api/v1/parent/attendance/day?studentId=${studentId}&date=${date}`);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch parent day attendance');
+  }
+  return data.data || data;
+};
+
+export const getParentAttendanceWeek = async (studentId: number | string, startDate: string, endDate: string): Promise<ParentAttendanceWeekData> => {
+  const response = await authenticatedFetch(`/api/v1/parent/attendance/week?studentId=${studentId}&startDate=${startDate}&endDate=${endDate}`);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch parent week attendance');
+  }
+  return data.data || data;
+};
+
+export const getParentAttendanceMonth = async (studentId: number | string, month: string, year: string): Promise<ParentAttendanceMonthData> => {
+  const response = await authenticatedFetch(`/api/v1/parent/attendance/month?studentId=${studentId}&month=${month}&year=${year}`);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch parent month attendance');
+  }
+  return data.data || data;
+};
+
+export const getParentAttendanceSubjectWise = async (studentId: number | string): Promise<ParentAttendanceSubjectWiseData> => {
+  const response = await authenticatedFetch(`/api/v1/parent/attendance/subject-wise?studentId=${studentId}`);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch parent subject-wise attendance');
+  }
+  return data.data || data;
+};
+
+// ── Parent Assessment API Interfaces & Helpers ──────────────────────────
+
+export interface ParentSubjectItem {
+  id: number;
+  is_active: boolean;
+  subject_id: number;
+  subject_name: string;
+}
+
+export interface ParentAssessmentScheduleGrade {
+  grade_name: string;
+  grade_range: string;
+}
+
+export interface ParentAssessmentScheduleSubject {
+  subject_name: string;
+  exam_date: string;
+  day: string;
+  duration: string;
+  time_slot: string;
+  teacher_name: string;
+  max_marks: number;
+  room_no?: string;
+}
+
+export interface ParentAssessmentScheduleItem {
+  assessment_id: number;
+  assessment_name: string;
+  status: 'Completed' | 'Ongoing' | 'Scheduled';
+  start_date: string;
+  end_date: string;
+  max_marks: number;
+  subjects: ParentAssessmentScheduleSubject[];
+  grades: ParentAssessmentScheduleGrade[];
+}
+
+export interface ParentTimetableSlot {
+  slot_id: number;
+  class_section_subject_id: number;
+  subject_id: number;
+  subject_name: string;
+  teacher_id: number;
+  teacher_name: string;
+}
+
+export interface ParentTimetablePeriod {
+  period_id: number;
+  period_name: string;
+  start_time: string;
+  end_time: string;
+  is_break: boolean;
+  sequence_order: number;
+  days: Record<string, ParentTimetableSlot>;
+}
+
+export interface ParentTimetableData {
+  class_id: number;
+  class_name: string;
+  section_id: number | null;
+  section_name: string | null;
+  periods: ParentTimetablePeriod[];
+}
+
+export const getParentSubjects = async (studentId: number | string): Promise<ParentSubjectItem[]> => {
+  const response = await authenticatedFetch(`/api/v1/parent/subjects?studentId=${studentId}`);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch parent subjects');
+  }
+  return data.data || data;
+};
+
+export const getParentAssessmentsList = async (studentId: number | string): Promise<ParentAssessmentItem[]> => {
+  const response = await authenticatedFetch(`/api/v1/parent/assessments?studentId=${studentId}`);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch parent assessments');
+  }
+  return data.data || data;
+};
+
+export const getParentAssessmentsSchedule = async (studentId: number | string): Promise<ParentAssessmentScheduleItem[]> => {
+  const response = await authenticatedFetch(`/api/v1/parent/assessments/schedule?studentId=${studentId}`);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch parent assessment schedule');
+  }
+  return data.data || data;
+};
+
+export const getParentTimetable = async (studentId: number | string): Promise<ParentTimetableData> => {
+  const response = await authenticatedFetch(`/api/v1/parent/timetable?studentId=${studentId}`);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch parent timetable');
+  }
+  return data.data || data;
+};
+
+
+
+
 
 

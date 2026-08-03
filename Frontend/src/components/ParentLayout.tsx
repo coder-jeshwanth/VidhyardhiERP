@@ -14,7 +14,9 @@ import {
   ChevronDown,
   Bell,
   X,
-  PartyPopper
+  PartyPopper,
+  ShieldAlert,
+  MessageCircle
 } from 'lucide-react'
 import { logoutApi, getUserName } from '../utils/apiService'
 import '../styles/ParentLayout.css'
@@ -153,9 +155,11 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
     { label: 'View Time Table', path: '/parent/timetable', icon: CalendarDays },
     { label: 'Assessment', path: '/parent/assessment', icon: FileEdit },
     { label: 'Assignments', path: '/parent/assignments', icon: ClipboardList },
-    { label: 'Leave Request', path: '/parent/leave-request', icon: CalendarRange },
-    { label: 'Help & Queries', path: '/parent/help-queries', icon: HelpCircle },
-    { label: 'Events', path: '/parent/events', icon: PartyPopper },
+    { label: 'Raise a Complaint', path: '/parent/raise-complaint', icon: ShieldAlert },
+    { label: 'Feedback', path: '/parent/feedback', icon: MessageCircle },
+    { label: 'Leave Request', path: '/parent/leave-request', icon: CalendarRange, hidden: true },
+    { label: 'Help & Queries', path: '/parent/help-queries', icon: HelpCircle, hidden: true },
+    { label: 'Events', path: '/parent/events', icon: PartyPopper, hidden: true },
   ]
 
   const handleLogout = async () => {
@@ -182,7 +186,7 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
 
         {/* Navigation Menu */}
         <nav className="sidebar-nav">
-          {menuItems.map((item) => {
+          {menuItems.filter(item => !item.hidden).map((item) => {
             const Icon = item.icon
             return (
               <button
@@ -196,8 +200,6 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
               </button>
             )
           })}
-
-
         </nav>
 
         {/* Logout Button */}
@@ -344,8 +346,8 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
         </nav>
 
         {/* Page Content */}
-        <div className={`page-content ${location.pathname.includes('/help-queries') || location.pathname.includes('/events') || location.pathname.includes('/dashboard') ? 'full-page-no-padding' : ''}`}>
-          {location.pathname.includes('/help-queries') || location.pathname.includes('/events') || location.pathname.includes('/dashboard') ? (
+        <div className={`page-content ${location.pathname.includes('/help-queries') || location.pathname.includes('/events') ? 'full-page-no-padding' : ''}`}>
+          {location.pathname.includes('/help-queries') || location.pathname.includes('/events') ? (
             children
           ) : (
             <div className="content-card">

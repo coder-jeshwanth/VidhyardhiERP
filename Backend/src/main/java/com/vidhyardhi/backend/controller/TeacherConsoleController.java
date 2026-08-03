@@ -193,6 +193,14 @@ public class TeacherConsoleController {
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
 
+    @GetMapping("/assignments/id/{id}/submissions")
+    public ResponseEntity<ApiResponse> getAssignmentSubmissions(
+            @RequestHeader(value = "Authorization", required = true) String authHeader,
+            @PathVariable("id") Long assignmentId) {
+        ApiResponse response = teacherConsoleService.getAssignmentSubmissions(authHeader, assignmentId);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
     @GetMapping("/timetable")
     public ResponseEntity<ApiResponse> getTimetable(
             @RequestHeader(value = "Authorization", required = true) String authHeader,
@@ -210,4 +218,12 @@ public class TeacherConsoleController {
         ApiResponse response = teacherConsoleService.getAssessmentTimetable(authHeader, assessmentId, classId);
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
+
+    @GetMapping("/dashboard")
+    public ResponseEntity<ApiResponse> getDashboardData(
+            @RequestHeader(value = "Authorization", required = true) String authHeader) {
+        ApiResponse response = teacherConsoleService.getDashboardData(authHeader);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
 }
+

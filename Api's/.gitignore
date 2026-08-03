@@ -1,5 +1,6 @@
 # Secrets
 .env*
+bruno.json*
 
 # Dependencies
 node_modules

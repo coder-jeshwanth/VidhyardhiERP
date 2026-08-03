@@ -19,6 +19,12 @@ public class ApiResponse {
 
     public ApiResponse() {}
 
+    public ApiResponse(Integer statusCode, String message, Object data) {
+        this.statusCode = statusCode;
+        this.message = message;
+        this.data = data;
+    }
+
     public ApiResponse(Integer statusCode, Object message) {
         this.statusCode = statusCode;
         if (message instanceof String) {

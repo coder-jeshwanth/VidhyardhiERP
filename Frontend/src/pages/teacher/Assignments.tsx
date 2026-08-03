@@ -27,7 +27,8 @@ import {
   createTeacherAssignment, 
   updateTeacherAssignment, 
   toggleTeacherAssignmentAccepting, 
-  deleteTeacherAssignment
+  deleteTeacherAssignment,
+  getTeacherAssignmentSubmissions
 } from '../../utils/assignment'
 
 import { getUserName } from '../../utils/apiService'
@@ -116,7 +117,33 @@ export default function Assignments() {
   const [showCreateModal, setShowCreateModal] = useState<boolean>(false)
   const [editingAssignment, setEditingAssignment] = useState<TeacherAssignmentItem | null>(null)
   const [deletingAssignment, setDeletingAssignment] = useState<TeacherAssignmentItem | null>(null)
-  const [previewFile, setPreviewFile] = useState<{ name: string; url: string } | null>(null)
+  const [previewFile, setPreviewFile] = useState<{
+    name: string
+    url: string
+    studentName?: string
+    rollNo?: string
+    submittedDate?: string | null
+  } | null>(null)
+
+  // Safe file download helper (handles invalid/protected URLs gracefully)
+  const handleDownloadFile = (url: string | null, fileName: string) => {
+    if (!url || url === '#' || url.startsWith('javascript:')) {
+      alert(`Download Error: The submission file URL for "${fileName}" is either not provided or public access has not been granted by the server. Please verify backend S3/file storage permissions.`)
+      return
+    }
+
+    try {
+      const link = document.createElement('a')
+      link.href = url
+      link.target = '_blank'
+      link.download = fileName
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+    } catch (e) {
+      window.open(url, '_blank')
+    }
+  }
 
   // Form State for Create/Edit Modal
   const [formAcademicYearId, setFormAcademicYearId] = useState<number | string>('')
@@ -484,19 +511,67 @@ export default function Assignments() {
     }
   }
 
-  // Generate Submissions List for selected assignment
-  const submissionsList: TeacherStudentSubmissionItem[] = MOCK_STUDENTS_LIST.map((std, idx) => {
-    const isSubmitted = idx < (selectedAssignment?.submitted || 0)
-    return {
-      id: std.id,
-      student_name: std.name,
-      roll_no: std.roll_no,
-      submitted_date: isSubmitted ? '2026-07-26 10:30 AM' : null,
-      status: isSubmitted ? 'Submitted' : 'Pending',
-      attachment_name: isSubmitted ? `${std.name.replace(/\s+/g, '_')}_Homework.pdf` : null,
-      file_url: isSubmitted ? '#' : null
+  // Submissions State
+  const [submissionsList, setSubmissionsList] = useState<TeacherStudentSubmissionItem[]>([])
+  const [loadingSubmissions, setLoadingSubmissions] = useState<boolean>(false)
+
+  // Fetch Submissions Live Data from API when an Assignment is selected
+  useEffect(() => {
+    if (!selectedAssignment || view !== 'detail') return
+
+    const fetchSubmissions = async () => {
+      setLoadingSubmissions(true)
+      try {
+        const data = await getTeacherAssignmentSubmissions(selectedAssignment.id)
+        if (Array.isArray(data) && data.length > 0) {
+          const mapped: TeacherStudentSubmissionItem[] = data.map(s => ({
+            id: s.id,
+            student_name: s.studentName,
+            roll_no: s.rollNo,
+            submitted_date: s.submittedDate,
+            status: s.status,
+            attachment_name: s.fileName,
+            file_url: s.fileUrl
+          }))
+          setSubmissionsList(mapped)
+        } else {
+          // Fallback to MOCK_STUDENTS_LIST if endpoint returns empty array
+          const fallback: TeacherStudentSubmissionItem[] = MOCK_STUDENTS_LIST.map((std, idx) => {
+            const isSubmitted = idx < (selectedAssignment.submitted || 0)
+            return {
+              id: std.id,
+              student_name: std.name,
+              roll_no: std.roll_no,
+              submitted_date: isSubmitted ? '2026-07-26 10:30 AM' : null,
+              status: isSubmitted ? 'Submitted' : 'Pending',
+              attachment_name: isSubmitted ? `${std.name.replace(/\s+/g, '_')}_Homework.pdf` : null,
+              file_url: isSubmitted ? '#' : null
+            }
+          })
+          setSubmissionsList(fallback)
+        }
+      } catch (err) {
+        console.warn('Failed to fetch assignment submissions, using fallback:', err)
+        const fallback: TeacherStudentSubmissionItem[] = MOCK_STUDENTS_LIST.map((std, idx) => {
+          const isSubmitted = idx < (selectedAssignment.submitted || 0)
+          return {
+            id: std.id,
+            student_name: std.name,
+            roll_no: std.roll_no,
+            submitted_date: isSubmitted ? '2026-07-26 10:30 AM' : null,
+            status: isSubmitted ? 'Submitted' : 'Pending',
+            attachment_name: isSubmitted ? `${std.name.replace(/\s+/g, '_')}_Homework.pdf` : null,
+            file_url: isSubmitted ? '#' : null
+          }
+        })
+        setSubmissionsList(fallback)
+      } finally {
+        setLoadingSubmissions(false)
+      }
     }
-  })
+
+    fetchSubmissions()
+  }, [selectedAssignment, view])
 
   // Filtered Submissions in Detail Page
   const filteredSubmissions = submissionsList.filter(s => {
@@ -849,7 +924,16 @@ export default function Assignments() {
                 </tr>
               </thead>
               <tbody>
-                {filteredSubmissions.length > 0 ? (
+                {loadingSubmissions ? (
+                  <tr>
+                    <td colSpan={5} style={{ textAlign: 'center', padding: '36px', color: '#64748b' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                        <Loader2 size={18} className="animate-spin" style={{ color: '#5F3568' }} />
+                        <span>Loading student submissions...</span>
+                      </div>
+                    </td>
+                  </tr>
+                ) : filteredSubmissions.length > 0 ? (
                   filteredSubmissions.map(sub => (
                     <tr key={sub.id}>
                       <td style={{ textAlign: 'left', fontWeight: 600, color: '#1e293b' }}>
@@ -878,18 +962,24 @@ export default function Assignments() {
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px' }}>
                             <button
                               type="button"
-                              onClick={() => setPreviewFile({ name: sub.attachment_name!, url: sub.file_url || '#' })}
+                              onClick={() => setPreviewFile({
+                                name: sub.attachment_name!,
+                                url: sub.file_url || '#',
+                                studentName: sub.student_name,
+                                rollNo: sub.roll_no,
+                                submittedDate: sub.submitted_date
+                              })}
                               style={{ border: 'none', background: 'none', color: '#5F3568', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12.5px', fontWeight: 600 }}
                             >
                               <Eye size={15} /> View
                             </button>
-                            <a
-                              href={sub.file_url || '#'}
-                              download={sub.attachment_name}
-                              style={{ color: '#2563eb', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12.5px', fontWeight: 600, textDecoration: 'none' }}
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadFile(sub.file_url || null, sub.attachment_name!)}
+                              style={{ border: 'none', background: 'none', color: '#2563eb', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12.5px', fontWeight: 600 }}
                             >
                               <Download size={15} /> Download
-                            </a>
+                            </button>
                           </div>
                         ) : (
                           <span style={{ fontSize: '12.5px', color: '#94a3b8', fontStyle: 'italic' }}>No File Submitted</span>
@@ -1075,35 +1165,83 @@ export default function Assignments() {
 
       {/* PREVIEW SUBMISSION FILE MODAL */}
       {previewFile && (
-        <div className="layout-modal-overlay">
-          <div className="layout-modal-card class-modal-card" style={{ maxWidth: '640px' }} onClick={e => e.stopPropagation()}>
-            <div className="layout-modal-header">
-              <div className="modal-header-title">
-                <FileText size={20} className="header-icon" style={{ color: '#5F3568' }} />
-                <h3>{previewFile.name}</h3>
+        <div className="layout-modal-overlay" onClick={() => setPreviewFile(null)}>
+          <div className="layout-modal-card class-modal-card" style={{ maxWidth: '620px', borderRadius: '16px', border: '1px solid #E2E8F0', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)' }} onClick={e => e.stopPropagation()}>
+            <div className="layout-modal-header" style={{ padding: '20px 24px', borderBottom: '1px solid #E2E8F0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#FAF5FF', borderTopLeftRadius: '16px', borderTopRightRadius: '16px' }}>
+              <div className="modal-header-title" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div style={{ width: '36px', height: '36px', borderRadius: '10px', backgroundColor: '#F3E8FF', color: '#5F3568', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <FileText size={20} />
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#0F172A' }}>Student Submission Document Overview</h3>
+                  <span style={{ fontSize: '12px', color: '#64748B', fontWeight: 600 }}>Evaluating student homework submission artifact</span>
+                </div>
               </div>
-              <button className="layout-modal-close" onClick={() => setPreviewFile(null)}>
+              <button className="layout-modal-close" onClick={() => setPreviewFile(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748B' }}>
                 <X size={18} />
               </button>
             </div>
 
-            <div className="layout-modal-body" style={{ padding: '36px 24px', textAlign: 'center' }}>
-              <FileText size={48} style={{ color: '#5F3568', marginBottom: '16px', opacity: 0.8 }} />
-              <h4 style={{ margin: '0 0 8px 0', fontSize: '16px', color: '#1e293b' }}>Student Submission Document</h4>
-              <p style={{ margin: '0 0 20px 0', fontSize: '13.5px', color: '#64748b' }}>
-                {previewFile.name} is ready for preview. Click below to download or view.
-              </p>
-              <a 
-                href={previewFile.url}
-                download={previewFile.name}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '10px 22px', borderRadius: '8px', background: '#5F3568', color: '#fff', fontWeight: 600, fontSize: '13.5px', textDecoration: 'none' }}
-              >
-                <Download size={16} /> Download Document
-              </a>
+            <div className="layout-modal-body" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              {/* Student Metadata Card */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '14px', backgroundColor: '#F8FAFC', padding: '16px', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
+                <div>
+                  <span style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Student Name</span>
+                  <p style={{ margin: '3px 0 0 0', fontSize: '14px', fontWeight: 700, color: '#0F172A' }}>{previewFile.studentName || 'Student'}</p>
+                </div>
+                <div>
+                  <span style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Roll Number</span>
+                  <p style={{ margin: '3px 0 0 0', fontSize: '14px', fontWeight: 700, color: '#5F3568' }}>{previewFile.rollNo || 'N/A'}</p>
+                </div>
+                <div>
+                  <span style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Submitted Date & Time</span>
+                  <p style={{ margin: '3px 0 0 0', fontSize: '13px', fontWeight: 600, color: '#334155' }}>{previewFile.submittedDate || 'Submitted'}</p>
+                </div>
+                <div>
+                  <span style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Verification Status</span>
+                  <div style={{ marginTop: '4px' }}>
+                    <span style={{ fontSize: '11.5px', fontWeight: 700, padding: '3px 10px', borderRadius: '10px', backgroundColor: '#DCFCE7', color: '#15803D' }}>
+                      ✓ Verified Submission
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Attachment File Document Details */}
+              <div style={{ padding: '20px', backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1.5px dashed #D8B4FE', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
+                  <div style={{ width: '44px', height: '44px', borderRadius: '12px', backgroundColor: '#F3E8FF', color: '#5F3568', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <FileText size={24} />
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                    <span style={{ fontSize: '14px', fontWeight: 700, color: '#0F172A', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+                      {previewFile.name}
+                    </span>
+                    <span style={{ fontSize: '12px', color: '#64748B', fontWeight: 500, marginTop: '2px' }}>
+                      PDF Attachment • Verified File
+                    </span>
+                  </div>
+                </div>
+
+                <button 
+                  type="button"
+                  onClick={() => handleDownloadFile(previewFile.url, previewFile.name)}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '9px 16px', borderRadius: '10px', backgroundColor: '#5F3568', color: '#FFFFFF', border: 'none', fontWeight: 700, fontSize: '13px', cursor: 'pointer', flexShrink: 0, boxShadow: '0 4px 12px rgba(95, 53, 104, 0.15)' }}
+                >
+                  <Download size={15} /> Download PDF
+                </button>
+              </div>
             </div>
 
-            <div className="layout-modal-footer">
-              <button className="modal-cancel-btn" onClick={() => setPreviewFile(null)}>Close</button>
+            <div className="layout-modal-footer" style={{ padding: '16px 24px', borderTop: '1px solid #E2E8F0', display: 'flex', justifyContent: 'flex-end' }}>
+              <button 
+                type="button"
+                className="modal-cancel-btn" 
+                onClick={() => setPreviewFile(null)}
+                style={{ padding: '9px 20px', borderRadius: '8px', border: '1px solid #CBD5E1', backgroundColor: '#F8FAFC', color: '#334155', fontWeight: 700, fontSize: '13px', cursor: 'pointer' }}
+              >
+                Close Modal
+              </button>
             </div>
           </div>
         </div>

@@ -9,6 +9,8 @@ import Assignments from './parent/Assignments'
 import Timetable from './parent/Timetable'
 import HelpQueries from './parent/HelpQueries'
 import Events from './parent/Events'
+import RaiseComplaint from './parent/RaiseComplaint'
+import Feedback from './parent/Feedback'
 
 export default function ParentSide() {
   const username = getUserName() || 'Parent User'
@@ -41,6 +43,14 @@ export default function ParentSide() {
     {
       path: 'timetable',
       element: <ParentLayout username={username}><Timetable /></ParentLayout>
+    },
+    {
+      path: 'raise-complaint',
+      element: <ParentLayout username={username}><RaiseComplaint /></ParentLayout>
+    },
+    {
+      path: 'feedback',
+      element: <ParentLayout username={username}><Feedback /></ParentLayout>
     },
     {
       path: 'help-queries',

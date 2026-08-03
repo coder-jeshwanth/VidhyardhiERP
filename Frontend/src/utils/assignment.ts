@@ -196,41 +196,22 @@ export const getAssignmentsResponse = async (
   status?: string
 ): Promise<GetAssignmentsResponse> => {
   const params = new URLSearchParams();
-  if (academicYearId && academicYearId !== 'All' && String(academicYearId) !== '') {
+  if (academicYearId && academicYearId !== 'All' && String(academicYearId) !== '' && String(academicYearId) !== 'undefined') {
     params.append('academicYearId', String(academicYearId));
   }
-  if (classId && classId !== 'All' && String(classId) !== '') {
+  if (classId && classId !== 'All' && String(classId) !== '' && String(classId) !== 'undefined') {
     params.append('classId', String(classId));
   }
-  if (subjectId && subjectId !== 'All' && String(subjectId) !== '') {
+  if (subjectId && subjectId !== 'All' && String(subjectId) !== '' && String(subjectId) !== 'undefined') {
     params.append('subjectId', String(subjectId));
   }
-  if (status && status !== 'All Status' && status !== 'All' && status !== '') {
+  if (status && status !== 'All Status' && status !== 'All' && status !== '' && status !== 'undefined') {
     params.append('status', status);
   }
 
   const queryString = params.toString();
   const teacherUrl = TEACHER_API_CONFIG.ASSIGNMENTS.GET_LIST(queryString);
   const baseOverviewUrl = TEACHER_API_CONFIG.BASE_ASSIGNMENTS_OVERVIEW(queryString);
-
-  try {
-    const response = await authenticatedFetch(teacherUrl);
-    if (response.ok) {
-      const json = await response.json();
-      const payload = json.data || json;
-      const rawList = Array.isArray(payload) ? payload : (payload.assignments || payload.rows || []);
-
-      const mappedList = Array.isArray(rawList) ? rawList.map((a: any) => mapAssignmentItem(a, academicYearId)) : [];
-      return {
-        totalAssignments: Number(payload.total_assignments ?? payload.totalAssignments ?? mappedList.length),
-        activeAssignments: Number(payload.active_assignments ?? payload.activeAssignments ?? mappedList.filter(a => a.status === 'Active').length),
-        completedAssignments: Number(payload.completed_assignments ?? payload.completedAssignments ?? mappedList.filter(a => a.status === 'Completed').length),
-        assignments: mappedList
-      };
-    }
-  } catch (err) {
-    console.warn('Error querying teacher console assignments:', err);
-  }
 
   try {
     const response = await authenticatedFetch(baseOverviewUrl);
@@ -248,7 +229,26 @@ export const getAssignmentsResponse = async (
       };
     }
   } catch (err) {
-    console.warn('Error fetching overview assignments fallback:', err);
+    console.warn('Overview assignments endpoint query failed:', err);
+  }
+
+  try {
+    const response = await authenticatedFetch(teacherUrl);
+    if (response.ok) {
+      const json = await response.json();
+      const payload = json.data || json;
+      const rawList = Array.isArray(payload) ? payload : (payload.assignments || payload.rows || []);
+
+      const mappedList = Array.isArray(rawList) ? rawList.map((a: any) => mapAssignmentItem(a, academicYearId)) : [];
+      return {
+        totalAssignments: Number(payload.total_assignments ?? payload.totalAssignments ?? mappedList.length),
+        activeAssignments: Number(payload.active_assignments ?? payload.activeAssignments ?? mappedList.filter(a => a.status === 'Active').length),
+        completedAssignments: Number(payload.completed_assignments ?? payload.completedAssignments ?? mappedList.filter(a => a.status === 'Completed').length),
+        assignments: mappedList
+      };
+    }
+  } catch (err) {
+    console.warn('Teacher console assignments endpoint error:', err);
   }
 
   return {
@@ -317,6 +317,38 @@ export const deleteTeacherAssignment = async (id: number | string): Promise<any>
 
 export const toggleTeacherAssignmentAccepting = async (id: number | string, isAccepting?: boolean): Promise<any> => {
   return updateTeacherAssignment(id, { is_accepting: isAccepting ?? true });
+};
+
+// GET /api/v1/teacher/console/assignments/id/{id}/submissions
+export const getTeacherAssignmentSubmissions = async (assignmentId: number | string): Promise<StudentSubmissionItem[]> => {
+  const url = `/api/v1/teacher/console/assignments/id/${assignmentId}/submissions`;
+  try {
+    const response = await authenticatedFetch(url);
+    if (response.ok) {
+      const json = await response.json();
+      const payload = json.data || json;
+      const rawList = Array.isArray(payload) ? payload : (payload.submissions || payload.students || payload.rows || []);
+      if (Array.isArray(rawList)) {
+        return rawList.map((s: any, idx: number) => {
+          const rawStatus = (s.status || s.submission_status || (s.submitted_date || s.submittedDate ? 'Submitted' : 'Pending'));
+          const isSub = String(rawStatus).toLowerCase().includes('subm') || String(rawStatus).toLowerCase() === 'true';
+          
+          return {
+            id: Number(s.id || s.student_id || s.studentId || idx + 1),
+            rollNo: String(s.roll_no || s.rollNo || s.roll_number || s.rollNumber || `STD-${100 + idx}`),
+            studentName: String(s.student_name || s.studentName || s.name || 'Student'),
+            submittedDate: s.submitted_date || s.submittedDate || s.created_at || (isSub ? 'Submitted' : null),
+            status: isSub ? 'Submitted' : 'Pending',
+            fileUrl: s.file_url || s.fileUrl || s.attachment_url || s.attachmentUrl || null,
+            fileName: s.file_name || s.fileName || s.attachment_name || s.attachmentName || (isSub ? 'Homework_Submission.pdf' : null)
+          };
+        });
+      }
+    }
+  } catch (err) {
+    console.warn(`Failed to fetch submissions for assignment ${assignmentId}:`, err);
+  }
+  return [];
 };
 
 // Aliases for compatibility

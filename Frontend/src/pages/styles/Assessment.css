@@ -117,7 +117,7 @@
 }
 
 .class-dropdown-item {
-  width: max-content;
+  width: 100%;
   text-align: left;
   padding: 10px 12px;
   background: none;
@@ -132,13 +132,13 @@
 }
 
 .class-dropdown-item:hover {
-  background-color: #f3f4f6;
-  color: #1f2937;
+  background-color: #f7f5f9;
+  color: #5F3568;
 }
 
 .class-dropdown-item.selected {
-  background-color: rgba(95, 53, 104, 0.1);
-  color: #5F3568;
+  background-color: #5F3568;
+  color: #ffffff;
   font-weight: 600;
 }
 
@@ -310,8 +310,11 @@
 }
 
 .subject-card:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-  border-color: #d1d5db;
+  border-top: 4px solid var(--primary-color);
+  padding-top: 17px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+  transform: translateY(-2px);
+  background: #ffffff;
 }
 
 .subject-header {
@@ -344,7 +347,14 @@
 .subject-marks {
   font-size: 0.875rem;
   color: #6b7280;
-  margin: 0 0 12px 0;
+  margin: 0;
+}
+
+.marks-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
 }
 
 /* Progress Bar */
@@ -706,12 +716,6 @@
 }
 
 .report-table th {
-  background-color: #5F3568;
-  color: #ffffff;
-  font-weight: 600;
-  font-size: 0.85rem;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
   padding: 12px 16px;
   text-align: left;
 }
@@ -856,4 +860,45 @@
     gap: 30px;
     align-items: center;
   }
-}
+}
+
+/* Assessment Page Mobile Enhancements */
+@media (max-width: 768px) {
+  .assessment-container {
+    padding: 16px !important;
+  }
+
+  .assessment-header {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 12px !important;
+    margin-bottom: 20px !important;
+  }
+
+  .assessment-tabs {
+    gap: 8px !important;
+    margin-bottom: 20px !important;
+  }
+
+  .assessment-tab-btn {
+    padding: 8px 14px !important;
+    font-size: 13px !important;
+  }
+
+  .overview-kpis {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+
+  .assessments-grid-view {
+    grid-template-columns: 1fr !important;
+    gap: 14px !important;
+  }
+
+  .marks-table-wrapper {
+    overflow-x: auto !important;
+    width: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+

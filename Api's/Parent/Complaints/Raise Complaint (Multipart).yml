@@ -1,0 +1,57 @@
+info:
+  name: Raise Complaint (Multipart)
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: http://localhost:8081/api/v1/parent/complaints?category=&category=&description=&studentId=10&image1=&image2=
+  params:
+    - name: category
+      value: ""
+      type: query
+    - name: category
+      value: ""
+      type: query
+    - name: description
+      value: ""
+      type: query
+    - name: studentId
+      value: "10"
+      type: query
+    - name: image1
+      value: ""
+      type: query
+    - name: image2
+      value: ""
+      type: query
+  body:
+    type: multipart-form
+    data:
+      - name: category
+        type: text
+        value: ""
+      - name: subject
+        type: text
+        value: ""
+      - name: description
+        type: text
+        value: ""
+      - name: studentId
+        type: text
+        value: ""
+      - name: image1
+        type: text
+        value: ""
+      - name: image2
+        type: text
+        value: ""
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJtYXJ5LnNtaXRoQGV4YW1wbGUuY29tIiwicm9sZSI6IlBhcmVudCIsImlhdCI6MTc4NTU4NzQxOCwiZXhwIjoyMTAwOTQ3NDE4fQ.kiE7Kk1OSz4X4GOPLxl6ohojJbpY5z4qAhttYGeHHW7kVn23_UeB-gtv8BelF0YBswpNvQUCkG6YbDHQvui7XQ
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

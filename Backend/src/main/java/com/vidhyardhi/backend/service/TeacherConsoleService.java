@@ -853,7 +853,7 @@ public class TeacherConsoleService {
                                 minFrom = mta.getFromTimestamp();
                             }
                             LocalDate fromDate = java.time.Instant.ofEpochMilli(mta.getFromTimestamp())
-                                    .atZone(java.time.ZoneId.systemDefault()).toLocalDate();
+                                    .atZone(java.time.ZoneOffset.UTC).toLocalDate();
                             dateStr = fromDate.toString();
                             dayStr = fromDate.getDayOfWeek().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH);
                             
@@ -862,9 +862,9 @@ public class TeacherConsoleService {
                                     maxTo = mta.getToTimestamp();
                                 }
                                 java.time.LocalTime fromTime = java.time.Instant.ofEpochMilli(mta.getFromTimestamp())
-                                        .atZone(java.time.ZoneId.systemDefault()).toLocalTime();
+                                        .atZone(java.time.ZoneOffset.UTC).toLocalTime();
                                 java.time.LocalTime toTime = java.time.Instant.ofEpochMilli(mta.getToTimestamp())
-                                        .atZone(java.time.ZoneId.systemDefault()).toLocalTime();
+                                        .atZone(java.time.ZoneOffset.UTC).toLocalTime();
                                 java.time.format.DateTimeFormatter timeFormatter = java.time.format.DateTimeFormatter.ofPattern("hh:mm a", java.util.Locale.ENGLISH);
                                 timeSlotStr = fromTime.format(timeFormatter) + " - " + toTime.format(timeFormatter);
                             }
@@ -1827,7 +1827,7 @@ public class TeacherConsoleService {
 
                 if (mta.getFromTimestamp() != null) {
                     java.time.Instant instant = java.time.Instant.ofEpochMilli(mta.getFromTimestamp());
-                    java.time.ZonedDateTime zdt = instant.atZone(java.time.ZoneId.systemDefault());
+                    java.time.ZonedDateTime zdt = instant.atZone(java.time.ZoneOffset.UTC);
                     dateStr = zdt.toLocalDate().format(dateFormatter);
                     dayStr = zdt.getDayOfWeek().name();
                     if (dayStr.length() > 0) {
@@ -1835,7 +1835,7 @@ public class TeacherConsoleService {
                     }
 
                     if (mta.getToTimestamp() != null) {
-                        java.time.ZonedDateTime zdtTo = java.time.Instant.ofEpochMilli(mta.getToTimestamp()).atZone(java.time.ZoneId.systemDefault());
+                        java.time.ZonedDateTime zdtTo = java.time.Instant.ofEpochMilli(mta.getToTimestamp()).atZone(java.time.ZoneOffset.UTC);
                         timeSlotStr = zdt.toLocalTime().format(timeFormatter) + " - " + zdtTo.toLocalTime().format(timeFormatter);
                     }
                 }

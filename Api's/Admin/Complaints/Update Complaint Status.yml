@@ -1,0 +1,25 @@
+info:
+  name: Update Complaint Status
+  type: http
+  seq: 2
+
+http:
+  method: PUT
+  url: http://localhost:8081/api/v1/admin/complaints/3
+  body:
+    type: json
+    data: |-
+      {
+        "status": "In Progress",
+        "official_response": "Transport supervisor has been informed. Route 12 driver reassigned to avoid traffic bottlenecks during peak hours.",
+        "assigned_to": "Transport In-charge (Mr. Rajesh)"
+      }
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJ2aW5heXVub2ZmaWNpYWwyMDAzQGdtYWlsLmNvbSIsInJvbGUiOiJBZG1pbiIsImlhdCI6MTc4NDkxMDg5NywiZXhwIjoyMTAwMjcwODk3fQ.CsWJbz8pE7bTNbbp9TleKIeNv01Bi7P-3IUaDqlhR9AOwj_zS-9bbPqPJRnYCHY5UF_bJaJqiLmHzG0Gx5vH_Q
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

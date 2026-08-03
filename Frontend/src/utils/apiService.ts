@@ -160,10 +160,12 @@ export const verifyOtp = async (identifier: string, otp: string | number): Promi
 
 export const authenticatedFetch = async (endpoint: string, options: RequestInit = {}): Promise<Response> => {
   const token = getAuthToken();
-  const headers = {
-    'Content-Type': 'application/json',
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
+
+  const headers: Record<string, string> = {
+    ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...options.headers,
+    ...(options.headers as Record<string, string> || {}),
   };
 
   const url = endpoint.startsWith('http') ? endpoint : `${API_CONFIG.BASE_URL}${endpoint}`;

@@ -391,6 +391,124 @@ export const getParentTimetable = async (studentId: number | string): Promise<Pa
   return data.data || data;
 };
 
+// Parent Complaints API
+export interface ParentComplaintItem {
+  id: string;
+  ticketNo: string;
+  category: string;
+  subject: string;
+  description: string;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+  parentName?: string;
+  studentName?: string;
+  studentClass?: string;
+  assignedTo?: string;
+  response?: string;
+  adminResponse?: string;
+  attachmentName?: string;
+  image1Url?: string;
+  image2Url?: string;
+}
+
+export interface CreateComplaintPayload {
+  category: string;
+  subject: string;
+  description: string;
+  studentId: number | string;
+  image1?: File | string;
+  image2?: File | string;
+}
+
+export const getParentComplaints = async (studentId: number | string): Promise<ParentComplaintItem[]> => {
+  const response = await authenticatedFetch(`/api/v1/parent/complaints?studentId=${studentId}`);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch parent complaints');
+  }
+  return data.data || data;
+};
+
+export const createParentComplaint = async (payload: CreateComplaintPayload): Promise<ParentComplaintItem> => {
+  const formData = new FormData();
+  formData.append('category', payload.category);
+  formData.append('subject', payload.subject);
+  formData.append('description', payload.description);
+  formData.append('studentId', String(payload.studentId));
+  
+  if (payload.image1 instanceof File) {
+    formData.append('image1', payload.image1);
+  }
+  if (payload.image2 instanceof File) {
+    formData.append('image2', payload.image2);
+  }
+
+  const response = await authenticatedFetch('/api/v1/parent/complaints', {
+    method: 'POST',
+    // Do NOT set Content-Type header so browser sets multipart/form-data boundary automatically
+    body: formData
+  });
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to raise complaint');
+  }
+  return data.data || data;
+};
+
+// Parent Feedback API
+export interface ParentFeedbackItem {
+  id: string;
+  feedbackNo: string;
+  category: string;
+  subject: string;
+  message: string;
+  rating: number;
+  status: string;
+  submittedAt: string;
+  parentName?: string;
+  studentName?: string;
+  studentClass?: string;
+  targetRecipient?: string;
+  teacherName?: string;
+  teacherSubject?: string;
+  subjectHandling?: string;
+  acknowledgement?: string;
+  adminAcknowledgement?: string;
+}
+
+export interface CreateFeedbackPayload {
+  category: string;
+  subject: string;
+  message: string;
+  rating: number;
+  student_id: number | string;
+  target_recipient?: string;
+}
+
+export const getParentFeedback = async (studentId: number | string): Promise<ParentFeedbackItem[]> => {
+  const response = await authenticatedFetch(`/api/v1/parent/feedback?studentId=${studentId}`);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch parent feedback');
+  }
+  return data.data || data;
+};
+
+export const createParentFeedback = async (payload: CreateFeedbackPayload): Promise<ParentFeedbackItem> => {
+  const response = await authenticatedFetch('/api/v1/parent/feedback', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to submit feedback');
+  }
+  return data.data || data;
+};
+
 
 
 

@@ -365,8 +365,13 @@ export default function Attendance() {
       const historyItems = await getAttendanceHistory(selectedClassId, selectedDate)
 
       let matchedRecord: AttendanceHistoryItem | undefined = undefined
-      if (selectedPeriodId && selectedPeriodId !== 0) {
-        matchedRecord = historyItems.find(h => Number(h.time_period_id) === Number(selectedPeriodId))
+      if (historyItems && historyItems.length > 0) {
+        if (selectedPeriodId && selectedPeriodId !== 0) {
+          matchedRecord = historyItems.find(h => Number(h.time_period_id) === Number(selectedPeriodId))
+        }
+        if (!matchedRecord && selectedSubjectId) {
+          matchedRecord = historyItems.find(h => Number(h.class_section_subject_id) === Number(selectedSubjectId))
+        }
       }
 
       if (matchedRecord && matchedRecord.records && matchedRecord.records.length > 0) {
@@ -458,27 +463,56 @@ export default function Attendance() {
   const saveEditingRow = async (studentId: number) => {
     if (!isSubjectTeacherForSelected) return
 
-    if (currentHeaderId) {
-      try {
+    setSavingAttendance(true)
+    try {
+      if (currentHeaderId) {
         await updateStudentAttendanceStatus({
           student_id: studentId,
           attendance_id: currentHeaderId,
           status: editRowStatus === 'Present',
           remarks: editRowRemarks
         })
-        setStatusMessage({ type: 'success', text: 'Student status updated successfully' })
-      } catch (err: any) {
-        console.warn('Single status update failed, saving full header record:', err)
-      }
-    }
+        setStatusMessage({ type: 'success', text: 'Student status updated successfully!' })
+      } else {
+        // If no attendance header exists yet, create the full attendance record with this student updated
+        const recordsPayload = allStudentsList.map(s => {
+          const isTarget = s.student_id === studentId
+          const finalStatus = isTarget ? editRowStatus : (s.status === 'Absent' ? 'Absent' : 'Present')
+          const finalRemarks = isTarget ? editRowRemarks : (s.remarks || '')
+          return {
+            student_id: s.student_id,
+            status: finalStatus === 'Present',
+            remarks: finalRemarks
+          }
+        })
 
-    setAllStudentsList(prev => prev.map(s => {
-      if (s.student_id === studentId) {
-        return { ...s, status: editRowStatus, remarks: editRowRemarks }
+        const newRes = await createAttendance({
+          date: selectedDate,
+          school_class_id: Number(selectedClassId),
+          time_period_id: Number(selectedPeriodId),
+          class_section_subject_id: selectedSubjectId ? Number(selectedSubjectId) : undefined,
+          records: recordsPayload
+        })
+
+        if (newRes && (newRes.id || newRes.attendance_id)) {
+          setCurrentHeaderId(newRes.id || newRes.attendance_id)
+        }
+        setStatusMessage({ type: 'success', text: 'Attendance record created and saved!' })
       }
-      return s
-    }))
-    setEditingStudentId(null)
+
+      setAllStudentsList(prev => prev.map(s => {
+        if (s.student_id === studentId) {
+          return { ...s, status: editRowStatus, remarks: editRowRemarks }
+        }
+        return s
+      }))
+    } catch (err: any) {
+      console.error('Error saving single student attendance:', err)
+      setStatusMessage({ type: 'error', text: err.message || 'Failed to save student attendance' })
+    } finally {
+      setEditingStudentId(null)
+      setSavingAttendance(false)
+    }
   }
 
   const cancelEditingRow = () => {
@@ -516,7 +550,7 @@ export default function Attendance() {
 
     try {
       if (currentHeaderId) {
-        // If header ID exists, call update endpoint PUT /api/v1/teacher/console/attendance/id/{id}
+        // If header ID exists, call update endpoint
         await updateAttendance(currentHeaderId, { records: recordsPayload })
       } else {
         // Otherwise, call record endpoint POST /api/v1/teacher/console/attendance/new
@@ -532,12 +566,12 @@ export default function Attendance() {
             setCurrentHeaderId(newRes.id || newRes.attendance_id)
           }
         } catch (createErr: any) {
-          // If creation failed because attendance already exists, fetch history to obtain header ID and update
-          if (createErr.message && createErr.message.toLowerCase().includes('already recorded')) {
+          const errMsg = createErr.message || ''
+          // Handle 'already recorded' scenario by looking up history item
+          if (errMsg.toLowerCase().includes('already recorded')) {
             const history = await getAttendanceHistory(selectedClassId, selectedDate)
             if (history && history.length > 0) {
               const matched = history.find(h => Number(h.time_period_id) === Number(selectedPeriodId))
-
               if (matched && matched.id) {
                 setCurrentHeaderId(matched.id)
                 await updateAttendance(matched.id, { records: recordsPayload })
@@ -613,26 +647,6 @@ export default function Attendance() {
 
   return (
     <div className="manage-attendance-container">
-      {/* STATUS TOAST / ALERT MESSAGE */}
-      {statusMessage && (
-        <div style={{
-          padding: '12px 18px',
-          borderRadius: '8px',
-          marginBottom: '16px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '10px',
-          fontSize: '13.5px',
-          fontWeight: 600,
-          background: statusMessage.type === 'success' ? '#dcfce7' : '#fee2e2',
-          color: statusMessage.type === 'success' ? '#15803d' : '#b91c1c',
-          border: `1px solid ${statusMessage.type === 'success' ? '#bbf7d0' : '#fca5a5'}`
-        }}>
-          {statusMessage.type === 'success' ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}
-          <span>{statusMessage.text}</span>
-        </div>
-      )}
-
       {/* 1. TOP KPI METRIC CARDS */}
       {activeTab === 'overview' ? (
         <div className="attendance-stats-cards" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px', marginBottom: '20px' }}>
@@ -1155,6 +1169,27 @@ export default function Attendance() {
               )}
             </div>
           </div>
+
+          {/* STATUS TOAST / ALERT MESSAGE (Placed directly below buttons row & above student table) */}
+          {statusMessage && (
+            <div style={{
+              padding: '12px 18px',
+              borderRadius: '8px',
+              marginTop: '12px',
+              marginBottom: '16px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              fontSize: '13.5px',
+              fontWeight: 600,
+              background: statusMessage.type === 'success' ? '#dcfce7' : '#fee2e2',
+              color: statusMessage.type === 'success' ? '#15803d' : '#b91c1c',
+              border: `1px solid ${statusMessage.type === 'success' ? '#bbf7d0' : '#fca5a5'}`
+            }}>
+              {statusMessage.type === 'success' ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}
+              <span>{statusMessage.text}</span>
+            </div>
+          )}
 
           {/* NO PERIOD SCHEDULED WARNING BANNER (Placed below Search Controls & Period Dropdown) */}
           {periodList.length === 0 && selectedClassId && selectedClassId !== 'All' && selectedSubjectId ? (

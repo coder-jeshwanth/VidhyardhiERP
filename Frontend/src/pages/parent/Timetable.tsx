@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Clock, User, ChevronRight, BookOpen, AlertCircle } from 'lucide-react'
+import { Clock, User, ChevronRight, BookOpen, AlertCircle, X } from 'lucide-react'
 import '../styles/Timetable.css'
 import { getParentTimetable } from '../../utils/timetable'
 
@@ -85,6 +85,7 @@ export default function ParentTimetable() {
   const [timetableData, setTimetableData] = useState<ApiTimetableData | null>(null)
   const [loading, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
+  const [showTeachersModal, setShowTeachersModal] = useState<boolean>(false)
 
   // Load active student
   const activeStudentStr = localStorage.getItem('activeStudent')
@@ -159,9 +160,13 @@ export default function ParentTimetable() {
     if (selectedDailyDay === 'Sunday') {
       return {
         todayClasses: 0,
+        totalPeriods: 0,
         subjectsToday: [],
+        teachersToday: [],
+        teacherDisplay: 'Sunday Holiday',
         firstClass: 'No Classes',
-        statusText: 'Sunday Holiday'
+        statusText: 'Sunday Holiday',
+        scheduledSlots: []
       }
     }
 
@@ -223,16 +228,35 @@ export default function ParentTimetable() {
           </div>
         </div>
 
-        {/* KPI Card 2: Class Teacher / Teachers Scheduled Today */}
-        <div className="asgn-kpi-card">
+        {/* KPI Card 2: Teachers List (Display 2-3 teachers + '...' click to open modal) */}
+        <div 
+          className="asgn-kpi-card" 
+          onClick={() => setShowTeachersModal(true)}
+          style={{ cursor: 'pointer', transition: 'all 0.2s ease', position: 'relative' }}
+          title="Click to view all teachers scheduled for today"
+        >
           <div className="asgn-kpi-icon asgn-kpi-orange">
             <User size={22} />
           </div>
-          <div className="asgn-kpi-info">
-            <span className="asgn-kpi-label">Teachers List</span>
-            <span className="asgn-kpi-value" style={{ fontSize: '16px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '210px' }}>
-              {dynamicMetrics.teacherDisplay}
+          <div className="asgn-kpi-info" style={{ width: '100%', minWidth: 0 }}>
+            <span className="asgn-kpi-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span>Teachers List</span>
+              <span style={{ fontSize: '11px', color: '#5F3568', fontWeight: 700, backgroundColor: '#F3E8FF', padding: '1px 7px', borderRadius: '10px' }}>
+                {dynamicMetrics.teachersToday.length} Teachers
+              </span>
             </span>
+            <div className="asgn-kpi-value" style={{ fontSize: '14.5px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px', color: '#0F172A' }}>
+              <span style={{ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+                {dynamicMetrics.teachersToday.length > 0
+                  ? dynamicMetrics.teachersToday.slice(0, 2).join(', ')
+                  : 'Subject Teachers'}
+              </span>
+              {dynamicMetrics.teachersToday.length > 2 && (
+                <span style={{ backgroundColor: '#FAF5FF', color: '#5F3568', padding: '2px 8px', borderRadius: '6px', border: '1px solid #D8B4FE', fontSize: '13px', fontWeight: 800, flexShrink: 0 }}>
+                  ...
+                </span>
+              )}
+            </div>
           </div>
         </div>
 
@@ -498,6 +522,88 @@ export default function ParentTimetable() {
               })}
             </div>
           )}
+        </div>
+      )}
+
+      {/* ── TEACHERS LIST DETAILED MODAL ── */}
+      {showTeachersModal && (
+        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }} onClick={() => setShowTeachersModal(false)}>
+          <div style={{ backgroundColor: '#FFFFFF', borderRadius: '16px', maxWidth: '540px', width: '100%', border: '1px solid #E2E8F0', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)', overflow: 'hidden' }} onClick={e => e.stopPropagation()}>
+            
+            <div style={{ padding: '20px 24px', backgroundColor: '#FAF5FF', borderBottom: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div style={{ width: '36px', height: '36px', borderRadius: '10px', backgroundColor: '#F3E8FF', color: '#5F3568', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <User size={20} />
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#0F172A' }}>
+                    {selectedDailyDay}'s Faculty Roster
+                  </h3>
+                  <span style={{ fontSize: '12px', color: '#64748B', fontWeight: 600 }}>
+                    Subject teachers taking classes today ({timetableData?.class_name || 'Class'})
+                  </span>
+                </div>
+              </div>
+              <button onClick={() => setShowTeachersModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748B', padding: '4px' }}>
+                <X size={18} />
+              </button>
+            </div>
+
+            <div style={{ padding: '20px 24px', maxHeight: '450px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {dynamicMetrics.scheduledSlots.length === 0 ? (
+                <div style={{ padding: '30px 10px', textAlign: 'center', color: '#94A3B8', fontSize: '13px' }}>
+                  No teachers scheduled for {selectedDailyDay}.
+                </div>
+              ) : (
+                dynamicMetrics.scheduledSlots.map((slot, index) => (
+                  <div 
+                    key={index}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '12px 16px',
+                      borderRadius: '12px',
+                      backgroundColor: '#F8FAFC',
+                      border: '1px solid #E2E8F0',
+                      gap: '12px'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                      <div style={{ width: '32px', height: '32px', borderRadius: '50%', backgroundColor: '#E0E7FF', color: '#4338CA', fontSize: '12px', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        {index + 1}
+                      </div>
+                      <div>
+                        <h4 style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: '#0F172A' }}>
+                          {slot.teacherName}
+                        </h4>
+                        <span style={{ fontSize: '12px', color: '#5F3568', fontWeight: 600 }}>
+                          {slot.subjectName}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                      <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#475569', backgroundColor: '#FFFFFF', padding: '3px 9px', borderRadius: '8px', border: '1px solid #CBD5E1' }}>
+                        {slot.periodName} ({slot.time.split(' - ')[0]})
+                      </span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div style={{ padding: '14px 24px', borderTop: '1px solid #E2E8F0', backgroundColor: '#FAFAFA', display: 'flex', justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                onClick={() => setShowTeachersModal(false)}
+                style={{ padding: '8px 18px', borderRadius: '8px', border: '1px solid #CBD5E1', backgroundColor: '#FFFFFF', color: '#334155', fontWeight: 700, fontSize: '13px', cursor: 'pointer' }}
+              >
+                Close Roster
+              </button>
+            </div>
+
+          </div>
         </div>
       )}
     </div>

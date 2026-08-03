@@ -1370,7 +1370,7 @@ public class ParentService {
                 String timeSlotStr = "N/A";
 
                 if (mta.getFromTimestamp() != null && mta.getToTimestamp() != null) {
-                    LocalDate examLocalDate = Instant.ofEpochMilli(mta.getFromTimestamp()).atZone(ZoneId.systemDefault()).toLocalDate();
+                    LocalDate examLocalDate = Instant.ofEpochMilli(mta.getFromTimestamp()).atZone(java.time.ZoneOffset.UTC).toLocalDate();
                     examDateStr = examLocalDate.format(dateFormatter);
                     dayStr = examLocalDate.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.ENGLISH);
 
@@ -1379,8 +1379,8 @@ public class ParentService {
                     long mins = (durationMs % (3600 * 1000)) / (60 * 1000);
                     durationStr = hours > 0 ? (hours + " Hr" + (hours == 1 ? "" : "s") + (mins > 0 ? " " + mins + " Mins" : "")) : (mins + " Mins");
 
-                    LocalTime startTime = Instant.ofEpochMilli(mta.getFromTimestamp()).atZone(ZoneId.systemDefault()).toLocalTime();
-                    LocalTime endTime = Instant.ofEpochMilli(mta.getToTimestamp()).atZone(ZoneId.systemDefault()).toLocalTime();
+                    LocalTime startTime = Instant.ofEpochMilli(mta.getFromTimestamp()).atZone(java.time.ZoneOffset.UTC).toLocalTime();
+                    LocalTime endTime = Instant.ofEpochMilli(mta.getToTimestamp()).atZone(java.time.ZoneOffset.UTC).toLocalTime();
                     timeSlotStr = startTime.format(timeFormatter) + " - " + endTime.format(timeFormatter);
                 }
 

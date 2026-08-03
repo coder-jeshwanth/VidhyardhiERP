@@ -1,16 +1,26 @@
 package com.vidhyardhi.backend.controller;
 
-import com.vidhyardhi.backend.dto.ApiResponse;
-import com.vidhyardhi.backend.dto.AssignmentSubmissionRequest;
-import com.vidhyardhi.backend.service.ParentService;
-import com.vidhyardhi.backend.service.S3Service;
-import com.vidhyardhi.backend.entity.StudentAssignment;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.ResponseEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.web.bind.annotation.*;
-import org.springframework.web.multipart.MultipartFile;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.vidhyardhi.backend.dto.ApiResponse;
+import com.vidhyardhi.backend.dto.AssignmentSubmissionRequest;
+import com.vidhyardhi.backend.dto.ComplaintMultipartRequest;
+import com.vidhyardhi.backend.entity.StudentAssignment;
+import com.vidhyardhi.backend.service.ComplaintService;
+import com.vidhyardhi.backend.service.FeedbackService;
+import com.vidhyardhi.backend.service.ParentService;
+import com.vidhyardhi.backend.service.S3Service;
 
 @RestController
 @RequestMapping("/api/v1/parent")
@@ -21,6 +31,12 @@ public class ParentController {
 
     @Autowired
     private S3Service s3Service;
+
+      @Autowired
+    private ComplaintService complaintService;
+
+      @Autowired
+    private FeedbackService feedbackService;
 
     @GetMapping("/timetable")
     public ResponseEntity<ApiResponse> getStudentTimetable(
@@ -157,4 +173,41 @@ public class ParentController {
         ApiResponse response = parentService.getStudentAssessmentSchedule(authHeader, studentId);
         return ResponseEntity.status(response.getStatusCode()).body(response);
     }
+
+    // -------------------- COMPLAINT ENDPOINTS ----------------------------------------------------
+    
+    @PostMapping(value = {"/complaints"}, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse> createComplaintMultipart(
+            @RequestHeader("Authorization") String authHeader,
+            @ModelAttribute ComplaintMultipartRequest request) {
+
+        ApiResponse response = complaintService.createComplaint(authHeader, request, request.getImage1(), request.getImage2());
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
+    @GetMapping(value = {"/complaints"})
+    public ResponseEntity<ApiResponse> getParentComplaints(
+            @RequestHeader("Authorization") String authHeader,
+            @RequestParam(value = "studentId", required = false) Long studentId) {
+        ApiResponse response = complaintService.getParentComplaints(authHeader, studentId);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
+    // --- FEEDBACK ENDPOINTS ---
+    @PostMapping("/feedback")
+    public ResponseEntity<ApiResponse> createFeedback(
+            @RequestHeader("Authorization") String authHeader,
+            @RequestBody com.vidhyardhi.backend.dto.FeedbackRequest request) {
+        ApiResponse response = feedbackService.createFeedback(authHeader, request);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
+
+    @GetMapping("/feedback")
+    public ResponseEntity<ApiResponse> getParentFeedback(
+            @RequestHeader("Authorization") String authHeader,
+            @RequestParam(value = "studentId", required = false) Long studentId) {
+        ApiResponse response = feedbackService.getParentFeedback(authHeader, studentId);
+        return ResponseEntity.status(response.getStatusCode()).body(response);
+    }
 }
+

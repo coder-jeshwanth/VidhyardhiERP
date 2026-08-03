@@ -20,12 +20,6 @@ public class ComplaintRequest {
     @JsonProperty("student_id")
     private Long studentId;
 
-    @JsonProperty("image1_url")
-    private String image1Url;
-
-    @JsonProperty("image2_url")
-    private String image2Url;
-
     public String getCategory() { return category; }
     public void setCategory(String category) { this.category = category; }
 
@@ -38,12 +32,4 @@ public class ComplaintRequest {
     public Long getStudentId() { return studentId; }
     public void setStudentId(Long studentId) { this.studentId = studentId; }
     public void setStudent_id(Long student_id) { this.studentId = student_id; }
-
-    public String getImage1Url() { return image1Url; }
-    public void setImage1Url(String image1Url) { this.image1Url = image1Url; }
-    public void setImage1_url(String image1_url) { this.image1Url = image1_url; }
-
-    public String getImage2Url() { return image2Url; }
-    public void setImage2Url(String image2Url) { this.image2Url = image2Url; }
-    public void setImage2_url(String image2_url) { this.image2Url = image2_url; }
 }

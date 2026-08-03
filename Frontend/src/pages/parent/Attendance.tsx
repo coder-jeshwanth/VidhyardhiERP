@@ -1,14 +1,19 @@
-import React, { useState, useRef } from 'react'
-import { Calendar, Clock, ChevronLeft, ChevronRight, ChevronDown, X, User, BookOpen, MessageSquare, CheckCircle, BarChart2, } from 'lucide-react'
+import React, { useState, useRef, useEffect } from 'react'
+import { Calendar, Clock, ChevronLeft, ChevronRight, X, User, BookOpen, MessageSquare, CheckCircle, BarChart2, } from 'lucide-react'
 import '../styles/Attendance.css'
+import {
+  getParentAttendanceDay,
+  getParentAttendanceWeek,
+  getParentAttendanceMonth,
+  getParentAttendanceSubjectWise,
+  type ParentAttendanceDayData,
+  type ParentAttendanceWeekData,
+  type ParentAttendanceMonthData,
+  type ParentAttendanceSubjectWiseData
+} from '../../utils/student'
 
 
-interface WeekCellData {
-  subject: string
-  time: string
-  teacher: string
-  status: 'present' | 'absent' | 'not-marked' | 'not-conducted' | 'empty'
-}
+
 
 interface MonthSubject {
   name: string
@@ -368,11 +373,24 @@ export default function ParentAttendance() {
     }
     return '5'
   })
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false)
+
+  // Retrieve active student info
+  const savedStudent = localStorage.getItem('activeStudent')
+  const activeStudent = savedStudent ? JSON.parse(savedStudent) : null
+  const studentId = activeStudent?.id || activeStudent?.studentId || 2
+
+  // Live API States
+  const [dayApiData, setDayApiData] = useState<ParentAttendanceDayData | null>(null)
+  const [weekApiData, setWeekApiData] = useState<ParentAttendanceWeekData | null>(null)
+  const [monthApiData, setMonthApiData] = useState<ParentAttendanceMonthData | null>(null)
+  const [subjectWiseApiData, setSubjectWiseApiData] = useState<ParentAttendanceSubjectWiseData | null>(null)
+  
+  const [loading, setLoading] = useState<boolean>(false)
+  const [error, setError] = useState<string | null>(null)
 
   // Week navigation states
   const [weekStartDate, setWeekStartDate] = useState<Date>(() => {
-    const anchor = new Date('2026-02-11T00:00:00')
+    const anchor = new Date('2026-07-03T00:00:00')
     const day = anchor.getDay()
     const sun = new Date(anchor)
     sun.setDate(anchor.getDate() - day)
@@ -380,12 +398,46 @@ export default function ParentAttendance() {
   })
 
   // Date navigation states
-  const [currentDate, setCurrentDate] = useState(() => {
-    const d = new Date()
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-  })
+  const [currentDate, setCurrentDate] = useState(() => '2026-08-01')
   const [isLoadingDate, setIsLoadingDate] = useState(false)
   const datePickerRef = useRef<HTMLInputElement>(null)
+
+  // Load API Data based on Active Tab
+  const loadData = async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      if (activeTab === 'period') {
+        const data = await getParentAttendanceDay(studentId, currentDate)
+        setDayApiData(data)
+      } else if (activeTab === 'week') {
+        const startStr = `${weekStartDate.getFullYear()}-${String(weekStartDate.getMonth() + 1).padStart(2, '0')}-${String(weekStartDate.getDate()).padStart(2, '0')}`
+        const endDateObj = new Date(weekStartDate)
+        endDateObj.setDate(weekStartDate.getDate() + 5)
+        const endStr = `${endDateObj.getFullYear()}-${String(endDateObj.getMonth() + 1).padStart(2, '0')}-${String(endDateObj.getDate()).padStart(2, '0')}`
+        const data = await getParentAttendanceWeek(studentId, startStr, endStr)
+        setWeekApiData(data)
+      } else if (activeTab === 'month') {
+        const now = new Date()
+        const currentMonthStr = String(now.getMonth() + 1).padStart(2, '0')
+        const currentYearStr = String(now.getFullYear())
+        const data = await getParentAttendanceMonth(studentId, currentMonthStr, currentYearStr)
+        setMonthApiData(data)
+      } else if (activeTab === 'subject') {
+        const data = await getParentAttendanceSubjectWise(studentId)
+        setSubjectWiseApiData(data)
+      }
+    } catch (err: any) {
+      console.error('Error fetching parent attendance API:', err)
+      setError(err.message || 'Failed to load attendance records')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadData()
+  }, [studentId, activeTab, currentDate, weekStartDate])
 
   // Custom calendar dropdown state
 
@@ -498,14 +550,7 @@ export default function ParentAttendance() {
 
 
 
-  const getCardTooltip = (cellData: WeekCellData) => {
-    const fullName = subjectFullNames[cellData.subject] || cellData.subject
-    const activity = cellData.subject === 'SDA' ? 'Workshop' : 'Lecture'
-    const statusFormatted = cellData.status === 'not-marked' ? 'Not Marked' :
-      cellData.status === 'not-conducted' ? 'Not Conducted' :
-        cellData.status.charAt(0).toUpperCase() + cellData.status.slice(1)
-    return `${fullName}\nActivities : ${activity}\nTime : ${cellData.time}\nFaculty : ${cellData.teacher}\nAttendance : ${statusFormatted}`
-  }
+
 
 
 
@@ -517,60 +562,6 @@ export default function ParentAttendance() {
       setIsSendingMessage(false)
       setMessageSentSuccess(true)
     }, 1500)
-  }
-
-  // Dynamic Weekly Schedule Generator
-  const getWeekScheduleDataForDate = (dateStr: string) => {
-    const d = new Date(dateStr + 'T00:00:00')
-    const dayOfWeek = d.getDay()
-
-    if (dayOfWeek === 0) { // Sunday - empty
-      return Array.from({ length: 8 }).map(() => ({
-        subject: '',
-        time: '',
-        teacher: '',
-        status: 'empty' as const
-      }))
-    }
-
-    const dayName = dayNames[dayOfWeek]
-    const standardSchedule = schedules[selectedStandard] || schedules['5']
-    const daySchedule = standardSchedule[dayName] || {}
-
-    const seed = d.getDate() + d.getMonth() * 31 + dayOfWeek
-
-    return periods.map((p, idx) => {
-      if (p.isBreak) {
-        return {
-          subject: '',
-          time: '',
-          teacher: '',
-          status: 'empty' as const
-        }
-      }
-
-      const session = daySchedule[p.id]
-      if (!session) {
-        return {
-          subject: '',
-          time: '',
-          teacher: '',
-          status: 'empty' as const
-        }
-      }
-
-      let status: WeekCellData['status'] = 'present'
-      if ((seed + idx) % 7 === 3) status = 'absent'
-      else if ((seed + idx) % 9 === 0) status = 'not-marked'
-      else if ((seed + idx) % 11 === 0) status = 'not-conducted'
-
-      return {
-        subject: session.subject,
-        time: p.time,
-        teacher: session.teacher,
-        status
-      }
-    })
   }
 
   // Dynamic Week Range and Days (Mon-Sat, Sunday completely omitted)
@@ -602,33 +593,6 @@ export default function ParentAttendance() {
       formattedDate
     }
   })
-
-  const weekScheduleData: Record<string, WeekCellData[]> = {}
-  weekDays.forEach((day) => {
-    weekScheduleData[day.key] = getWeekScheduleDataForDate(day.formattedDate)
-  })
-
-  const renderStatusBadge = (status: WeekCellData['status']) => {
-    switch (status) {
-      case 'present':
-        return <span className="week-status-badge badge-present">P</span>
-      case 'absent':
-        return <span className="week-status-badge badge-absent">A</span>
-      case 'not-marked':
-        return <span className="week-status-badge badge-not-marked">!</span>
-      case 'not-conducted':
-        return (
-          <span className="week-status-badge badge-not-conducted" title="Class Not Conducted">
-            <svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="10"></circle>
-              <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
-            </svg>
-          </span>
-        )
-      default:
-        return null
-    }
-  }
 
   // Overall Statistics
   const overallStats = standardsData[selectedStandard].overall
@@ -716,46 +680,20 @@ export default function ParentAttendance() {
               Subject-wise
             </button>
           </div>
-
-          <div className="tabs-right-controls">
-            <div className="standard-select-container">
-              <button
-                className="standard-select-btn"
-                onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-              >
-                <span>{standardsData[selectedStandard].label} ({standardsData[selectedStandard].academicYear})</span>
-                <ChevronDown size={16} className={`dropdown-chevron ${isDropdownOpen ? 'open' : ''}`} />
-              </button>
-
-              {isDropdownOpen && (
-                <div className="standard-dropdown-menu">
-                  {Object.keys(standardsData).sort((a, b) => Number(b) - Number(a)).map((key) => (
-                    <button
-                      key={key}
-                      className={`dropdown-menu-item ${selectedStandard === key ? 'active' : ''}`}
-                      onClick={() => {
-                        setSelectedStandard(key as any)
-                        localStorage.setItem('selectedStandard', key)
-                        setIsDropdownOpen(false)
-                      }}
-                    >
-                      {standardsData[key].label} ({standardsData[key].academicYear}) {key === '5' ? ' - Current' : ''}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
         </div>
 
         {/* Day-wise View */}
         {activeTab === 'period' && (
           <div className="period-view">
-            {isLoadingDate ? (
+            {loading || isLoadingDate ? (
               <div className="att-loading-shimmer">
                 <div className="att-shimmer-line w-full"></div>
                 <div className="att-shimmer-line w-3-4"></div>
                 <div className="att-shimmer-line w-half"></div>
+              </div>
+            ) : error ? (
+              <div style={{ padding: '40px', textAlign: 'center', color: '#ef4444', fontWeight: 600 }}>
+                {error}
               </div>
             ) : (
               <>
@@ -775,15 +713,15 @@ export default function ParentAttendance() {
                     <div className="attendance-metrics-group">
                       <div className="metrics-badges-row">
                         <div className="day-stat-chip chip-present">
-                          <span className="chip-count">{dayPresentCount}</span>
+                          <span className="chip-count">{dayApiData ? dayApiData.present_count : dayPresentCount}</span>
                           <span className="chip-label">Present</span>
                         </div>
                         <div className="day-stat-chip chip-absent">
-                          <span className="chip-count">{dayAbsentCount}</span>
+                          <span className="chip-count">{dayApiData ? dayApiData.absent_count : dayAbsentCount}</span>
                           <span className="chip-label">Absent</span>
                         </div>
                         <div className="day-stat-chip chip-total">
-                          <span className="chip-count">{dayAttendance.length}</span>
+                          <span className="chip-count">{dayApiData ? dayApiData.total_count : dayAttendance.length}</span>
                           <span className="chip-label">Total</span>
                         </div>
                       </div>
@@ -803,23 +741,105 @@ export default function ParentAttendance() {
                       </tr>
                     </thead>
                     <tbody>
-                      {dayAttendance.length === 0 ? (
-                        <tr><td colSpan={4} style={{ textAlign: 'center', padding: '40px 16px', color: '#9ca3af' }}>No classes on {currentDayName}</td></tr>
-                      ) : (
-                        dayAttendance.map((p) => (
-                          <tr key={p.period}>
-                            <td><span className="period-badge">P{p.period}</span></td>
-                            <td>{p.time}</td>
-                            <td><span className="subject-name" style={{ color: p.color }}>{p.subject}</span></td>
-                            <td>
-                              {p.status === 'present' && <span className="status-badge present">✓ Present</span>}
-                              {p.status === 'absent' && <span className="status-badge absent">✕ Absent</span>}
-                              {p.status === 'not-marked' && <span className="status-badge" style={{ background: '#fef3c7', color: '#d97706' }}>! Not Marked</span>}
-                              {p.status === 'not-conducted' && <span className="status-badge" style={{ background: '#f3f4f6', color: '#6b7280' }}>— Not Conducted</span>}
-                            </td>
-                          </tr>
-                        ))
-                      )}
+                      {(() => {
+                        let records = dayApiData?.records ? [...dayApiData.records] : []
+                        
+                        // Parse period timing string (e.g. "09:15 AM - 09:55 AM") to start minutes for sorting
+                        const parseStartTimeMinutes = (timingStr: string) => {
+                          if (!timingStr) return 0
+                          const startPart = timingStr.split('-')[0]?.trim() || ''
+                          const match = startPart.match(/(\d+):(\d+)\s*(AM|PM)/i)
+                          if (!match) return 0
+                          let hours = parseInt(match[1], 10)
+                          const minutes = parseInt(match[2], 10)
+                          const ampm = match[3].toUpperCase()
+                          if (ampm === 'PM' && hours < 12) hours += 12
+                          if (ampm === 'AM' && hours === 12) hours = 0
+                          return hours * 60 + minutes
+                        }
+
+                        const parseEndTimeMinutes = (timingStr: string) => {
+                          if (!timingStr) return 0
+                          const endPart = timingStr.split('-')[1]?.trim() || ''
+                          const match = endPart.match(/(\d+):(\d+)\s*(AM|PM)/i)
+                          if (!match) return 0
+                          let hours = parseInt(match[1], 10)
+                          const minutes = parseInt(match[2], 10)
+                          const ampm = match[3].toUpperCase()
+                          if (ampm === 'PM' && hours < 12) hours += 12
+                          if (ampm === 'AM' && hours === 12) hours = 0
+                          return hours * 60 + minutes
+                        }
+
+                        // Chronological sorting by start time
+                        records.sort((a, b) => parseStartTimeMinutes(a.timing) - parseStartTimeMinutes(b.timing))
+
+                        const now = new Date()
+                        const currentMinutes = now.getHours() * 60 + now.getMinutes()
+                        const isDateToday = currentDate === todayStr
+
+                        if (records.length === 0 && dayAttendance.length === 0) {
+                          return <tr><td colSpan={4} style={{ textAlign: 'center', padding: '40px 16px', color: '#9ca3af' }}>No classes on {currentDayName}</td></tr>
+                        }
+
+                        const listToRender = records.length > 0 ? records : dayAttendance.map(p => ({
+                          period_name: `Period ${p.period}`,
+                          timing: p.time,
+                          subject_name: p.subject,
+                          status: p.status === 'present' ? 'Present' : p.status === 'absent' ? 'Absent' : p.status === 'not-marked' ? 'Not Marked' : 'not-conducted'
+                        }))
+
+                        return listToRender.map((rec, idx) => {
+                          const endMins = parseEndTimeMinutes(rec.timing)
+                          const startMins = parseStartTimeMinutes(rec.timing)
+
+                          let computedStatus = rec.status
+                          // Dynamic real-time IST status check according to exact user directives:
+                          // If time is past endMins or prior periods:
+                          // - If backend status is already 'Present' or 'Absent', keep it exactly as marked by teacher.
+                          // - If not marked by teacher, show 'Not Marked'.
+                          // - If upcoming period (currentMinutes < startMins), show 'Not Conducted' (or 'Upcoming').
+                          // - If current ongoing period, show 'Ongoing'.
+                          if (isDateToday) {
+                            const rawLower = (rec.status || '').toLowerCase()
+                            if (rawLower === 'present' || rawLower === 'absent') {
+                              computedStatus = rec.status
+                            } else if (currentMinutes < startMins) {
+                              computedStatus = 'Not Started'
+                            } else if (currentMinutes >= startMins && currentMinutes < endMins) {
+                              computedStatus = 'Ongoing'
+                            } else {
+                              computedStatus = 'Not Marked'
+                            }
+                          } else {
+                            // Historical dates: if not present/absent, show Not Marked
+                            const rawLower = (rec.status || '').toLowerCase()
+                            if (rawLower !== 'present' && rawLower !== 'absent') {
+                              computedStatus = 'Not Marked'
+                            }
+                          }
+
+                          const isPresent = computedStatus.toLowerCase() === 'present'
+                          const isAbsent = computedStatus.toLowerCase() === 'absent'
+                          const isOngoing = computedStatus.toLowerCase() === 'ongoing'
+                          const isNotMarked = computedStatus.toLowerCase().includes('not') && computedStatus.toLowerCase().includes('mark')
+
+                          return (
+                            <tr key={idx}>
+                              <td><span className="period-badge">{rec.period_name}</span></td>
+                              <td>{rec.timing}</td>
+                              <td><span className="subject-name" style={{ color: '#5F3568' }}>{rec.subject_name}</span></td>
+                              <td>
+                                {isPresent && <span className="status-badge present">✓ Present</span>}
+                                {isAbsent && <span className="status-badge absent">✕ Absent</span>}
+                                {isOngoing && <span className="status-badge" style={{ background: '#E0F2FE', color: '#0369A1', fontWeight: 800 }}>⚡ Ongoing</span>}
+                                {isNotMarked && <span className="status-badge" style={{ background: '#fef3c7', color: '#d97706' }}>! Not Marked</span>}
+                                {!isPresent && !isAbsent && !isOngoing && !isNotMarked && <span className="status-badge" style={{ background: '#f3f4f6', color: '#6b7280' }}>— {computedStatus}</span>}
+                              </td>
+                            </tr>
+                          )
+                        })
+                      })()}
                     </tbody>
                   </table>
                 </div>
@@ -828,94 +848,380 @@ export default function ParentAttendance() {
           </div>
         )}
 
+        {/* Week-wise View */}
+        {activeTab === 'week' && (
+          <div className="week-view-container" style={{ padding: '16px', backgroundColor: '#FFFFFF', borderRadius: '16px', border: '1px solid #E2E8F0' }}>
+            
+            {/* Top Toolbar: Date Navigation & Legend */}
+            <div style={{ marginBottom: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+              
+              {/* Date Range Navigation Control */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <button
+                  className="date-nav-btn"
+                  onClick={() => {
+                    const prev = new Date(weekStartDate)
+                    prev.setDate(prev.getDate() - 7)
+                    setWeekStartDate(prev)
+                  }}
+                  style={{ width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <ChevronLeft size={16} />
+                </button>
+
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    backgroundColor: '#FFFFFF',
+                    border: '1px solid #E2E8F0',
+                    borderRadius: '8px',
+                    padding: '4px 10px',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    color: '#0F172A'
+                  }}
+                >
+                  <Calendar size={14} style={{ color: '#5F3568' }} />
+                  <span>{weekRangeStr}</span>
+                </div>
+
+                <button
+                  className="date-nav-btn"
+                  onClick={() => {
+                    const next = new Date(weekStartDate)
+                    next.setDate(next.getDate() + 7)
+                    setWeekStartDate(next)
+                  }}
+                  style={{ width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+
+              {/* Status Legend Pills */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: '#64748B', fontWeight: 600 }}>
+                  <div style={{ width: '14px', height: '14px', borderRadius: '50%', backgroundColor: '#E2E8F0', color: '#64748B', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '8px', fontWeight: 800 }}>🚫</div>
+                  Class Not Conducted
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: '#64748B', fontWeight: 600 }}>
+                  <div style={{ width: '14px', height: '14px', borderRadius: '50%', backgroundColor: '#F59E0B', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '9px', fontWeight: 800 }}>!</div>
+                  Attendance Not Marked
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: '#64748B', fontWeight: 600 }}>
+                  <div style={{ width: '14px', height: '14px', borderRadius: '50%', backgroundColor: '#10B981', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '8px', fontWeight: 800 }}>P</div>
+                  Present
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: '#64748B', fontWeight: 600 }}>
+                  <div style={{ width: '14px', height: '14px', borderRadius: '50%', backgroundColor: '#EF4444', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '8px', fontWeight: 800 }}>A</div>
+                  Absent
+                </div>
+              </div>
+
+            </div>
+
+            {loading ? (
+              <div className="att-loading-shimmer">
+                <div className="att-shimmer-line w-full"></div>
+                <div className="att-shimmer-line w-3-4"></div>
+              </div>
+            ) : (
+              <div style={{ overflowX: 'hidden', border: '1px solid #E2E8F0', borderRadius: '12px' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', backgroundColor: '#FFFFFF', tableLayout: 'fixed' }}>
+                  <thead>
+                    <tr style={{ backgroundColor: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
+                      <th style={{ padding: '10px 8px', textAlign: 'left', fontSize: '11.5px', fontWeight: 800, color: '#0F172A', width: '90px' }}>
+                        DAY / DATE
+                      </th>
+                      {periods.map((periodHeader) => (
+                        <th key={periodHeader.id} style={{ padding: '10px 4px', textAlign: 'center', fontSize: '11.5px', fontWeight: 800, color: '#0F172A', borderLeft: '1px solid #F1F5F9' }}>
+                          {periodHeader.name}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {weekDays.map((dayRow) => (
+                      <tr key={dayRow.key} style={{ borderBottom: '1px solid #E2E8F0' }}>
+                        <td style={{ padding: '10px 8px', fontSize: '12px', fontWeight: 800, color: '#5F3568', backgroundColor: '#FFFFFF', verticalAlign: 'top', width: '90px' }}>
+                          {dayRow.dateNum} {dayRow.dayLabel}
+                        </td>
+
+                        {periods.map((periodCol) => {
+                          if (periodCol.isBreak) {
+                            return (
+                              <td key={periodCol.id} style={{ padding: '4px', borderLeft: '1px solid #F1F5F9', backgroundColor: '#F8FAFC', verticalAlign: 'middle', textAlign: 'center' }}>
+                                <span style={{ fontSize: '9px', fontWeight: 800, color: '#94A3B8', letterSpacing: '0.5px', textTransform: 'uppercase' }}>
+                                  {periodCol.name}
+                                </span>
+                              </td>
+                            )
+                          }
+
+                          let record: { subject_name: string; timing: string; teacher_name?: string; status: string } | null = null
+
+                          if (weekApiData && weekApiData.days) {
+                            const apiDayKey = Object.keys(weekApiData.days).find(k => k.startsWith(dayRow.dateNum) || k.toLowerCase().includes(dayRow.dayLabel.toLowerCase()))
+                            if (apiDayKey && weekApiData.days[apiDayKey]) {
+                              const matched = weekApiData.days[apiDayKey].find(rec =>
+                                rec.period_name.toLowerCase() === periodCol.name.toLowerCase() ||
+                                rec.period_name.toLowerCase() === periodCol.id.toLowerCase() ||
+                                rec.period_name.toLowerCase().includes(periodCol.name.toLowerCase())
+                              )
+                              if (matched) {
+                                record = {
+                                  subject_name: matched.subject_name,
+                                  timing: matched.timing,
+                                  teacher_name: matched.teacher_name,
+                                  status: matched.status
+                                }
+                              }
+                            }
+                          }
+
+                          if (!record || record.subject_name === 'Free Period' || !record.subject_name) {
+                            return (
+                              <td key={periodCol.id} style={{ padding: '4px', borderLeft: '1px solid #F1F5F9', backgroundColor: '#FAF9FC', verticalAlign: 'top' }}>
+                                <div style={{ padding: '6px', borderRadius: '6px', backgroundColor: '#F1F5F9', border: '1px solid #E2E8F0', height: '100%', minHeight: '60px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                  <span style={{ fontSize: '10px', color: '#94A3B8', fontWeight: 600 }}>—</span>
+                                </div>
+                              </td>
+                            )
+                          }
+
+                          const st = record.status.toLowerCase()
+                          const isPresent = st === 'present'
+                          const isAbsent = st === 'absent'
+                          const isNotMarked = st.includes('not') && st.includes('mark')
+                          const isNotConducted = st.includes('conducted') || st === 'not-conducted'
+
+                          const badgeBg = isPresent ? '#10B981' : isAbsent ? '#EF4444' : isNotMarked ? '#F59E0B' : isNotConducted ? '#CBD5E1' : '#CBD5E1'
+                          const badgeIcon = isPresent ? 'P' : isAbsent ? 'A' : isNotMarked ? '!' : '🚫'
+
+                          return (
+                            <td key={periodCol.id} style={{ padding: '3px', borderLeft: '1px solid #F1F5F9', verticalAlign: 'top' }}>
+                              <div
+                                style={{
+                                  padding: '6px 6px',
+                                  borderRadius: '6px',
+                                  backgroundColor: '#F8FAFC',
+                                  border: '1px solid #E2E8F0',
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  justifyContent: 'space-between',
+                                  minHeight: '60px'
+                                }}
+                              >
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '2px' }}>
+                                  <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#0F172A', lineHeight: '1.1', wordBreak: 'break-word' }}>
+                                    {record.subject_name}
+                                  </span>
+                                  <div
+                                    style={{
+                                      width: '14px',
+                                      height: '14px',
+                                      borderRadius: '50%',
+                                      backgroundColor: badgeBg,
+                                      color: '#FFFFFF',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                      fontSize: '8px',
+                                      fontWeight: 800,
+                                      flexShrink: 0
+                                    }}
+                                  >
+                                    {badgeIcon}
+                                  </div>
+                                </div>
+
+                                <div style={{ marginTop: '3px' }}>
+                                  <span style={{ fontSize: '9px', color: '#64748B', fontWeight: 600, display: 'block', whiteSpace: 'nowrap' }}>
+                                    {record.timing}
+                                  </span>
+                                  {record.teacher_name && (
+                                    <span style={{ fontSize: '8.5px', color: '#94A3B8', fontWeight: 700, textTransform: 'uppercase', marginTop: '1px', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                      {record.teacher_name}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </td>
+                          )
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Month-wise View */}
         {activeTab === 'month' && (
           <div className="month-view-container">
-            {/* Grid of Month Cards */}
-            <div className="month-cards-grid-figma">
-              {standardsData[selectedStandard].months.map((month, index) => {
-                const pct = month.percentage
-                const strokeColor = pct >= 85 ? '#22c55e' : pct >= 75 ? '#f97316' : '#ef4444'
-                const circumference = 2 * Math.PI * 50
-                const dashArray = `${(pct / 100) * circumference} ${circumference}`
-                return (
-                <div
-                  key={index}
-                  className="month-attendance-card-figma"
-                >
-                  {/* Card Pill Header */}
-                  <div className="month-card-header-pill" style={{ background: strokeColor }}>
-                    <span>{month.name}</span>
-                  </div>
+            {loading ? (
+              <div className="att-loading-shimmer">
+                <div className="att-shimmer-line w-full"></div>
+                <div className="att-shimmer-line w-3-4"></div>
+              </div>
+            ) : (
+              <div className="month-cards-grid-figma">
+                {/* Academic Year 2026-27 Months (June, July, August 2026) */}
+                {standardsData['5'].months.map((mItem, index) => {
+                  // Check if monthApiData matches current month
+                  const isCurrentMonth = monthApiData && mItem.name.toLowerCase().includes(monthApiData.month_name.toLowerCase())
+                  const pct = isCurrentMonth ? monthApiData.overall_percentage : mItem.percentage
+                  const totalLectures = isCurrentMonth ? monthApiData.total_lectures : mItem.totalLectures
+                  const presentCount = isCurrentMonth ? monthApiData.present_count : mItem.present
+                  const absentCount = isCurrentMonth ? monthApiData.absent_count : mItem.absent
 
-                  {/* Card Columns */}
-                  <div className="month-card-body-columns">
-                    {/* Left Column: Gauge and Overall Stats */}
-                    <div className="month-card-col-left">
-                      <div className="month-circle-container">
-                        <svg className="month-circle-svg" viewBox="0 0 120 120" style={{ transform: 'rotate(-90deg)' }}>
-                          <circle cx="60" cy="60" r="50" fill="none" stroke="#e5e7eb" strokeWidth="10"></circle>
-                          <circle
-                            cx="60"
-                            cy="60"
-                            r="50"
-                            fill="none"
-                            stroke={strokeColor}
-                            strokeWidth="10"
-                            strokeLinecap="round"
-                            strokeDasharray={dashArray}
-                            style={{ transition: 'stroke-dasharray 0.6s ease' }}
-                          ></circle>
-                        </svg>
-                        <div className="month-circle-text">
-                          <span className="month-percentage" style={{ color: strokeColor }}>{month.percentage}%</span>
-                          <span className="month-label">Present</span>
-                        </div>
+                  const strokeColor = pct >= 85 ? '#22c55e' : pct >= 75 ? '#f97316' : '#ef4444'
+                  const circumference = 2 * Math.PI * 50
+                  const dashArray = `${(pct / 100) * circumference} ${circumference}`
+
+                  return (
+                    <div key={index} className="month-attendance-card-figma">
+                      <div className="month-card-header-pill" style={{ background: strokeColor }}>
+                        <span>{mItem.name}</span>
                       </div>
-
-                      <div className="month-card-stat-table">
-                        <div className="month-card-stat-row">
-                          <span className="stat-row-label">Total Lectures</span>
-                          <span className="stat-row-val">{month.totalLectures}</span>
-                        </div>
-                        <div className="month-card-stat-row">
-                          <span className="stat-row-label">Present</span>
-                          <span className="stat-row-val present">{month.present}</span>
-                        </div>
-                        <div className="month-card-stat-row">
-                          <span className="stat-row-label">Absent</span>
-                          <span className="stat-row-val absent">{month.absent}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Right Column: Subjects list */}
-                    <div className="month-card-col-right">
-                      <h4 className="subjects-heading">Subjects ({month.subjects.length})</h4>
-                      <div className="month-subjects-list">
-                        {month.subjects.map((sub, sIdx) => {
-                          const subColor = sub.percentage >= 85 ? '#22c55e' : sub.percentage >= 75 ? '#f97316' : '#ef4444'
-                          return (
-                          <div key={sIdx} className="month-subject-row-item">
-                            <span className="subject-row-name">{sub.name}</span>
-                            <div className="subject-row-right">
-                              <span className="subject-row-pct">{sub.percentage}%</span>
-                              <span className="subject-row-badge" style={{ background: subColor }}>P</span>
+                      <div className="month-card-body-columns">
+                        <div className="month-card-col-left">
+                          <div className="month-circle-container">
+                            <svg className="month-circle-svg" viewBox="0 0 120 120" style={{ transform: 'rotate(-90deg)' }}>
+                              <circle cx="60" cy="60" r="50" fill="none" stroke="#e5e7eb" strokeWidth="10"></circle>
+                              <circle
+                                cx="60"
+                                cy="60"
+                                r="50"
+                                fill="none"
+                                stroke={strokeColor}
+                                strokeWidth="10"
+                                strokeLinecap="round"
+                                strokeDasharray={dashArray}
+                              ></circle>
+                            </svg>
+                            <div className="month-circle-text">
+                              <span className="month-percentage">{pct}%</span>
+                              <span className="month-label">Present</span>
                             </div>
                           </div>
-                        )})}
+
+                          <div className="month-card-stat-table">
+                            <div className="month-card-stat-row">
+                              <span className="stat-row-label">Total Lectures</span>
+                              <span className="stat-row-val">{totalLectures}</span>
+                            </div>
+                            <div className="month-card-stat-row">
+                              <span className="stat-row-label">Present</span>
+                              <span className="stat-row-val present">{presentCount}</span>
+                            </div>
+                            <div className="month-card-stat-row">
+                              <span className="stat-row-label">Absent</span>
+                              <span className="stat-row-val absent">{absentCount}</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="month-card-col-right">
+                          <h4 className="subjects-heading">
+                            Subjects ({isCurrentMonth && monthApiData ? monthApiData.subjects.length : mItem.subjects.length})
+                          </h4>
+                          <div className="month-subjects-list">
+                            {(isCurrentMonth && monthApiData ? monthApiData.subjects : mItem.subjects).map((sub: any, sIdx: number) => (
+                              <div key={sIdx} className="month-subject-row-item">
+                                <span className="subject-row-name">{sub.subject_name || sub.name}</span>
+                                <div className="subject-row-right">
+                                  <span className="subject-row-pct">{sub.overall_percentage ?? sub.percentage ?? 0}%</span>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </div>
-              )})}
-            </div>
+                  )
+                })}
+              </div>
+            )}
           </div>
         )}
 
         {/* Subject-wise View */}
         {activeTab === 'subject' && (() => {
-          // Subject-wise attendance data per standard
+          const palette = ['#a855f7', '#3b82f6', '#22c55e', '#06b6d4', '#f97316', '#eab308']
+
+          if (subjectWiseApiData && subjectWiseApiData.subjects) {
+            return (
+              <div className="subject-wise-view">
+                <div className="subject-wise-header">
+                  <div className="subject-wise-title-block">
+                    <h3 className="subject-wise-title">Subject-wise Attendance</h3>
+                    <p className="subject-wise-subtitle">{subjectWiseApiData.class_name} · Academic Year {subjectWiseApiData.academic_year}</p>
+                  </div>
+                </div>
+
+                <div className="subject-wise-grid">
+                  {subjectWiseApiData.subjects.map((subj, idx) => {
+                    const pct = subj.overall_percentage ?? subj.percentage ?? 0
+                    const color = palette[idx % palette.length]
+                    const circ = 2 * Math.PI * 46
+                    const dash = `${(pct / 100) * circ} ${circ}`
+                    return (
+                      <div key={idx} className="sw-subject-card">
+                        <h4 className="sw-card-title">{subj.subject_name}</h4>
+                        <div className="sw-card-body">
+                          <div className="sw-donut-wrapper">
+                            <svg className="sw-donut-svg" viewBox="0 0 100 100">
+                              <circle cx="50" cy="50" r="46" fill="none" stroke="#e5e7eb" strokeWidth="8"></circle>
+                              <circle
+                                cx="50" cy="50" r="46"
+                                fill="none"
+                                stroke={color}
+                                strokeWidth="8"
+                                strokeLinecap="round"
+                                strokeDasharray={dash}
+                                style={{ transform: 'rotate(-90deg)', transformOrigin: '50% 50%', transition: 'stroke-dasharray 0.6s ease' }}
+                              ></circle>
+                            </svg>
+                            <div className="sw-donut-center">
+                              <span className="sw-donut-pct" style={{ color }}>{pct}%</span>
+                              <span className="sw-donut-label">Present</span>
+                            </div>
+                          </div>
+
+                          <div className="sw-card-right">
+                            <div className="sw-stats-table">
+                              <div className="sw-stat-row">
+                                <span className="sw-stat-label">Total Lectures</span>
+                                <span className="sw-stat-val">{subj.total_lectures}</span>
+                              </div>
+                              <div className="sw-stat-row">
+                                <span className="sw-stat-label">Present</span>
+                                <span className="sw-stat-val present">{subj.present_count}</span>
+                              </div>
+                              <div className="sw-stat-row">
+                                <span className="sw-stat-label">Absent</span>
+                                <span className="sw-stat-val absent">{subj.absent_count}</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )
+          }
+
+          // Subject-wise fallback
           const subjectWiseData: Record<string, Array<{
             name: string
             shortCode: string
@@ -930,197 +1236,13 @@ export default function ParentAttendance() {
                 name: 'Mathematics', shortCode: 'MATH', percentage: 88.5,
                 totalLectures: 152, present: 135, absent: 17,
                 activities: [
-                  { name: 'Lecture', percentage: 91, status: 'good' },
-                  { name: 'Internal Test', percentage: 100, status: 'good' },
-                  { name: 'Workshop', percentage: 75, status: 'warning' }
-                ]
-              },
-              {
-                name: 'English', shortCode: 'ENG', percentage: 92.3,
-                totalLectures: 130, present: 120, absent: 10,
-                activities: [
-                  { name: 'Lecture', percentage: 93, status: 'good' },
-                  { name: 'Internal Test', percentage: 100, status: 'good' },
-                  { name: 'Guest Lecture', percentage: 75, status: 'warning' }
-                ]
-              },
-              {
-                name: 'Science', shortCode: 'SCI', percentage: 80.4,
-                totalLectures: 140, present: 113, absent: 27,
-                activities: [
-                  { name: 'Lecture', percentage: 80, status: 'warning' },
-                  { name: 'Internal Test', percentage: 100, status: 'good' },
-                  { name: 'Lab Session', percentage: 68, status: 'danger' }
-                ]
-              },
-              {
-                name: 'Hindi', shortCode: 'HIN', percentage: 95.1,
-                totalLectures: 115, present: 109, absent: 6,
-                activities: [
-                  { name: 'Lecture', percentage: 96, status: 'good' },
-                  { name: 'Internal Test', percentage: 100, status: 'good' }
-                ]
-              },
-              {
-                name: 'Social Studies', shortCode: 'SST', percentage: 87.2,
-                totalLectures: 120, present: 105, absent: 15,
-                activities: [
-                  { name: 'Lecture', percentage: 88, status: 'good' },
-                  { name: 'Internal Test', percentage: 100, status: 'good' },
-                  { name: 'Project Work', percentage: 80, status: 'warning' }
-                ]
-              }
-            ],
-            '4': [
-              {
-                name: 'Mathematics', shortCode: 'MATH', percentage: 94.5,
-                totalLectures: 180, present: 170, absent: 10,
-                activities: [
-                  { name: 'Lecture', percentage: 95, status: 'good' },
-                  { name: 'Internal Test', percentage: 100, status: 'good' }
-                ]
-              },
-              {
-                name: 'English', shortCode: 'ENG', percentage: 93.2,
-                totalLectures: 160, present: 149, absent: 11,
-                activities: [
-                  { name: 'Lecture', percentage: 94, status: 'good' },
-                  { name: 'Internal Test', percentage: 100, status: 'good' }
-                ]
-              },
-              {
-                name: 'Science', shortCode: 'SCI', percentage: 91.8,
-                totalLectures: 155, present: 142, absent: 13,
-                activities: [
-                  { name: 'Lecture', percentage: 92, status: 'good' },
-                  { name: 'Lab Session', percentage: 100, status: 'good' }
-                ]
-              },
-              {
-                name: 'Hindi', shortCode: 'HIN', percentage: 96.7,
-                totalLectures: 140, present: 135, absent: 5,
-                activities: [
-                  { name: 'Lecture', percentage: 97, status: 'good' },
-                  { name: 'Internal Test', percentage: 100, status: 'good' }
-                ]
-              },
-              {
-                name: 'EVS', shortCode: 'EVS', percentage: 95.0,
-                totalLectures: 130, present: 123, absent: 7,
-                activities: [
-                  { name: 'Lecture', percentage: 95, status: 'good' },
-                  { name: 'Field Trip', percentage: 100, status: 'good' }
-                ]
-              }
-            ],
-            '3': [
-              {
-                name: 'Mathematics', shortCode: 'MATH', percentage: 91.2,
-                totalLectures: 150, present: 137, absent: 13,
-                activities: [
-                  { name: 'Lecture', percentage: 92, status: 'good' },
-                  { name: 'Internal Test', percentage: 100, status: 'good' }
-                ]
-              },
-              {
-                name: 'English', shortCode: 'ENG', percentage: 89.5,
-                totalLectures: 140, present: 125, absent: 15,
-                activities: [
-                  { name: 'Lecture', percentage: 90, status: 'good' },
-                  { name: 'Internal Test', percentage: 100, status: 'good' }
-                ]
-              },
-              {
-                name: 'EVS', shortCode: 'EVS', percentage: 92.0,
-                totalLectures: 130, present: 120, absent: 10,
-                activities: [
-                  { name: 'Lecture', percentage: 93, status: 'good' },
-                  { name: 'Project Work', percentage: 88, status: 'good' }
-                ]
-              },
-              {
-                name: 'Hindi', shortCode: 'HIN', percentage: 93.3,
-                totalLectures: 120, present: 112, absent: 8,
-                activities: [
-                  { name: 'Lecture', percentage: 94, status: 'good' },
-                  { name: 'Internal Test', percentage: 100, status: 'good' }
-                ]
-              }
-            ],
-            '2': [
-              {
-                name: 'Mathematics', shortCode: 'MATH', percentage: 89.2,
-                totalLectures: 130, present: 116, absent: 14,
-                activities: [
-                  { name: 'Lecture', percentage: 90, status: 'good' },
-                  { name: 'Internal Test', percentage: 100, status: 'good' }
-                ]
-              },
-              {
-                name: 'English', shortCode: 'ENG', percentage: 87.5,
-                totalLectures: 120, present: 105, absent: 15,
-                activities: [
-                  { name: 'Lecture', percentage: 88, status: 'good' },
-                  { name: 'Internal Test', percentage: 100, status: 'good' }
-                ]
-              },
-              {
-                name: 'EVS', shortCode: 'EVS', percentage: 88.0,
-                totalLectures: 115, present: 101, absent: 14,
-                activities: [
-                  { name: 'Lecture', percentage: 89, status: 'good' }
-                ]
-              },
-              {
-                name: 'Hindi', shortCode: 'HIN', percentage: 90.1,
-                totalLectures: 110, present: 99, absent: 11,
-                activities: [
                   { name: 'Lecture', percentage: 91, status: 'good' }
-                ]
-              }
-            ],
-            '1': [
-              {
-                name: 'Mathematics', shortCode: 'MATH', percentage: 92.5,
-                totalLectures: 120, present: 111, absent: 9,
-                activities: [
-                  { name: 'Lecture', percentage: 93, status: 'good' },
-                  { name: 'Internal Test', percentage: 100, status: 'good' }
-                ]
-              },
-              {
-                name: 'English', shortCode: 'ENG', percentage: 91.8,
-                totalLectures: 115, present: 106, absent: 9,
-                activities: [
-                  { name: 'Lecture', percentage: 92, status: 'good' },
-                  { name: 'Internal Test', percentage: 100, status: 'good' }
-                ]
-              },
-              {
-                name: 'EVS', shortCode: 'EVS', percentage: 93.0,
-                totalLectures: 110, present: 102, absent: 8,
-                activities: [
-                  { name: 'Lecture', percentage: 94, status: 'good' }
-                ]
-              },
-              {
-                name: 'Hindi', shortCode: 'HIN', percentage: 92.1,
-                totalLectures: 105, present: 97, absent: 8,
-                activities: [
-                  { name: 'Lecture', percentage: 93, status: 'good' }
                 ]
               }
             ]
           }
 
           const subjects = subjectWiseData[selectedStandard] || subjectWiseData['5']
-
-          const getSubjectCircleColor = (pct: number) => {
-            if (pct >= 85) return '#22c55e'
-            if (pct >= 75) return '#f97316'
-            return '#ef4444'
-          }
-
 
           return (
             <div className="subject-wise-view">
@@ -1129,66 +1251,24 @@ export default function ParentAttendance() {
                   <h3 className="subject-wise-title">Subject-wise Attendance</h3>
                   <p className="subject-wise-subtitle">{standardsData[selectedStandard].label} · Academic Year {standardsData[selectedStandard].academicYear}</p>
                 </div>
-                <div className="subject-wise-legend">
-                  <span className="sw-legend-item"><span className="sw-legend-dot" style={{ background: '#22c55e' }}></span>≥ 85% Good</span>
-                  <span className="sw-legend-item"><span className="sw-legend-dot" style={{ background: '#f97316' }}></span>75–84% Warning</span>
-                  <span className="sw-legend-item"><span className="sw-legend-dot" style={{ background: '#ef4444' }}></span>&lt; 75% Critical</span>
-                </div>
               </div>
 
               <div className="subject-wise-grid">
-                {subjects.map((subj, idx) => {
-                  const color = getSubjectCircleColor(subj.percentage)
-                  const circ = 2 * Math.PI * 46
-                  const dash = `${(subj.percentage / 100) * circ} ${circ}`
-                  return (
-                    <div key={idx} className="sw-subject-card">
-                      {/* Card title */}
-                      <h4 className="sw-card-title">{subj.name}</h4>
-
-                      {/* Card body: donut + stats only */}
-                      <div className="sw-card-body">
-                        {/* Left: Donut chart */}
-                        <div className="sw-donut-wrapper">
-                          <svg className="sw-donut-svg" viewBox="0 0 100 100">
-                            <circle cx="50" cy="50" r="46" fill="none" stroke="#e5e7eb" strokeWidth="8"></circle>
-                            <circle
-                              cx="50" cy="50" r="46"
-                              fill="none"
-                              stroke={color}
-                              strokeWidth="8"
-                              strokeLinecap="round"
-                              strokeDasharray={dash}
-                              style={{ transform: 'rotate(-90deg)', transformOrigin: '50% 50%', transition: 'stroke-dasharray 0.6s ease' }}
-                            ></circle>
-                          </svg>
-                          <div className="sw-donut-center">
-                            <span className="sw-donut-pct" style={{ color }}>{subj.percentage}%</span>
-                            <span className="sw-donut-label">Present</span>
-                          </div>
-                        </div>
-
-                        {/* Right: Stats only */}
-                        <div className="sw-card-right">
-                          <div className="sw-stats-table">
-                            <div className="sw-stat-row">
-                              <span className="sw-stat-label">Total Lectures</span>
-                              <span className="sw-stat-val">{subj.totalLectures}</span>
-                            </div>
-                            <div className="sw-stat-row">
-                              <span className="sw-stat-label">Present</span>
-                              <span className="sw-stat-val" style={{ color: '#22c55e' }}>{subj.present}</span>
-                            </div>
-                            <div className="sw-stat-row">
-                              <span className="sw-stat-label">Absent</span>
-                              <span className="sw-stat-val" style={{ color: '#ef4444' }}>{subj.absent}</span>
-                            </div>
+                {subjects.map((subj, idx) => (
+                  <div key={idx} className="sw-subject-card">
+                    <h4 className="sw-card-title">{subj.name}</h4>
+                    <div className="sw-card-body">
+                      <div className="sw-card-right">
+                        <div className="sw-stats-table">
+                          <div className="sw-stat-row">
+                            <span className="sw-stat-label">Total Lectures</span>
+                            <span className="sw-stat-val">{subj.totalLectures}</span>
                           </div>
                         </div>
                       </div>
                     </div>
-                  )
-                })}
+                  </div>
+                ))}
               </div>
             </div>
           )
@@ -1264,129 +1344,7 @@ export default function ParentAttendance() {
           </div>
         )}
 
-        {/* Week View */}
-        {activeTab === 'week' && (
-          <div className="week-view">
-            <div className="week-header">
-              <div className="week-nav-section">
-                <button className="week-nav-btn" onClick={() => {
-                  const prev = new Date(weekStartDate)
-                  prev.setDate(weekStartDate.getDate() - 7)
-                  setWeekStartDate(prev)
-                }}><ChevronLeft size={16} /></button>
-                <Calendar size={18} className="week-calendar-icon" />
-                <div className="week-date-range">
-                  <span>{weekRangeStr}</span>
-                </div>
-                <button className="week-nav-btn" onClick={() => {
-                  const next = new Date(weekStartDate)
-                  next.setDate(weekStartDate.getDate() + 7)
-                  setWeekStartDate(next)
-                }}><ChevronRight size={16} /></button>
-                <button className="this-week-btn" onClick={() => {
-                  const anchor = new Date()
-                  const day = anchor.getDay()
-                  const sun = new Date(anchor)
-                  sun.setDate(anchor.getDate() - day)
-                  setWeekStartDate(sun)
-                }}>This Week</button>
-              </div>
 
-              <div className="week-legend">
-                <span className="legend-item">
-                  <span className="legend-icon icon-not-conducted">
-                    <svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="12" cy="12" r="10"></circle>
-                      <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
-                    </svg>
-                  </span>
-                  Class Not Conducted
-                </span>
-                <span className="legend-item">
-                  <span className="legend-icon icon-not-marked">!</span>
-                  Attendance Not Marked
-                </span>
-                <span className="legend-item">
-                  <span className="legend-icon icon-present">P</span>
-                  Present
-                </span>
-                <span className="legend-item">
-                  <span className="legend-icon icon-absent">A</span>
-                  Absent
-                </span>
-              </div>
-            </div>
-
-            <div className="week-schedule-wrapper">
-              <table className="week-schedule">
-                <thead>
-                  <tr>
-                    <th className="corner-header-cell">
-                      <div className="corner-item day-item">
-                        <Calendar size={14} className="corner-icon" />
-                        <span>Day</span>
-                      </div>
-                    </th>
-                    {weekDays.map((day) => (
-                      <th
-                        key={day.key}
-                        className={`day-header-cell ${day.isToday ? 'today-header' : ''}`}
-                      >
-                        <div className="day-header-content">
-                          {day.isToday && <Calendar size={14} className="today-header-icon" />}
-                          <span className="day-header-label">{day.dateNum} {day.dayLabel}</span>
-                        </div>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {periods.map((period, periodIdx) => (
-                    <tr key={period.id || periodIdx}>
-                      <td className="period-row-header">
-                        <span className="period-label">{period.isBreak ? period.name : `Period ${period.name.split(' ')[1]}`}</span>
-                      </td>
-                      {period.isBreak ? (
-                        <td colSpan={weekDays.length} className="schedule-cell cell-empty" style={{ textAlign: 'center', background: '#f8fafc', verticalAlign: 'middle', padding: '12px' }}>
-                          <span style={{ fontSize: '12px', fontWeight: 700, color: '#94a3b8', letterSpacing: '2px', textTransform: 'uppercase' }}>
-                            {period.name}
-                          </span>
-                        </td>
-                      ) : (
-                        weekDays.map((day) => {
-                          const cellData = weekScheduleData[day.key]?.[periodIdx]
-                          const isEmpty = !cellData || cellData.status === 'empty'
-                          const isNotConducted = cellData?.status === 'not-conducted'
-
-                          return (
-                            <td
-                              key={day.key}
-                              className={`schedule-cell ${isEmpty ? 'cell-empty' : ''} ${isNotConducted ? 'cell-not-conducted' : ''}`}
-                            >
-                              {!isEmpty && (
-                                <div
-                                  className="class-card"
-                                  title={getCardTooltip(cellData)}
-                                >
-                                  <div className="class-subject">{cellData.subject}</div>
-                                  <div className="class-time">{cellData.time}</div>
-                                  <div className="class-teacher">{cellData.teacher}</div>
-                                  <div className="class-status-container">
-                                    {renderStatusBadge(cellData.status)}
-                                  </div>
-                                </div>
-                              )}
-                            </td>
-                          )
-                        })
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
       </div>
 
       {selectedMonthModal && (() => {

@@ -14,7 +14,9 @@ import {
   ChevronDown,
   Bell,
   X,
-  PartyPopper
+  PartyPopper,
+  ShieldAlert,
+  MessageCircle
 } from 'lucide-react'
 import { logoutApi, getUserName } from '../utils/apiService'
 import '../styles/ParentLayout.css'
@@ -153,6 +155,8 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
     { label: 'View Time Table', path: '/parent/timetable', icon: CalendarDays },
     { label: 'Assessment', path: '/parent/assessment', icon: FileEdit },
     { label: 'Assignments', path: '/parent/assignments', icon: ClipboardList },
+    { label: 'Raise a Complaint', path: '/parent/raise-complaint', icon: ShieldAlert },
+    { label: 'Feedback', path: '/parent/feedback', icon: MessageCircle },
     { label: 'Leave Request', path: '/parent/leave-request', icon: CalendarRange, hidden: true },
     { label: 'Help & Queries', path: '/parent/help-queries', icon: HelpCircle, hidden: true },
     { label: 'Events', path: '/parent/events', icon: PartyPopper, hidden: true },

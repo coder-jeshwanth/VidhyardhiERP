@@ -15,6 +15,8 @@ import ManageAssignments from './admin/ManageAssignments'
 import ManageLeave from './admin/ManageLeave'
 import ManageEvents from './admin/ManageEvents'
 import ManageQueries from './admin/ManageQueries'
+import ManageComplaints from './admin/ManageComplaints'
+import ManageFeedback from './admin/ManageFeedback'
 
 
 
@@ -69,6 +71,14 @@ export default function AdminSide() {
     {
       path: 'assignments',
       element: <AdminLayout username={username}><ManageAssignments /></AdminLayout>
+    },
+    {
+      path: 'complaints',
+      element: <AdminLayout username={username}><ManageComplaints /></AdminLayout>
+    },
+    {
+      path: 'feedback',
+      element: <AdminLayout username={username}><ManageFeedback /></AdminLayout>
     },
     {
       path: 'leave-approvals',

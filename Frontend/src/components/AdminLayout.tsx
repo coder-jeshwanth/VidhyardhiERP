@@ -19,7 +19,9 @@ import {
   ShieldCheck,
   Mail,
   BadgeCheck,
-  GraduationCap
+  GraduationCap,
+  ShieldAlert,
+  MessageCircle
 } from 'lucide-react'
 
 import { logoutApi, getUserName, getAdminProfile } from '../utils/apiService'
@@ -64,6 +66,8 @@ export default function AdminLayout({ children, username }: AdminLayoutProps) {
     { label: 'Assessments', path: '/admin/assessments', icon: FileEdit },
     { label: 'Marks', path: '/admin/marks', icon: PenLine },
     { label: 'Assignments', path: '/admin/assignments', icon: ClipboardCheck },
+    { label: 'Manage Complaints', path: '/admin/complaints', icon: ShieldAlert },
+    { label: 'Manage Feedback', path: '/admin/feedback', icon: MessageCircle },
   ]
 
   const handleLogout = async () => {

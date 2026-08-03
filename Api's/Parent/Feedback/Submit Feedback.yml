@@ -1,0 +1,28 @@
+info:
+  name: Submit Feedback
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: http://localhost:8081/api/v1/parent/feedback
+  body:
+    type: json
+    data: |-
+      {
+        "category": "Teaching & Faculty Appreciation",
+        "subject": "Excellent Progress in Mathematics Interactive Sessions",
+        "message": "We appreciate the innovative teaching methods used in 1st Standard Mathematics. The visual activities have really boosted student engagement!",
+        "rating": 5,
+        "student_id": 1,
+        "target_recipient": "Mathematics Department / Class Teacher"
+      }
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJtYXJ5LnNtaXRoQGV4YW1wbGUuY29tIiwicm9sZSI6IlBhcmVudCIsImlhdCI6MTc4NTU4NzQxOCwiZXhwIjoyMTAwOTQ3NDE4fQ.kiE7Kk1OSz4X4GOPLxl6ohojJbpY5z4qAhttYGeHHW7kVn23_UeB-gtv8BelF0YBswpNvQUCkG6YbDHQvui7XQ
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

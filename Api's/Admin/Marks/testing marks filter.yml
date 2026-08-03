@@ -5,21 +5,23 @@ info:
 
 http:
   method: GET
-  url: /api/v1/admin/marks/fetch-students?academicYearId=7&classId=11&subjectId=4&assessmentId=1
+  url: http://localhost:8081/api/v1/admin/marks/fetch-students?academicYearId=5&classId=1&subjectId=1&assessmentId=1
   params:
     - name: academicYearId
-      value: "7"
+      value: "5"
       type: query
     - name: classId
-      value: "11"
+      value: "1"
       type: query
     - name: subjectId
-      value: "4"
+      value: "1"
       type: query
     - name: assessmentId
       value: "1"
       type: query
-  auth: inherit
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJhbm5hbWFsYWplc2h3YW50aEBnbWFpbC5jb20iLCJyb2xlIjoiQWRtaW4iLCJpYXQiOjE3ODU1NTc4MDEsImV4cCI6MjEwMDkxNzgwMX0.KRJCA1zx0qTeV0D3KM2yIdBb5sEZW4Yg2Fsq97JaQONGjMY2oNq0w-PkcOYaEEheiSrEU-VRX3F2h9qU7jByPQ
 
 settings:
   encodeUrl: true

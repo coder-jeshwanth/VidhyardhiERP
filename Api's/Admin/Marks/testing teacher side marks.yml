@@ -5,21 +5,23 @@ info:
 
 http:
   method: GET
-  url: /api/v1/teacher/console/marks?academicYearId=7&classId=11&subjectId=4&assessmentId=1
+  url: http://localhost:8081/api/v1/teacher/console/marks?academicYearId=5&classId=1&subjectId=1&assessmentId=1
   params:
     - name: academicYearId
-      value: "7"
+      value: "5"
       type: query
     - name: classId
-      value: "11"
+      value: "1"
       type: query
     - name: subjectId
-      value: "4"
+      value: "1"
       type: query
     - name: assessmentId
       value: "1"
       type: query
-  auth: inherit
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJlZHdhcmRAZ21haWwuY29tIiwicm9sZSI6IlRlYWNoZXIiLCJpYXQiOjE3ODU1NTc5NjksImV4cCI6MjEwMDkxNzk2OX0.dBumkrCbmtAv9pst58QBMDpapekM9EYu28v--t0ZFK116cq2Y76ONLKQT3rQD49rgq2ICzxCCVRl6viAmr6jxA
 
 settings:
   encodeUrl: true

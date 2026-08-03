@@ -319,6 +319,38 @@ export const toggleTeacherAssignmentAccepting = async (id: number | string, isAc
   return updateTeacherAssignment(id, { is_accepting: isAccepting ?? true });
 };
 
+// GET /api/v1/teacher/console/assignments/id/{id}/submissions
+export const getTeacherAssignmentSubmissions = async (assignmentId: number | string): Promise<StudentSubmissionItem[]> => {
+  const url = `/api/v1/teacher/console/assignments/id/${assignmentId}/submissions`;
+  try {
+    const response = await authenticatedFetch(url);
+    if (response.ok) {
+      const json = await response.json();
+      const payload = json.data || json;
+      const rawList = Array.isArray(payload) ? payload : (payload.submissions || payload.students || payload.rows || []);
+      if (Array.isArray(rawList)) {
+        return rawList.map((s: any, idx: number) => {
+          const rawStatus = (s.status || s.submission_status || (s.submitted_date || s.submittedDate ? 'Submitted' : 'Pending'));
+          const isSub = String(rawStatus).toLowerCase().includes('subm') || String(rawStatus).toLowerCase() === 'true';
+          
+          return {
+            id: Number(s.id || s.student_id || s.studentId || idx + 1),
+            rollNo: String(s.roll_no || s.rollNo || s.roll_number || s.rollNumber || `STD-${100 + idx}`),
+            studentName: String(s.student_name || s.studentName || s.name || 'Student'),
+            submittedDate: s.submitted_date || s.submittedDate || s.created_at || (isSub ? 'Submitted' : null),
+            status: isSub ? 'Submitted' : 'Pending',
+            fileUrl: s.file_url || s.fileUrl || s.attachment_url || s.attachmentUrl || null,
+            fileName: s.file_name || s.fileName || s.attachment_name || s.attachmentName || (isSub ? 'Homework_Submission.pdf' : null)
+          };
+        });
+      }
+    }
+  } catch (err) {
+    console.warn(`Failed to fetch submissions for assignment ${assignmentId}:`, err);
+  }
+  return [];
+};
+
 // Aliases for compatibility
 export const getAssignments = getAdminAssignments;
 export const createAssignment = createAdminAssignment;

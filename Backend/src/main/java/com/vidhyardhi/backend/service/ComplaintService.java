@@ -261,8 +261,6 @@ public class ComplaintService {
         dto.setSubject(complaint.getSubject());
         dto.setDescription(complaint.getDescription());
         dto.setStatus(complaint.getStatus());
-        dto.setImage1Url(complaint.getImage1Url());
-        dto.setImage2Url(complaint.getImage2Url());
         dto.setAttachmentName(complaint.getAttachmentName());
         dto.setAssignedTo(complaint.getAssignedTo());
         dto.setAdminResponse(complaint.getAdminResponse());

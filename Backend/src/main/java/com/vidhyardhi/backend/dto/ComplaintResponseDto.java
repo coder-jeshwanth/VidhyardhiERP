@@ -29,12 +29,6 @@ public class ComplaintResponseDto {
     @JsonProperty("studentClass")
     private String studentClass;
 
-    @JsonProperty("image1Url")
-    private String image1Url;
-
-    @JsonProperty("image2Url")
-    private String image2Url;
-
     @JsonProperty("attachmentName")
     private String attachmentName;
 
@@ -81,12 +75,6 @@ public class ComplaintResponseDto {
 
     public String getStudentClass() { return studentClass; }
     public void setStudentClass(String studentClass) { this.studentClass = studentClass; }
-
-    public String getImage1Url() { return image1Url; }
-    public void setImage1Url(String image1Url) { this.image1Url = image1Url; }
-
-    public String getImage2Url() { return image2Url; }
-    public void setImage2Url(String image2Url) { this.image2Url = image2Url; }
 
     public String getAttachmentName() { return attachmentName; }
     public void setAttachmentName(String attachmentName) { this.attachmentName = attachmentName; }

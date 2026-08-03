@@ -1,5 +1,6 @@
 import { authenticatedFetch, setUserName } from './apiService';
 import { API_CONFIG } from './apiConfig';
+import { ADMIN_API_CONFIG } from './adminConfig';
 
 export const getUserDetails = async (): Promise<any> => {
   const response = await authenticatedFetch(API_CONFIG.ENDPOINTS.GET_USER);
@@ -99,6 +100,64 @@ export const getAdminDashboardData = async (academicYearId?: number | string): P
   }
   return data;
 };
+
+export const getAllAdminFeedback = async (): Promise<any> => {
+  const endpoint = ADMIN_API_CONFIG.FEEDBACK?.GET_ALL || ADMIN_API_CONFIG.GET_ALL_FEEDBACK || '/api/v1/admin/feedback';
+  const response = await authenticatedFetch(endpoint);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch feedback list');
+  }
+  return data;
+};
+
+export const acknowledgeAdminFeedback = async (id: number | string, payload: any): Promise<any> => {
+  const endpoint = typeof ADMIN_API_CONFIG.FEEDBACK?.ACKNOWLEDGE === 'function'
+    ? ADMIN_API_CONFIG.FEEDBACK.ACKNOWLEDGE(id)
+    : typeof ADMIN_API_CONFIG.ACKNOWLEDGE_FEEDBACK === 'function'
+      ? ADMIN_API_CONFIG.ACKNOWLEDGE_FEEDBACK(id)
+      : `/api/v1/admin/feedback/${id}/acknowledge`;
+  const response = await authenticatedFetch(endpoint, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to acknowledge feedback');
+  }
+  return data;
+};
+
+export const getAllAdminComplaints = async (): Promise<any> => {
+  const endpoint = ADMIN_API_CONFIG.COMPLAINTS?.GET_ALL || ADMIN_API_CONFIG.GET_ALL_COMPLAINTS || '/api/v1/admin/complaints';
+  const response = await authenticatedFetch(endpoint);
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to fetch complaints list');
+  }
+  return data;
+};
+
+export const updateAdminComplaintStatus = async (id: number | string, payload: any): Promise<any> => {
+  const endpoint = typeof ADMIN_API_CONFIG.COMPLAINTS?.UPDATE_STATUS === 'function'
+    ? ADMIN_API_CONFIG.COMPLAINTS.UPDATE_STATUS(id)
+    : typeof ADMIN_API_CONFIG.UPDATE_COMPLAINT_STATUS === 'function'
+      ? ADMIN_API_CONFIG.UPDATE_COMPLAINT_STATUS(id)
+      : `/api/v1/admin/complaints/${id}`;
+  const response = await authenticatedFetch(endpoint, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to update complaint status');
+  }
+  return data;
+};
+
+
 
 
 

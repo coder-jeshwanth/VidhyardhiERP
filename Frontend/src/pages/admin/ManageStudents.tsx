@@ -520,15 +520,23 @@ export default function ManageStudents() {
   }
 
   const toggleSelectStudentForPromote = (key: number | string) => {
-    if (selectedStudentIdsToPromote.includes(key)) {
-      setSelectedStudentIdsToPromote(selectedStudentIdsToPromote.filter(k => k !== key))
-    } else {
-      setSelectedStudentIdsToPromote([...selectedStudentIdsToPromote, key])
-    }
+    setSelectedStudentIdsToPromote(prev => {
+      const exists = prev.some(k => String(k) === String(key))
+      if (exists) {
+        return prev.filter(k => String(k) !== String(key))
+      } else {
+        return [...prev, key]
+      }
+    })
   }
 
   const toggleSelectAllPromoteStudents = () => {
-    if (selectedStudentIdsToPromote.length === filteredStudentsForPromote.length) {
+    if (
+      filteredStudentsForPromote.length > 0 &&
+      filteredStudentsForPromote.every(s =>
+        selectedStudentIdsToPromote.some(k => String(k) === String(s.id || s.roll_no))
+      )
+    ) {
       setSelectedStudentIdsToPromote([])
     } else {
       setSelectedStudentIdsToPromote(filteredStudentsForPromote.map(s => s.id || s.roll_no))
@@ -1474,7 +1482,7 @@ export default function ManageStudents() {
                 {filteredStudentsForPromote.length > 0 ? (
                   filteredStudentsForPromote.map(s => {
                     const studentKey = s.id || s.roll_no
-                    const isSelected = selectedStudentIdsToPromote.includes(studentKey)
+                    const isSelected = selectedStudentIdsToPromote.some(k => String(k) === String(studentKey))
                     return (
                       <div
                         key={studentKey}
@@ -1493,7 +1501,10 @@ export default function ManageStudents() {
                         <input
                           type="checkbox"
                           checked={isSelected}
-                          onChange={() => toggleSelectStudentForPromote(studentKey)}
+                          onChange={(e) => {
+                            e.stopPropagation()
+                            toggleSelectStudentForPromote(studentKey)
+                          }}
                           onClick={e => e.stopPropagation()}
                           style={{ accentColor: '#5F3568', width: '16px', height: '16px' }}
                         />

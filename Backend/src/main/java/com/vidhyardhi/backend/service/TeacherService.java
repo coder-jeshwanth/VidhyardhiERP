@@ -302,16 +302,22 @@ public class TeacherService {
 
         int promotedCount = 0;
         for (Long tId : targetTeacherIds) {
-            Optional<Teacher> existingTeacherOpt = teacherRepository.findByUserIdOrId(tId);
+            Optional<Teacher> existingTeacherOpt = teacherRepository.findById(tId);
+            if (existingTeacherOpt.isEmpty()) {
+                existingTeacherOpt = teacherRepository.findByUserIdOrId(tId);
+            }
+
             if (existingTeacherOpt.isPresent()) {
                 Teacher existingTeacher = existingTeacherOpt.get();
                 User user = existingTeacher.getUser();
 
-                Optional<Teacher> alreadyInToAy = teacherRepository.findByUserIdAndAcademicYearId(user.getId(), toAcademicYear.getId());
-                if (alreadyInToAy.isEmpty()) {
-                    Teacher newTeacher = new Teacher(user, existingTeacher.getIdNo(), toAcademicYear);
-                    teacherRepository.save(newTeacher);
-                    promotedCount++;
+                if (user != null && !Boolean.TRUE.equals(user.getIsDeleted())) {
+                    Optional<Teacher> alreadyInToAy = teacherRepository.findByUserIdAndAcademicYearId(user.getId(), toAcademicYear.getId());
+                    if (alreadyInToAy.isEmpty()) {
+                        Teacher newTeacher = new Teacher(user, existingTeacher.getIdNo(), toAcademicYear);
+                        teacherRepository.save(newTeacher);
+                        promotedCount++;
+                    }
                 }
             }
         }

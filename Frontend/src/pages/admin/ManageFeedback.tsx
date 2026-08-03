@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   MessageCircle,
   Star,
@@ -6,71 +6,41 @@ import {
   Send,
   CheckCircle2,
   ThumbsUp,
-  Award
+  Award,
+  Loader2,
+  AlertCircle,
+  RefreshCw
 } from 'lucide-react'
 import '../../styles/admin/Queries.css'
+import { getAllAdminFeedback, acknowledgeAdminFeedback } from '../../utils/admin'
+import { ADMIN_API_CONFIG } from '../../utils/adminConfig'
 
 export interface AdminFeedbackRecord {
   id: string
-  studentName: string
-  studentClass: string
-  parentName: string
+  feedbackNo?: string
+  studentName?: string
+  studentClass?: string
+  parentName?: string
   category: string
   subject: string
   message: string
   rating: number
-  targetRecipient: string
-  submittedAt: string
-  status: 'Submitted' | 'Acknowledged'
+  targetRecipient?: string
+  submittedAt?: string
+  status: string
   adminAcknowledgement?: string
+  acknowledgement?: string
+  teacherName?: string
+  teacherSubject?: string
+  subjectHandling?: string
 }
 
 export default function ManageFeedback() {
-  const [feedbackList, setFeedbackList] = useState<AdminFeedbackRecord[]>([
-    {
-      id: 'fb_1',
-      studentName: 'Rohan Kumar',
-      studentClass: '1st Standard',
-      parentName: 'Suresh Kumar',
-      category: 'Teaching & Faculty Appreciation',
-      subject: 'Excellent Progress in Mathematics Interactive Sessions',
-      message: 'We appreciate the innovative teaching methods used in 1st Standard Mathematics. The visual activities have really boosted student engagement!',
-      rating: 5,
-      targetRecipient: 'Mathematics Department / Class Teacher',
-      submittedAt: 'Jul 30, 2026 02:30 PM',
-      status: 'Acknowledged',
-      adminAcknowledgement: 'Thank you for your valuable feedback! The teaching team is delighted to hear about your child progress.'
-    },
-    {
-      id: 'fb_2',
-      studentName: 'Priya Nambiar',
-      studentClass: '4th Standard',
-      parentName: 'Ramesh Nambiar',
-      category: 'School Co-Curricular & Sports',
-      subject: 'Suggestion for Swimming & Outdoor Sports Timings',
-      message: 'Great effort on sports day preparations. Suggesting an additional 15-minute hydration break during afternoon outdoor activities.',
-      rating: 4,
-      targetRecipient: 'Sports & Co-Curricular Committee',
-      submittedAt: 'Jul 20, 2026 10:15 AM',
-      status: 'Submitted',
-      adminAcknowledgement: 'Suggestion reviewed by sports coordinator. Additional hydration breaks incorporated into outdoor slots.'
-    },
-    {
-      id: 'fb_3',
-      studentName: 'Karan Patel',
-      studentClass: '2nd Standard',
-      parentName: 'Nitin Patel',
-      category: 'Infrastructure & Environment',
-      subject: 'Library Book Selection Expansion Feedback',
-      message: 'Happy with overall library atmosphere. Requesting addition of more junior science encyclopedia sets.',
-      rating: 4,
-      targetRecipient: 'Academic Coordinator',
-      submittedAt: 'Aug 01, 2026 03:40 PM',
-      status: 'Submitted'
-    }
-  ])
+  const [feedbackList, setFeedbackList] = useState<AdminFeedbackRecord[]>([])
+  const [selectedFeedback, setSelectedFeedback] = useState<AdminFeedbackRecord | null>(null)
+  const [loading, setLoading] = useState<boolean>(true)
+  const [error, setError] = useState<string>('')
 
-  const [selectedFeedback, setSelectedFeedback] = useState<AdminFeedbackRecord | null>(feedbackList[0])
   const [searchQuery, setSearchQuery] = useState<string>('')
   const [statusFilter, setStatusFilter] = useState<string>('All')
 
@@ -78,46 +48,104 @@ export default function ManageFeedback() {
   const [acknowledgementText, setAcknowledgementText] = useState<string>('')
   const [updating, setUpdating] = useState<boolean>(false)
   const [updateMsg, setUpdateMsg] = useState<string>('')
+  const [updateError, setUpdateError] = useState<string>('')
+
+  const fetchFeedback = async () => {
+    setLoading(true)
+    setError('')
+    try {
+      // Endpoint source configured via ADMIN_API_CONFIG.FEEDBACK.GET_ALL
+      const endpoint = ADMIN_API_CONFIG.FEEDBACK?.GET_ALL || ADMIN_API_CONFIG.GET_ALL_FEEDBACK
+      console.log('Fetching all feedbacks using endpoint:', endpoint)
+
+      const res = await getAllAdminFeedback()
+      const list: AdminFeedbackRecord[] = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : [])
+      setFeedbackList(list)
+
+      if (list.length > 0) {
+        setSelectedFeedback(list[0])
+        setAcknowledgementText(list[0].adminAcknowledgement || list[0].acknowledgement || '')
+      } else {
+        setSelectedFeedback(null)
+        setAcknowledgementText('')
+      }
+    } catch (err: any) {
+      console.error('Error fetching feedback:', err)
+      setError(err.message || 'Failed to retrieve feedback list')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchFeedback()
+  }, [])
 
   const handleSelectFeedback = (fb: AdminFeedbackRecord) => {
     setSelectedFeedback(fb)
-    setAcknowledgementText(fb.adminAcknowledgement || '')
+    setAcknowledgementText(fb.adminAcknowledgement || fb.acknowledgement || '')
     setUpdateMsg('')
+    setUpdateError('')
   }
 
-  const handleSaveUpdate = (e: React.FormEvent) => {
+  const handleSaveUpdate = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!selectedFeedback) return
 
     setUpdating(true)
-    setTimeout(() => {
-      const updatedList = feedbackList.map(item => {
-        if (item.id === selectedFeedback.id) {
-          return {
-            ...item,
-            status: 'Acknowledged' as const,
-            adminAcknowledgement: acknowledgementText.trim()
-          }
-        }
-        return item
-      })
+    setUpdateMsg('')
+    setUpdateError('')
 
-      setFeedbackList(updatedList)
-      setSelectedFeedback(prev => prev ? { ...prev, status: 'Acknowledged', adminAcknowledgement: acknowledgementText.trim() } : null)
-      setUpdating(false)
+    try {
+      const payload = {
+        admin_acknowledgement: acknowledgementText.trim(),
+        adminAcknowledgement: acknowledgementText.trim(),
+        status: 'Acknowledged'
+      }
+
+      const res = await acknowledgeAdminFeedback(selectedFeedback.id, payload)
+      const updatedData = res?.data || {
+        ...selectedFeedback,
+        status: 'Acknowledged',
+        adminAcknowledgement: acknowledgementText.trim(),
+        acknowledgement: acknowledgementText.trim()
+      }
+
+      setFeedbackList(prev => prev.map(item => item.id === selectedFeedback.id ? { ...item, ...updatedData } : item))
+      setSelectedFeedback(prev => prev ? { ...prev, ...updatedData } : null)
       setUpdateMsg('School acknowledgement published successfully! Feedback status set to Acknowledged.')
 
       setTimeout(() => setUpdateMsg(''), 4000)
-    }, 500)
+    } catch (err: any) {
+      console.error('Error publishing acknowledgement:', err)
+      setUpdateError(err.message || 'Failed to publish acknowledgement')
+    } finally {
+      setUpdating(false)
+    }
+  }
+
+  const getFilterCount = (st: string) => {
+    if (st === 'All') return feedbackList.length
+    return feedbackList.filter(f => f.status === st).length
   }
 
   // Filtered List
   const filteredFeedback = feedbackList.filter(f => {
     const matchesStatus = statusFilter === 'All' || f.status === statusFilter
     const q = searchQuery.toLowerCase().trim()
-    const matchesSearch = !q || f.subject.toLowerCase().includes(q) || f.parentName.toLowerCase().includes(q) || f.studentName.toLowerCase().includes(q)
+    const matchesSearch = !q ||
+      (f.subject && f.subject.toLowerCase().includes(q)) ||
+      (f.parentName && f.parentName.toLowerCase().includes(q)) ||
+      (f.studentName && f.studentName.toLowerCase().includes(q)) ||
+      (f.feedbackNo && f.feedbackNo.toLowerCase().includes(q)) ||
+      (f.category && f.category.toLowerCase().includes(q))
     return matchesStatus && matchesSearch
   })
+
+  // Dynamic Overall Rating Calculation
+  const overallRating = feedbackList.length > 0
+    ? (feedbackList.reduce((acc, curr) => acc + (curr.rating || 0), 0) / feedbackList.length).toFixed(1)
+    : '5.0'
 
   return (
     <div style={{ padding: '24px', backgroundColor: '#FFFFFF', minHeight: '100vh', fontFamily: "'Inter', sans-serif" }}>
@@ -152,17 +180,54 @@ export default function ManageFeedback() {
           </p>
         </div>
 
-        {/* Quick Satisfaction Card */}
-        <div style={{ display: 'flex', gap: '12px' }}>
+        {/* Quick Satisfaction Card & Refresh */}
+        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+          <button
+            onClick={fetchFeedback}
+            disabled={loading}
+            title="Refresh Feedback List"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              backgroundColor: '#FFFFFF',
+              border: '1px solid #E2E8F0',
+              borderRadius: '12px',
+              padding: '8px 14px',
+              fontSize: '12.5px',
+              fontWeight: 600,
+              color: '#5F3568',
+              cursor: 'pointer'
+            }}
+          >
+            <RefreshCw size={15} className={loading ? 'spin' : ''} />
+            <span>Refresh</span>
+          </button>
+
           <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '10px' }}>
             <Award size={18} style={{ color: '#5F3568' }} />
             <div style={{ display: 'flex', flexDirection: 'column' }}>
               <span style={{ fontSize: '11px', color: '#64748B', fontWeight: 600 }}>Overall Satisfaction</span>
-              <span style={{ fontSize: '13px', fontWeight: 700, color: '#0F172A' }}>⭐ 4.8 / 5.0 Rating</span>
+              <span style={{ fontSize: '13px', fontWeight: 700, color: '#0F172A' }}>⭐ {overallRating} / 5.0 Rating</span>
             </div>
           </div>
         </div>
       </div>
+
+      {error && (
+        <div style={{ padding: '14px 18px', backgroundColor: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: '12px', color: '#991B1B', fontSize: '13px', fontWeight: 600, marginBottom: '20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <AlertCircle size={18} />
+            <span>{error}</span>
+          </div>
+          <button
+            onClick={fetchFeedback}
+            style={{ backgroundColor: '#991B1B', color: '#FFFFFF', border: 'none', borderRadius: '6px', padding: '4px 12px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Main Grid: Feedback List (45%) | Active Detail & Response Pane (55%) */}
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.25fr)', gap: '24px' }}>
@@ -176,24 +241,48 @@ export default function ManageFeedback() {
             </h3>
             
             <div style={{ display: 'flex', gap: '6px' }}>
-              {(['All', 'Submitted', 'Acknowledged'] as const).map(st => (
-                <button
-                  key={st}
-                  onClick={() => setStatusFilter(st)}
-                  style={{
-                    padding: '5px 10px',
-                    borderRadius: '8px',
-                    border: 'none',
-                    fontSize: '11.5px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    backgroundColor: statusFilter === st ? '#5F3568' : '#F1F5F9',
-                    color: statusFilter === st ? '#FFFFFF' : '#64748B'
-                  }}
-                >
-                  {st}
-                </button>
-              ))}
+              {(['All', 'Submitted', 'Acknowledged'] as const).map(st => {
+                const count = getFilterCount(st)
+                const isSelected = statusFilter === st
+
+                return (
+                  <button
+                    key={st}
+                    onClick={() => setStatusFilter(st)}
+                    style={{
+                      padding: '5px 10px',
+                      borderRadius: '8px',
+                      border: 'none',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      backgroundColor: isSelected ? '#5F3568' : '#F1F5F9',
+                      color: isSelected ? '#FFFFFF' : '#64748B',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      transition: 'all 0.15s ease'
+                    }}
+                  >
+                    <span>{st}</span>
+                    <span
+                      style={{
+                        backgroundColor: isSelected ? 'rgba(255, 255, 255, 0.25)' : '#CBD5E1',
+                        color: isSelected ? '#FFFFFF' : '#1E293B',
+                        borderRadius: '10px',
+                        padding: '1px 6px',
+                        fontSize: '10.5px',
+                        fontWeight: 800,
+                        minWidth: '18px',
+                        textAlign: 'center',
+                        lineHeight: '1.3'
+                      }}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                )
+              })}
             </div>
           </div>
 
@@ -202,7 +291,7 @@ export default function ManageFeedback() {
             <Search size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8' }} />
             <input
               type="text"
-              placeholder="Search by student, parent, or message..."
+              placeholder="Search by student, parent, feedback no, or subject..."
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               style={{ width: '100%', padding: '9px 12px 9px 34px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13px', outline: 'none' }}
@@ -211,7 +300,12 @@ export default function ManageFeedback() {
 
           {/* Feedback Scroll List */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '640px', overflowY: 'auto', paddingRight: '4px' }}>
-            {filteredFeedback.length === 0 ? (
+            {loading ? (
+              <div style={{ padding: '60px 20px', textAlign: 'center', color: '#64748B', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
+                <Loader2 size={24} style={{ color: '#5F3568' }} className="spin" />
+                <span style={{ fontSize: '13px', fontWeight: 600 }}>Loading feedback entries...</span>
+              </div>
+            ) : filteredFeedback.length === 0 ? (
               <div style={{ padding: '40px 20px', textAlign: 'center', color: '#94A3B8', fontSize: '13px' }}>
                 No feedback submissions match your filter.
               </div>
@@ -236,12 +330,20 @@ export default function ManageFeedback() {
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '11.5px', fontWeight: 700, padding: '3px 10px', borderRadius: '8px', backgroundColor: '#F3E8FF', color: '#5F3568' }}>
-                        {item.category}
-                      </span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                        {item.feedbackNo && (
+                          <span style={{ fontSize: '10.5px', fontWeight: 800, padding: '2px 6px', borderRadius: '4px', backgroundColor: '#E2E8F0', color: '#334155' }}>
+                            {item.feedbackNo}
+                          </span>
+                        )}
+                        <span style={{ fontSize: '11.5px', fontWeight: 700, padding: '3px 10px', borderRadius: '8px', backgroundColor: '#F3E8FF', color: '#5F3568' }}>
+                          {item.category}
+                        </span>
+                      </div>
+
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', backgroundColor: '#FEF3C7', padding: '2px 8px', borderRadius: '12px', fontSize: '12px', fontWeight: 700, color: '#D97706' }}>
                         <Star size={13} style={{ fill: '#F59E0B', color: '#F59E0B' }} />
-                        <span>{item.rating}.0</span>
+                        <span>{item.rating || 5}.0</span>
                       </div>
                     </div>
 
@@ -250,8 +352,10 @@ export default function ManageFeedback() {
                     </h4>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11.5px', color: '#64748B' }}>
-                      <span>Student: <strong>{item.studentName}</strong> ({item.studentClass})</span>
-                      <span>{item.submittedAt}</span>
+                      <span>
+                        Parent: <strong>{item.parentName || 'N/A'}</strong> {item.studentName ? `(${item.studentName})` : ''}
+                      </span>
+                      <span>{item.submittedAt || ''}</span>
                     </div>
                   </div>
                 )
@@ -269,12 +373,20 @@ export default function ManageFeedback() {
               {/* Header & Meta */}
               <div style={{ paddingBottom: '16px', borderBottom: '1px solid #F1F5F9' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', marginBottom: '8px' }}>
-                  <span style={{ fontSize: '12px', fontWeight: 700, color: '#5F3568', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-                    {selectedFeedback.category}
-                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    {selectedFeedback.feedbackNo && (
+                      <span style={{ fontSize: '11px', fontWeight: 800, padding: '3px 8px', borderRadius: '6px', backgroundColor: '#E2E8F0', color: '#1E293B' }}>
+                        {selectedFeedback.feedbackNo}
+                      </span>
+                    )}
+                    <span style={{ fontSize: '12px', fontWeight: 700, color: '#5F3568', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+                      {selectedFeedback.category}
+                    </span>
+                  </div>
+
                   <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', backgroundColor: '#FEF3C7', padding: '3px 10px', borderRadius: '12px', fontSize: '13px', fontWeight: 700, color: '#D97706' }}>
                     <Star size={14} style={{ fill: '#F59E0B', color: '#F59E0B' }} />
-                    <span>{selectedFeedback.rating}.0 Rating</span>
+                    <span>{selectedFeedback.rating || 5}.0 Rating</span>
                   </div>
                 </div>
 
@@ -286,15 +398,19 @@ export default function ManageFeedback() {
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px', backgroundColor: '#F8FAFC', padding: '12px 16px', borderRadius: '10px', border: '1px solid #E2E8F0', fontSize: '12.5px' }}>
                   <div>
                     <span style={{ color: '#64748B', display: 'block', fontSize: '11px', fontWeight: 600 }}>Parent Name</span>
-                    <strong style={{ color: '#0F172A' }}>{selectedFeedback.parentName}</strong>
+                    <strong style={{ color: '#0F172A' }}>{selectedFeedback.parentName || 'N/A'}</strong>
                   </div>
                   <div>
                     <span style={{ color: '#64748B', display: 'block', fontSize: '11px', fontWeight: 600 }}>Student & Class</span>
-                    <strong style={{ color: '#5F3568' }}>{selectedFeedback.studentName} ({selectedFeedback.studentClass})</strong>
+                    <strong style={{ color: '#5F3568' }}>
+                      {selectedFeedback.studentName || 'N/A'} {selectedFeedback.studentClass ? `(${selectedFeedback.studentClass})` : ''}
+                    </strong>
                   </div>
                   <div>
-                    <span style={{ color: '#64748B', display: 'block', fontSize: '11px', fontWeight: 600 }}>Target Recipient</span>
-                    <strong style={{ color: '#334155' }}>{selectedFeedback.targetRecipient}</strong>
+                    <span style={{ color: '#64748B', display: 'block', fontSize: '11px', fontWeight: 600 }}>Target Recipient / Faculty</span>
+                    <strong style={{ color: '#334155' }}>
+                      {selectedFeedback.targetRecipient || selectedFeedback.teacherName || 'N/A'}
+                    </strong>
                   </div>
                 </div>
               </div>
@@ -309,59 +425,100 @@ export default function ManageFeedback() {
                 </div>
               </div>
 
-              {/* Status Update & School Acknowledgement Form */}
-              <form onSubmit={handleSaveUpdate} style={{ display: 'flex', flexDirection: 'column', gap: '16px', paddingTop: '16px', borderTop: '1px solid #F1F5F9' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <ThumbsUp size={18} style={{ color: '#5F3568' }} />
-                  <h3 style={{ fontSize: '15px', fontWeight: 800, color: '#0F172A', margin: 0 }}>
-                    School Review & Acknowledgement
-                  </h3>
-                </div>
-
-                {updateMsg && (
-                  <div style={{ padding: '10px 14px', backgroundColor: '#DCFCE7', border: '1px solid #86EFAC', borderRadius: '8px', color: '#15803D', fontSize: '12.5px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <CheckCircle2 size={16} />
-                    <span>{updateMsg}</span>
+              {/* Status Update & School Acknowledgement Section */}
+              {selectedFeedback.status === 'Acknowledged' || selectedFeedback.adminAcknowledgement || selectedFeedback.acknowledgement ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', paddingTop: '16px', borderTop: '1px solid #F1F5F9' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <CheckCircle2 size={18} style={{ color: '#16A34A' }} />
+                    <h3 style={{ fontSize: '15px', fontWeight: 800, color: '#0F172A', margin: 0 }}>
+                      School Review & Acknowledgement
+                    </h3>
                   </div>
-                )}
 
-                {/* Acknowledgement Text Area */}
-                <div>
-                  <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
-                    School Acknowledgement / Appreciation Message
-                  </label>
-                  <textarea
-                    rows={4}
-                    placeholder="Enter an appreciation or acknowledgement response to display to the parent..."
-                    value={acknowledgementText}
-                    onChange={e => setAcknowledgementText(e.target.value)}
-                    style={{ width: '100%', padding: '12px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13px', color: '#0F172A', outline: 'none', resize: 'vertical' }}
-                  />
+                  <div style={{ padding: '12px 16px', backgroundColor: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: '10px', color: '#15803D', fontSize: '13px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <CheckCircle2 size={16} />
+                    <span>You have already replied to this feedback.</span>
+                  </div>
+
+                  <div>
+                    <span style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#475569', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+                      Published Acknowledgement Response
+                    </span>
+                    <div style={{ padding: '14px 16px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0', fontSize: '13px', color: '#334155', lineHeight: '1.5', fontWeight: 500 }}>
+                      {selectedFeedback.adminAcknowledgement || selectedFeedback.acknowledgement || acknowledgementText || 'Acknowledgement published.'}
+                    </div>
+                  </div>
                 </div>
+              ) : (
+                <form onSubmit={handleSaveUpdate} style={{ display: 'flex', flexDirection: 'column', gap: '16px', paddingTop: '16px', borderTop: '1px solid #F1F5F9' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <ThumbsUp size={18} style={{ color: '#5F3568' }} />
+                    <h3 style={{ fontSize: '15px', fontWeight: 800, color: '#0F172A', margin: 0 }}>
+                      School Review & Acknowledgement
+                    </h3>
+                  </div>
 
-                <button
-                  type="submit"
-                  disabled={updating}
-                  style={{
-                    padding: '11px 20px',
-                    borderRadius: '10px',
-                    backgroundColor: '#5F3568',
-                    color: '#FFFFFF',
-                    border: 'none',
-                    fontSize: '13.5px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px',
-                    boxShadow: '0 4px 12px rgba(95, 53, 104, 0.2)'
-                  }}
-                >
-                  <Send size={15} />
-                  <span>{updating ? 'Publishing...' : 'Publish School Acknowledgement'}</span>
-                </button>
-              </form>
+                  {updateMsg && (
+                    <div style={{ padding: '10px 14px', backgroundColor: '#DCFCE7', border: '1px solid #86EFAC', borderRadius: '8px', color: '#15803D', fontSize: '12.5px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <CheckCircle2 size={16} />
+                      <span>{updateMsg}</span>
+                    </div>
+                  )}
+
+                  {updateError && (
+                    <div style={{ padding: '10px 14px', backgroundColor: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: '8px', color: '#991B1B', fontSize: '12.5px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <AlertCircle size={16} />
+                      <span>{updateError}</span>
+                    </div>
+                  )}
+
+                  {/* Acknowledgement Text Area */}
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
+                      School Acknowledgement / Appreciation Message
+                    </label>
+                    <textarea
+                      rows={4}
+                      placeholder="Enter an appreciation or acknowledgement response to display to the parent..."
+                      value={acknowledgementText}
+                      onChange={e => setAcknowledgementText(e.target.value)}
+                      style={{ width: '100%', padding: '12px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13px', color: '#0F172A', outline: 'none', resize: 'vertical' }}
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={updating}
+                    style={{
+                      padding: '11px 20px',
+                      borderRadius: '10px',
+                      backgroundColor: '#5F3568',
+                      color: '#FFFFFF',
+                      border: 'none',
+                      fontSize: '13.5px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '8px',
+                      boxShadow: '0 4px 12px rgba(95, 53, 104, 0.2)'
+                    }}
+                  >
+                    {updating ? (
+                      <>
+                        <Loader2 size={15} className="spin" />
+                        <span>Publishing...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Send size={15} />
+                        <span>Publish School Acknowledgement</span>
+                      </>
+                    )}
+                  </button>
+                </form>
+              )}
 
             </div>
           ) : (

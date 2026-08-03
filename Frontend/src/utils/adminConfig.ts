@@ -106,5 +106,21 @@ export const ADMIN_API_CONFIG = {
     UPDATE: (id: number | string) => `/api/v1/attendance/id/${id}`,
     UPDATE_STATUS: "/api/v1/attendance/student-status",
     TIMETABLE_OVERVIEW: (queryString?: string) => `/api/v1/attendance/timetable-overview${queryString ? `?${queryString}` : ''}`,
-  }
+  },
+
+  // Admin Feedback Module
+  FEEDBACK: {
+    GET_ALL: "/api/v1/admin/feedback",
+    ACKNOWLEDGE: (id: number | string) => `/api/v1/admin/feedback/${id}/acknowledge`,
+  },
+  GET_ALL_FEEDBACK: "/api/v1/admin/feedback",
+  ACKNOWLEDGE_FEEDBACK: (id: number | string) => `/api/v1/admin/feedback/${id}/acknowledge`,
+
+  // Admin Complaints Module
+  COMPLAINTS: {
+    GET_ALL: "/api/v1/admin/complaints",
+    UPDATE_STATUS: (id: number | string) => `/api/v1/admin/complaints/${id}`,
+  },
+  GET_ALL_COMPLAINTS: "/api/v1/admin/complaints",
+  UPDATE_COMPLAINT_STATUS: (id: number | string) => `/api/v1/admin/complaints/${id}`,
 };

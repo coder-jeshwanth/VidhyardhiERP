@@ -12,7 +12,6 @@ import {
   Menu,
   User,
   ChevronDown,
-  Bell,
   X,
   PartyPopper,
   ShieldAlert,
@@ -230,54 +229,6 @@ export default function ParentLayout({ children, username }: ParentLayoutProps) 
             </h1>
           </div>
           <div className="navbar-right">
-            {/* Notifications */}
-            <div className="notification-wrapper">
-              <button className="notification-btn" title="Notifications">
-                <Bell size={20} />
-                <span className="notification-badge">3</span>
-              </button>
-
-              <div className="notification-dropdown">
-                <div className="notification-header">
-                  <span className="notification-title">Notifications</span>
-                  <span className="notification-count">3 new</span>
-                </div>
-                <div className="notification-list">
-                  <div className="notification-item unread">
-                    <div className="notification-dot"></div>
-                    <div className="notification-content">
-                      <p className="notification-text">Attendance marked absent for Period 3 today.</p>
-                      <span className="notification-time">10 mins ago</span>
-                    </div>
-                  </div>
-                  <div className="notification-item unread">
-                    <div className="notification-dot"></div>
-                    <div className="notification-content">
-                      <p className="notification-text">FA2 marks have been published. Check Assessments.</p>
-                      <span className="notification-time">2 hours ago</span>
-                    </div>
-                  </div>
-                  <div className="notification-item unread">
-                    <div className="notification-dot"></div>
-                    <div className="notification-content">
-                      <p className="notification-text">Leave request for Apr 10–11 approved.</p>
-                      <span className="notification-time">Yesterday</span>
-                    </div>
-                  </div>
-                  <div className="notification-item">
-                    <div className="notification-dot"></div>
-                    <div className="notification-content">
-                      <p className="notification-text">Parent-Teacher Meeting scheduled on 25 March 2026.</p>
-                      <span className="notification-time">Yesterday</span>
-                    </div>
-                  </div>
-                </div>
-                <div className="notification-footer">
-                  <button className="mark-read-btn">Mark all as read</button>
-                </div>
-              </div>
-            </div>
-
             {/* Children Profiles Selector */}
             <div className="user-profile-wrapper">
               <div className="child-selector-pill">

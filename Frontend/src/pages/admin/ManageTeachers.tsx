@@ -473,15 +473,23 @@ export default function ManageTeachers() {
   }
 
   const toggleSelectTeacherForPromote = (id: string | number) => {
-    if (selectedTeacherIdsToPromote.includes(id)) {
-      setSelectedTeacherIdsToPromote(selectedTeacherIdsToPromote.filter(tId => tId !== id))
-    } else {
-      setSelectedTeacherIdsToPromote([...selectedTeacherIdsToPromote, id])
-    }
+    setSelectedTeacherIdsToPromote(prev => {
+      const exists = prev.some(tId => String(tId) === String(id))
+      if (exists) {
+        return prev.filter(tId => String(tId) !== String(id))
+      } else {
+        return [...prev, id]
+      }
+    })
   }
 
   const toggleSelectAllPromote = () => {
-    if (selectedTeacherIdsToPromote.length === filteredTeachersForPromote.length) {
+    if (
+      filteredTeachersForPromote.length > 0 &&
+      filteredTeachersForPromote.every(t =>
+        selectedTeacherIdsToPromote.some(tId => String(tId) === String(t.id))
+      )
+    ) {
       setSelectedTeacherIdsToPromote([])
     } else {
       setSelectedTeacherIdsToPromote(filteredTeachersForPromote.map(t => t.id))
@@ -1301,7 +1309,12 @@ export default function ManageTeachers() {
                       <th style={{ width: '40px' }}>
                         <input 
                           type="checkbox" 
-                          checked={filteredTeachersForPromote.length > 0 && selectedTeacherIdsToPromote.length === filteredTeachersForPromote.length}
+                          checked={
+                            filteredTeachersForPromote.length > 0 &&
+                            filteredTeachersForPromote.every(t =>
+                              selectedTeacherIdsToPromote.some(tId => String(tId) === String(t.id))
+                            )
+                          }
                           onChange={toggleSelectAllPromote}
                         />
                       </th>
@@ -1313,14 +1326,18 @@ export default function ManageTeachers() {
                   <tbody>
                     {filteredTeachersForPromote.length > 0 ? (
                       filteredTeachersForPromote.map(teacher => {
-                        const isSelected = selectedTeacherIdsToPromote.includes(teacher.id)
+                        const isSelected = selectedTeacherIdsToPromote.some(tId => String(tId) === String(teacher.id))
                         return (
                           <tr key={teacher.id} onClick={() => toggleSelectTeacherForPromote(teacher.id)} style={{ cursor: 'pointer' }}>
-                            <td>
+                            <td onClick={(e) => e.stopPropagation()}>
                               <input 
                                 type="checkbox" 
                                 checked={isSelected}
-                                onChange={() => toggleSelectTeacherForPromote(teacher.id)}
+                                onChange={(e) => {
+                                  e.stopPropagation()
+                                  toggleSelectTeacherForPromote(teacher.id)
+                                }}
+                                onClick={(e) => e.stopPropagation()}
                               />
                             </td>
                             <td><span className="user-name">{teacher.firstName} {teacher.lastName}</span></td>

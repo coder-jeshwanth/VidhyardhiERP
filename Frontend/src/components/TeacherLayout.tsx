@@ -10,7 +10,6 @@ import {
   Menu,
   User,
   ChevronDown,
-  Bell,
   ClipboardCheck,
   X,
   UserCheck,
@@ -134,26 +133,6 @@ export default function TeacherLayout({ children, username }: TeacherLayoutProps
             </h1>
           </div>
           <div className="navbar-right">
-            {/* Notifications */}
-            <div className="notification-wrapper">
-              <button className="notification-btn" title="Notifications">
-                <Bell size={20} />
-                <span className="notification-badge">0</span>
-              </button>
-              
-              <div className="notification-dropdown">
-                <div className="notification-header">
-                  <span className="notification-title">Notifications</span>
-                  <span className="notification-count">0 new</span>
-                </div>
-                <div className="notification-list">
-                  <div className="notification-footer">
-                    <button className="mark-read-btn">Mark all as read</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
             <div className="user-profile-wrapper">
               <div className="user-profile">
                 <div className="user-avatar">{displayName.charAt(0)}</div>

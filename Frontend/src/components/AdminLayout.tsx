@@ -14,7 +14,6 @@ import {
   Menu,
   User,
   ChevronDown,
-  Bell,
   X,
   ShieldCheck,
   Mail,
@@ -146,40 +145,6 @@ export default function AdminLayout({ children, username }: AdminLayoutProps) {
             </h1>
           </div>
           <div className="navbar-right">
-            {/* Notifications */}
-            <div className="notification-wrapper">
-              <button className="notification-btn" title="Notifications">
-                <Bell size={20} />
-                <span className="notification-badge">2</span>
-              </button>
-              
-              <div className="notification-dropdown">
-                <div className="notification-header">
-                  <span className="notification-title">Notifications</span>
-                  <span className="notification-count">2 new</span>
-                </div>
-                <div className="notification-list">
-                  <div className="notification-item unread">
-                    <div className="notification-dot"></div>
-                    <div className="notification-content">
-                      <p className="notification-text">New teacher registration pending approval.</p>
-                      <span className="notification-time">5 mins ago</span>
-                    </div>
-                  </div>
-                  <div className="notification-item unread">
-                    <div className="notification-dot"></div>
-                    <div className="notification-content">
-                      <p className="notification-text">System backup completed successfully.</p>
-                      <span className="notification-time">1 hour ago</span>
-                    </div>
-                  </div>
-                </div>
-                <div className="notification-footer">
-                  <button className="mark-read-btn">Mark all as read</button>
-                </div>
-              </div>
-            </div>
-
             <div className="user-profile-wrapper">
               <div className="user-profile">
                 <div className="user-avatar">{displayName.charAt(0)}</div>

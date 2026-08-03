@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react'
-import { Calendar, Clock, ChevronLeft, ChevronRight, X, User, BookOpen, MessageSquare, CheckCircle, BarChart2, } from 'lucide-react'
+import { Calendar, Clock, ChevronLeft, ChevronRight, X, User, BookOpen, MessageSquare, CheckCircle, BarChart2, Users, UserCheck, UserX } from 'lucide-react'
 import '../styles/Attendance.css'
 import {
   getParentAttendanceDay,
@@ -262,100 +262,100 @@ const periods = [
 const schedules: Record<string, Record<string, Record<string, { subject: string; teacher: string; theme: string } | null>>> = {
   '5': {
     'Monday': {
-      'p1': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
-      'p2': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
-      'p3': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
-      'p4': { subject: 'Social Studies', teacher: 'MR. RAJESH PILLAI', theme: 'theme-social' },
-      'p5': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
-      'p6': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' }
+      'p1': { subject: 'English', teacher: 'Edward Will', theme: 'theme-english' },
+      'p2': { subject: 'Science', teacher: 'Suresh Kumar', theme: 'theme-science' },
+      'p3': { subject: 'Hindi', teacher: 'Kavitha Nair', theme: 'theme-hindi' },
+      'p4': { subject: 'Social Studies', teacher: 'Rajesh Pillai', theme: 'theme-social' },
+      'p5': { subject: 'Mathematics', teacher: 'Priya Sharma', theme: 'theme-math' },
+      'p6': { subject: 'Science', teacher: 'Suresh Kumar', theme: 'theme-science' }
     },
     'Tuesday': {
-      'p1': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
-      'p2': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
-      'p3': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
-      'p4': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
-      'p5': { subject: 'Social Studies', teacher: 'MR. RAJESH PILLAI', theme: 'theme-social' },
-      'p6': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' }
+      'p1': { subject: 'Mathematics', teacher: 'Priya Sharma', theme: 'theme-math' },
+      'p2': { subject: 'English', teacher: 'Edward Will', theme: 'theme-english' },
+      'p3': { subject: 'Science', teacher: 'Suresh Kumar', theme: 'theme-science' },
+      'p4': { subject: 'Hindi', teacher: 'Kavitha Nair', theme: 'theme-hindi' },
+      'p5': { subject: 'Social Studies', teacher: 'Rajesh Pillai', theme: 'theme-social' },
+      'p6': { subject: 'Mathematics', teacher: 'Priya Sharma', theme: 'theme-math' }
     },
     'Wednesday': {
-      'p1': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
-      'p2': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
-      'p3': { subject: 'Social Studies', teacher: 'MR. RAJESH PILLAI', theme: 'theme-social' },
-      'p4': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
-      'p5': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
-      'p6': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' }
+      'p1': { subject: 'Science', teacher: 'Suresh Kumar', theme: 'theme-science' },
+      'p2': { subject: 'Hindi', teacher: 'Kavitha Nair', theme: 'theme-hindi' },
+      'p3': { subject: 'Social Studies', teacher: 'Rajesh Pillai', theme: 'theme-social' },
+      'p4': { subject: 'English', teacher: 'Edward Will', theme: 'theme-english' },
+      'p5': { subject: 'Mathematics', teacher: 'Priya Sharma', theme: 'theme-math' },
+      'p6': { subject: 'Science', teacher: 'Suresh Kumar', theme: 'theme-science' }
     },
     'Thursday': {
-      'p1': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
-      'p2': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
-      'p3': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
-      'p4': { subject: 'Social Studies', teacher: 'MR. RAJESH PILLAI', theme: 'theme-social' },
-      'p5': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
-      'p6': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' }
+      'p1': { subject: 'English', teacher: 'Edward Will', theme: 'theme-english' },
+      'p2': { subject: 'Science', teacher: 'Suresh Kumar', theme: 'theme-science' },
+      'p3': { subject: 'Hindi', teacher: 'Kavitha Nair', theme: 'theme-hindi' },
+      'p4': { subject: 'Social Studies', teacher: 'Rajesh Pillai', theme: 'theme-social' },
+      'p5': { subject: 'Mathematics', teacher: 'Priya Sharma', theme: 'theme-math' },
+      'p6': { subject: 'Science', teacher: 'Suresh Kumar', theme: 'theme-science' }
     },
     'Friday': {
-      'p1': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
-      'p2': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
-      'p3': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
-      'p4': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
-      'p5': { subject: 'Social Studies', teacher: 'MR. RAJESH PILLAI', theme: 'theme-social' },
-      'p6': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' }
+      'p1': { subject: 'Mathematics', teacher: 'Priya Sharma', theme: 'theme-math' },
+      'p2': { subject: 'English', teacher: 'Edward Will', theme: 'theme-english' },
+      'p3': { subject: 'Science', teacher: 'Suresh Kumar', theme: 'theme-science' },
+      'p4': { subject: 'Hindi', teacher: 'Kavitha Nair', theme: 'theme-hindi' },
+      'p5': { subject: 'Social Studies', teacher: 'Rajesh Pillai', theme: 'theme-social' },
+      'p6': { subject: 'Mathematics', teacher: 'Priya Sharma', theme: 'theme-math' }
     },
     'Saturday': {
-      'p1': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
-      'p2': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
-      'p3': { subject: 'Social Studies', teacher: 'MR. RAJESH PILLAI', theme: 'theme-social' },
-      'p4': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
+      'p1': { subject: 'Science', teacher: 'Suresh Kumar', theme: 'theme-science' },
+      'p2': { subject: 'Hindi', teacher: 'Kavitha Nair', theme: 'theme-hindi' },
+      'p3': { subject: 'Social Studies', teacher: 'Rajesh Pillai', theme: 'theme-social' },
+      'p4': { subject: 'English', teacher: 'Edward Will', theme: 'theme-english' },
       'p5': null,
       'p6': null
     }
   },
   '4': {
     'Monday': {
-      'p1': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
-      'p2': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
-      'p3': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
-      'p4': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
-      'p5': { subject: 'EVS', teacher: 'MRS. ANITA RAO', theme: 'theme-science' },
-      'p6': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' }
+      'p1': { subject: 'Mathematics', teacher: 'Priya Sharma', theme: 'theme-math' },
+      'p2': { subject: 'English', teacher: 'Edward Will', theme: 'theme-english' },
+      'p3': { subject: 'Science', teacher: 'Suresh Kumar', theme: 'theme-science' },
+      'p4': { subject: 'Hindi', teacher: 'Kavitha Nair', theme: 'theme-hindi' },
+      'p5': { subject: 'EVS', teacher: 'Edward Will', theme: 'theme-science' },
+      'p6': { subject: 'Mathematics', teacher: 'Priya Sharma', theme: 'theme-math' }
     },
     'Tuesday': {
-      'p1': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
-      'p2': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
-      'p3': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
-      'p4': { subject: 'EVS', teacher: 'MRS. ANITA RAO', theme: 'theme-science' },
-      'p5': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
-      'p6': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' }
+      'p1': { subject: 'English', teacher: 'Edward Will', theme: 'theme-english' },
+      'p2': { subject: 'Science', teacher: 'Suresh Kumar', theme: 'theme-science' },
+      'p3': { subject: 'Hindi', teacher: 'Kavitha Nair', theme: 'theme-hindi' },
+      'p4': { subject: 'EVS', teacher: 'Edward Will', theme: 'theme-science' },
+      'p5': { subject: 'Mathematics', teacher: 'Priya Sharma', theme: 'theme-math' },
+      'p6': { subject: 'Science', teacher: 'Suresh Kumar', theme: 'theme-science' }
     },
     'Wednesday': {
-      'p1': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
-      'p2': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
-      'p3': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
-      'p4': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
-      'p5': { subject: 'EVS', teacher: 'MRS. ANITA RAO', theme: 'theme-science' },
-      'p6': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' }
+      'p1': { subject: 'Mathematics', teacher: 'Priya Sharma', theme: 'theme-math' },
+      'p2': { subject: 'English', teacher: 'Edward Will', theme: 'theme-english' },
+      'p3': { subject: 'Science', teacher: 'Suresh Kumar', theme: 'theme-science' },
+      'p4': { subject: 'Hindi', teacher: 'Kavitha Nair', theme: 'theme-hindi' },
+      'p5': { subject: 'EVS', teacher: 'Edward Will', theme: 'theme-science' },
+      'p6': { subject: 'Mathematics', teacher: 'Priya Sharma', theme: 'theme-math' }
     },
     'Thursday': {
-      'p1': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
-      'p2': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
-      'p3': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
-      'p4': { subject: 'EVS', teacher: 'MRS. ANITA RAO', theme: 'theme-science' },
-      'p5': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
-      'p6': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' }
+      'p1': { subject: 'English', teacher: 'Edward Will', theme: 'theme-english' },
+      'p2': { subject: 'Science', teacher: 'Suresh Kumar', theme: 'theme-science' },
+      'p3': { subject: 'Hindi', teacher: 'Kavitha Nair', theme: 'theme-hindi' },
+      'p4': { subject: 'EVS', teacher: 'Edward Will', theme: 'theme-science' },
+      'p5': { subject: 'Mathematics', teacher: 'Priya Sharma', theme: 'theme-math' },
+      'p6': { subject: 'Science', teacher: 'Suresh Kumar', theme: 'theme-science' }
     },
     'Friday': {
-      'p1': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' },
-      'p2': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
-      'p3': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
-      'p4': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
-      'p5': { subject: 'EVS', teacher: 'MRS. ANITA RAO', theme: 'theme-science' },
-      'p6': { subject: 'Mathematics', teacher: 'MRS. PRIYA SHARMA', theme: 'theme-math' }
+      'p1': { subject: 'Mathematics', teacher: 'Priya Sharma', theme: 'theme-math' },
+      'p2': { subject: 'English', teacher: 'Edward Will', theme: 'theme-english' },
+      'p3': { subject: 'Science', teacher: 'Suresh Kumar', theme: 'theme-science' },
+      'p4': { subject: 'Hindi', teacher: 'Kavitha Nair', theme: 'theme-hindi' },
+      'p5': { subject: 'EVS', teacher: 'Edward Will', theme: 'theme-science' },
+      'p6': { subject: 'Mathematics', teacher: 'Priya Sharma', theme: 'theme-math' }
     },
     'Saturday': {
-      'p1': { subject: 'Science', teacher: 'MR. SURESH KUMAR', theme: 'theme-science' },
-      'p2': { subject: 'Hindi', teacher: 'MRS. KAVITHA NAIR', theme: 'theme-hindi' },
-      'p3': { subject: 'EVS', teacher: 'MRS. ANITA RAO', theme: 'theme-science' },
-      'p4': { subject: 'English', teacher: 'MRS. ANITA RAO', theme: 'theme-english' },
+      'p1': { subject: 'Science', teacher: 'Suresh Kumar', theme: 'theme-science' },
+      'p2': { subject: 'Hindi', teacher: 'Kavitha Nair', theme: 'theme-hindi' },
+      'p3': { subject: 'EVS', teacher: 'Edward Will', theme: 'theme-science' },
+      'p4': { subject: 'English', teacher: 'Edward Will', theme: 'theme-english' },
       'p5': null,
       'p6': null
     }
@@ -384,7 +384,8 @@ export default function ParentAttendance() {
   const [weekApiData, setWeekApiData] = useState<ParentAttendanceWeekData | null>(null)
   const [monthApiData, setMonthApiData] = useState<ParentAttendanceMonthData | null>(null)
   const [subjectWiseApiData, setSubjectWiseApiData] = useState<ParentAttendanceSubjectWiseData | null>(null)
-  
+  const [allMonthsApiData, setAllMonthsApiData] = useState<ParentAttendanceMonthData[]>([])
+
   const [loading, setLoading] = useState<boolean>(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -402,11 +403,17 @@ export default function ParentAttendance() {
   const [isLoadingDate, setIsLoadingDate] = useState(false)
   const datePickerRef = useRef<HTMLInputElement>(null)
 
-  // Load API Data based on Active Tab
+  // Load API Data based on Active Tab & initial summary metrics
   const loadData = async () => {
     setLoading(true)
     setError(null)
     try {
+      // Always load subject-wise summary to power real top-level KPI metrics
+      if (!subjectWiseApiData) {
+        const subData = await getParentAttendanceSubjectWise(studentId).catch(() => null)
+        if (subData) setSubjectWiseApiData(subData)
+      }
+
       if (activeTab === 'period') {
         const data = await getParentAttendanceDay(studentId, currentDate)
         setDayApiData(data)
@@ -419,10 +426,27 @@ export default function ParentAttendance() {
         setWeekApiData(data)
       } else if (activeTab === 'month') {
         const now = new Date()
-        const currentMonthStr = String(now.getMonth() + 1).padStart(2, '0')
-        const currentYearStr = String(now.getFullYear())
-        const data = await getParentAttendanceMonth(studentId, currentMonthStr, currentYearStr)
-        setMonthApiData(data)
+        const monthsToFetch = [
+          { month: '06', year: String(now.getFullYear()) },
+          { month: '07', year: String(now.getFullYear()) },
+          { month: String(now.getMonth() + 1).padStart(2, '0'), year: String(now.getFullYear()) }
+        ]
+
+        const monthResults = await Promise.all(
+          monthsToFetch.map(async m => {
+            try {
+              return await getParentAttendanceMonth(studentId, m.month, m.year)
+            } catch {
+              return null
+            }
+          })
+        )
+
+        const validMonths = monthResults.filter((m): m is ParentAttendanceMonthData => m !== null)
+        setAllMonthsApiData(validMonths)
+        if (validMonths.length > 0) {
+          setMonthApiData(validMonths[validMonths.length - 1])
+        }
       } else if (activeTab === 'subject') {
         const data = await getParentAttendanceSubjectWise(studentId)
         setSubjectWiseApiData(data)
@@ -594,8 +618,29 @@ export default function ParentAttendance() {
     }
   })
 
-  // Overall Statistics
-  const overallStats = standardsData[selectedStandard].overall
+  // Dynamically compute overall statistics from live API data
+  const overallStats = (() => {
+    // 1. Primary: Aggregate real subject-wise API totals
+    if (subjectWiseApiData && Array.isArray(subjectWiseApiData.subjects) && subjectWiseApiData.subjects.length > 0) {
+      const totalClasses = subjectWiseApiData.subjects.reduce((sum, s) => sum + (s.total_lectures || 0), 0)
+      const present = subjectWiseApiData.subjects.reduce((sum, s) => sum + (s.present_count || 0), 0)
+      const absent = subjectWiseApiData.subjects.reduce((sum, s) => sum + (s.absent_count || 0), 0)
+      const percentage = totalClasses > 0 ? Math.round((present / totalClasses) * 1000) / 10 : 0
+      return { totalClasses, present, absent, percentage }
+    }
+
+    // 2. Secondary: Aggregate real month-wise API totals
+    if (monthApiData) {
+      const totalClasses = monthApiData.total_lectures || 0
+      const present = monthApiData.present_count || 0
+      const absent = monthApiData.absent_count || 0
+      const percentage = monthApiData.overall_percentage || (totalClasses > 0 ? Math.round((present / totalClasses) * 100) : 0)
+      return { totalClasses, present, absent, percentage }
+    }
+
+    // 3. Fallback to standard overall dataset
+    return standardsData[selectedStandard]?.overall || { totalClasses: 0, present: 0, absent: 0, percentage: 0 }
+  })()
 
 
 
@@ -612,39 +657,40 @@ export default function ParentAttendance() {
     <>
       <div className="attendance-container">
 
-        {/* Overall Attendance Section */}
-        <div className="overall-attendance-section">
-
-          <div className="overall-stats-row">
-            <div className="overall-stat-item">
-              <span className="stat-label">Total Classes</span>
-              <span className="stat-number">{overallStats.totalClasses}</span>
+        {/* Standardized Admin/Teacher KPI Cards Grid */}
+        <div className="overview-stats-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px', marginBottom: '24px' }}>
+          <div className="stat-card primary" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '24px', backgroundColor: '#ffffff', borderRadius: '14px', border: '1px solid #e2e8f0', boxShadow: '0 4px 12px rgba(0, 0, 0, 0.03)' }}>
+            <div className="stat-icon-wrapper" style={{ width: '54px', height: '54px', borderRadius: '50%', backgroundColor: '#f3e8ff', color: '#7e22ce', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <Users size={24} />
             </div>
-            <div className="overall-stat-item">
-              <span className="stat-label">Present</span>
-              <span className="stat-number present">{overallStats.present}</span>
-            </div>
-            <div className="overall-stat-item">
-              <span className="stat-label">Absent</span>
-              <span className="stat-number absent">{overallStats.absent}</span>
+            <div className="stat-info" style={{ display: 'flex', flexDirection: 'column' }}>
+              <span className="stat-label" style={{ fontSize: '13px', color: '#64748b', fontWeight: 600 }}>Total Classes</span>
+              <span className="stat-value" style={{ fontSize: '24px', fontWeight: 800, color: '#0f172a', lineHeight: '1.2' }}>{overallStats.totalClasses}</span>
+              <span className="stat-subtext" style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px', fontWeight: 500 }}>Academic Year Record</span>
             </div>
           </div>
 
-          <div className="progress-bar-container">
-            <div className="progress-bar-wrapper">
-              <div className="progress-bar">
-                <div
-                  className="progress-fill present"
-                  style={{ width: `${(overallStats.present / overallStats.totalClasses) * 100}%` }}
-                ></div>
-                <div
-                  className="progress-fill absent"
-                  style={{ width: `${(overallStats.absent / overallStats.totalClasses) * 100}%` }}
-                ></div>
-              </div>
+          <div className="stat-card success" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '24px', backgroundColor: '#ffffff', borderRadius: '14px', border: '1px solid #e2e8f0', boxShadow: '0 4px 12px rgba(0, 0, 0, 0.03)' }}>
+            <div className="stat-icon-wrapper" style={{ width: '54px', height: '54px', borderRadius: '50%', backgroundColor: '#dcfce7', color: '#15803d', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <UserCheck size={24} />
             </div>
-            <div className="progress-legend">
-              <span className="legend-percentage">{overallStats.percentage}%</span>
+            <div className="stat-info" style={{ display: 'flex', flexDirection: 'column' }}>
+              <span className="stat-label" style={{ fontSize: '13px', color: '#64748b', fontWeight: 600 }}>Present</span>
+              <span className="stat-value" style={{ fontSize: '24px', fontWeight: 800, color: '#15803d', lineHeight: '1.2' }}>{overallStats.present}</span>
+              <span className="stat-subtext" style={{ fontSize: '11.5px', color: '#16a34a', marginTop: '2px', fontWeight: 600 }}>{overallStats.percentage}% Attendance Rate</span>
+            </div>
+          </div>
+
+          <div className="stat-card danger" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '24px', backgroundColor: '#ffffff', borderRadius: '14px', border: '1px solid #e2e8f0', boxShadow: '0 4px 12px rgba(0, 0, 0, 0.03)' }}>
+            <div className="stat-icon-wrapper" style={{ width: '54px', height: '54px', borderRadius: '50%', backgroundColor: '#fee2e2', color: '#b91c1c', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <UserX size={24} />
+            </div>
+            <div className="stat-info" style={{ display: 'flex', flexDirection: 'column' }}>
+              <span className="stat-label" style={{ fontSize: '13px', color: '#64748b', fontWeight: 600 }}>Absent</span>
+              <span className="stat-value" style={{ fontSize: '24px', fontWeight: 800, color: '#b91c1c', lineHeight: '1.2' }}>{overallStats.absent}</span>
+              <span className="stat-subtext" style={{ fontSize: '11.5px', color: overallStats.absent > 0 ? '#dc2626' : '#16a34a', marginTop: '2px', fontWeight: 600 }}>
+                {overallStats.absent > 0 ? 'Absences Recorded' : 'Perfect Attendance'}
+              </span>
             </div>
           </div>
         </div>
@@ -1045,8 +1091,8 @@ export default function ParentAttendance() {
                                     {record.timing}
                                   </span>
                                   {record.teacher_name && (
-                                    <span style={{ fontSize: '8.5px', color: '#94A3B8', fontWeight: 700, textTransform: 'uppercase', marginTop: '1px', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                      {record.teacher_name}
+                                    <span style={{ fontSize: '8.5px', color: '#64748b', fontWeight: 700, marginTop: '1px', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                      {record.teacher_name.replace(/^(MRS\.|MR\.|MS\.|DR\.)\s*/i, '')}
                                     </span>
                                   )}
                                 </div>
@@ -1073,14 +1119,11 @@ export default function ParentAttendance() {
               </div>
             ) : (
               <div className="month-cards-grid-figma">
-                {/* Academic Year 2026-27 Months (June, July, August 2026) */}
-                {standardsData['5'].months.map((mItem, index) => {
-                  // Check if monthApiData matches current month
-                  const isCurrentMonth = monthApiData && mItem.name.toLowerCase().includes(monthApiData.month_name.toLowerCase())
-                  const pct = isCurrentMonth ? monthApiData.overall_percentage : mItem.percentage
-                  const totalLectures = isCurrentMonth ? monthApiData.total_lectures : mItem.totalLectures
-                  const presentCount = isCurrentMonth ? monthApiData.present_count : mItem.present
-                  const absentCount = isCurrentMonth ? monthApiData.absent_count : mItem.absent
+                {(allMonthsApiData.length > 0 ? allMonthsApiData : (monthApiData ? [monthApiData] : [])).map((mRecord, index) => {
+                  const pct = mRecord.overall_percentage || 0
+                  const totalLectures = mRecord.total_lectures || 0
+                  const presentCount = mRecord.present_count || 0
+                  const absentCount = mRecord.absent_count || 0
 
                   const strokeColor = pct >= 85 ? '#22c55e' : pct >= 75 ? '#f97316' : '#ef4444'
                   const circumference = 2 * Math.PI * 50
@@ -1089,7 +1132,7 @@ export default function ParentAttendance() {
                   return (
                     <div key={index} className="month-attendance-card-figma">
                       <div className="month-card-header-pill" style={{ background: strokeColor }}>
-                        <span>{mItem.name}</span>
+                        <span>{mRecord.month_name}</span>
                       </div>
                       <div className="month-card-body-columns">
                         <div className="month-card-col-left">
@@ -1131,10 +1174,10 @@ export default function ParentAttendance() {
 
                         <div className="month-card-col-right">
                           <h4 className="subjects-heading">
-                            Subjects ({isCurrentMonth && monthApiData ? monthApiData.subjects.length : mItem.subjects.length})
+                            Subjects ({mRecord.subjects ? mRecord.subjects.length : 0})
                           </h4>
                           <div className="month-subjects-list">
-                            {(isCurrentMonth && monthApiData ? monthApiData.subjects : mItem.subjects).map((sub: any, sIdx: number) => (
+                            {(mRecord.subjects || []).map((sub: any, sIdx: number) => (
                               <div key={sIdx} className="month-subject-row-item">
                                 <span className="subject-row-name">{sub.subject_name || sub.name}</span>
                                 <div className="subject-row-right">

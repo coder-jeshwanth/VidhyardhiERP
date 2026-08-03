@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   MessageCircle,
   Star,
@@ -6,54 +6,29 @@ import {
   CheckCircle2,
   ThumbsUp,
   Award,
-  Sparkles
+  Sparkles,
+  Loader2,
+  AlertCircle
 } from 'lucide-react'
+import {
+  getParentFeedback,
+  createParentFeedback,
+  type ParentFeedbackItem
+} from '../../utils/student'
 import '../styles/Dashboard.css'
-
-export interface FeedbackRecord {
-  id: string
-  feedbackNo: string
-  category: string
-  subject: string
-  message: string
-  rating: number
-  submittedAt: string
-  status: 'Submitted' | 'Reviewed' | 'Acknowledged'
-  acknowledgement?: string
-}
 
 export default function Feedback() {
   // Saved active student details
   const savedStudent = localStorage.getItem('activeStudent')
   const activeStudent = savedStudent ? JSON.parse(savedStudent) : null
-  const studentName = activeStudent?.name || activeStudent?.student_name || 'Rohan Kumar'
+  const studentId = activeStudent?.id || activeStudent?.studentId || 1
+  const studentName = activeStudent?.name || activeStudent?.student_name || 'Student'
   const studentClass = activeStudent?.class || activeStudent?.class_name || '1st Standard'
 
-  // Initial State list of feedback items
-  const [feedbackList, setFeedbackList] = useState<FeedbackRecord[]>([
-    {
-      id: 'fb_1',
-      feedbackNo: 'FBD-2026-012',
-      category: 'Teaching & Faculty Appreciation',
-      subject: 'Excellent Progress in Mathematics Interactive Sessions',
-      message: 'We appreciate the innovative teaching methods used in 1st Standard Mathematics. The visual activities have really boosted student engagement!',
-      rating: 5,
-      submittedAt: 'Jul 30, 2026 02:30 PM',
-      status: 'Acknowledged',
-      acknowledgement: 'Thank you for your valuable feedback! The teaching team is delighted to hear about your child progress.'
-    },
-    {
-      id: 'fb_2',
-      feedbackNo: 'FBD-2026-009',
-      category: 'School Co-Curricular & Sports',
-      subject: 'Suggestion for Swimming & Outdoor Sports Timings',
-      message: 'Great effort on sports day preparations. Suggesting an additional 15-minute hydration break during afternoon outdoor activities.',
-      rating: 4,
-      submittedAt: 'Jul 20, 2026 10:15 AM',
-      status: 'Reviewed',
-      acknowledgement: 'Suggestion reviewed by sports coordinator. Additional hydration breaks incorporated into outdoor slots.'
-    }
-  ])
+  // Feedback State
+  const [feedbackList, setFeedbackList] = useState<ParentFeedbackItem[]>([])
+  const [loading, setLoading] = useState<boolean>(true)
+  const [error, setError] = useState<string | null>(null)
 
   // Form State
   const [category, setCategory] = useState<string>('Teaching & Faculty Appreciation')
@@ -63,7 +38,7 @@ export default function Feedback() {
   const [message, setMessage] = useState<string>('')
   const [submitting, setSubmitting] = useState<boolean>(false)
   const [successMsg, setSuccessMsg] = useState<string>('')
-  const [selectedFeedback, setSelectedFeedback] = useState<FeedbackRecord | null>(null)
+  const [selectedFeedback, setSelectedFeedback] = useState<ParentFeedbackItem | null>(null)
 
   const categoriesList = [
     'Teaching & Faculty Appreciation',
@@ -74,40 +49,54 @@ export default function Feedback() {
     'General School Experience & Suggestion'
   ]
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const loadData = async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const data = await getParentFeedback(studentId)
+      setFeedbackList(data || [])
+    } catch (err: any) {
+      console.error('Error loading parent feedback:', err)
+      setError(err.message || 'Failed to load feedback list')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadData()
+  }, [studentId])
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!subject.trim() || !message.trim()) return
 
     setSubmitting(true)
     setSuccessMsg('')
+    setError(null)
 
-    setTimeout(() => {
-      const newFeedback: FeedbackRecord = {
-        id: `fb_${Date.now()}`,
-        feedbackNo: `FBD-2026-${Math.floor(100 + Math.random() * 900)}`,
+    try {
+      await createParentFeedback({
         category,
         subject: subject.trim(),
         message: message.trim(),
         rating,
-        submittedAt: new Date().toLocaleString('en-US', {
-          month: 'short',
-          day: '2-digit',
-          year: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit'
-        }),
-        status: 'Submitted'
-      }
+        student_id: studentId
+      })
 
-      setFeedbackList(prev => [newFeedback, ...prev])
-      setSubmitting(false)
-      setSuccessMsg(`Feedback ${newFeedback.feedbackNo} submitted successfully! Thank you for helping us improve.`)
+      setSuccessMsg(`Feedback submitted successfully! Thank you for helping us improve.`)
       setSubject('')
       setMessage('')
       setRating(5)
 
+      await loadData()
       setTimeout(() => setSuccessMsg(''), 6000)
-    }, 600)
+    } catch (err: any) {
+      console.error('Error submitting feedback:', err)
+      setError(err.message || 'Failed to submit feedback')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -170,6 +159,13 @@ export default function Feedback() {
             <div style={{ marginBottom: '20px', padding: '12px 16px', backgroundColor: '#DCFCE7', border: '1px solid #86EFAC', borderRadius: '10px', color: '#15803D', fontSize: '13px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '10px' }}>
               <CheckCircle2 size={18} />
               <span>{successMsg}</span>
+            </div>
+          )}
+
+          {error && (
+            <div style={{ marginBottom: '20px', padding: '12px 16px', backgroundColor: '#FEE2E2', border: '1px solid #FCA5A5', borderRadius: '10px', color: '#B91C1C', fontSize: '13px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <AlertCircle size={18} />
+              <span>{error}</span>
             </div>
           )}
 
@@ -288,7 +284,12 @@ export default function Feedback() {
             </h3>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', maxHeight: '620px', overflowY: 'auto', paddingRight: '2px' }}>
-              {feedbackList.length === 0 ? (
+              {loading ? (
+                <div style={{ padding: '40px 20px', textAlign: 'center', color: '#64748B', fontSize: '13px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+                  <Loader2 size={24} style={{ animation: 'spin 1s linear infinite', color: '#5F3568' }} />
+                  <span>Loading feedback history...</span>
+                </div>
+              ) : feedbackList.length === 0 ? (
                 <div style={{ padding: '40px 20px', textAlign: 'center', color: '#94A3B8', fontSize: '13px' }}>
                   No feedback submitted yet.
                 </div>
@@ -371,12 +372,12 @@ export default function Feedback() {
                 <p style={{ margin: '6px 0 0 0', fontSize: '13.5px', color: '#1E293B', lineHeight: '1.5' }}>{selectedFeedback.message}</p>
               </div>
 
-              {selectedFeedback.acknowledgement && (
+              {(selectedFeedback.acknowledgement || selectedFeedback.adminAcknowledgement) && (
                 <div style={{ backgroundColor: '#FDF4FF', border: '1px solid #F0D9FF', padding: '14px', borderRadius: '10px' }}>
                   <span style={{ fontSize: '12px', fontWeight: 700, color: '#5F3568', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <ThumbsUp size={14} /> School Acknowledgement:
                   </span>
-                  <p style={{ margin: '6px 0 0 0', fontSize: '13px', color: '#3B1845', fontWeight: 500 }}>{selectedFeedback.acknowledgement}</p>
+                  <p style={{ margin: '6px 0 0 0', fontSize: '13px', color: '#3B1845', fontWeight: 500 }}>{selectedFeedback.acknowledgement || selectedFeedback.adminAcknowledgement}</p>
                 </div>
               )}
             </div>

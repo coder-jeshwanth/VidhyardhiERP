@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   ShieldAlert,
   Send,
@@ -7,66 +7,39 @@ import {
   MessageSquare,
   Search,
   Sparkles,
-  Camera
+  Camera,
+  Loader2,
+  AlertCircle
 } from 'lucide-react'
+import {
+  getParentComplaints,
+  createParentComplaint,
+  type ParentComplaintItem
+} from '../../utils/student'
 import '../styles/Dashboard.css'
-
-export interface ComplaintTicket {
-  id: string
-  ticketNo: string
-  category: string
-  subject: string
-  description: string
-  status: 'Open' | 'In Progress' | 'Resolved' | 'Closed'
-  createdAt: string
-  updatedAt: string
-  assignedTo?: string
-  response?: string
-}
 
 export default function RaiseComplaint() {
   // Saved active student details
   const savedStudent = localStorage.getItem('activeStudent')
   const activeStudent = savedStudent ? JSON.parse(savedStudent) : null
-  const studentName = activeStudent?.name || activeStudent?.student_name || 'Rohan Kumar'
+  const studentId = activeStudent?.id || activeStudent?.studentId || 2
+  const studentName = activeStudent?.name || activeStudent?.student_name || 'Student'
   const studentClass = activeStudent?.class || activeStudent?.class_name || '1st Standard'
 
-  // Initial State list of complaints
-  const [complaints, setComplaints] = useState<ComplaintTicket[]>([
-    {
-      id: 'cmp_1',
-      ticketNo: 'CMP-2026-081',
-      category: 'Bus Transportation',
-      subject: 'Delay in Evening Bus Route No. 12 Pickup',
-      description: 'The bus has been arriving 25-30 minutes late consistently at Stop 4 for the past 3 days. Kindly look into the schedule management.',
-      status: 'In Progress',
-      createdAt: 'Aug 02, 2026 04:15 PM',
-      updatedAt: 'Aug 03, 2026 09:30 AM',
-      assignedTo: 'Transport In-charge (Mr. Rajesh)',
-      response: 'Transport supervisor has been informed. Route 12 driver reassigned to avoid traffic bottlenecks during peak hours.'
-    },
-    {
-      id: 'cmp_2',
-      ticketNo: 'CMP-2026-044',
-      category: 'Canteen & Hygiene',
-      subject: 'Drinking Water Cooler Quality on 2nd Floor',
-      description: 'Water dispenser near Room 204 needs filter replacement and sanitization.',
-      status: 'Resolved',
-      createdAt: 'Jul 28, 2026 11:20 AM',
-      updatedAt: 'Jul 29, 2026 02:45 PM',
-      assignedTo: 'Maintenance Admin',
-      response: 'Filter replaced with new RO membrane on July 29 morning. Water purity tested clean.'
-    }
-  ])
+  // Complaints state
+  const [complaints, setComplaints] = useState<ParentComplaintItem[]>([])
+  const [loading, setLoading] = useState<boolean>(true)
+  const [error, setError] = useState<string | null>(null)
 
   // Form State
   const [category, setCategory] = useState<string>('Academics & Teaching')
   const [subject, setSubject] = useState<string>('')
   const [description, setDescription] = useState<string>('')
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [attachmentName, setAttachmentName] = useState<string>('')
   const [submitting, setSubmitting] = useState<boolean>(false)
   const [successMsg, setSuccessMsg] = useState<string>('')
-  const [selectedTicket, setSelectedTicket] = useState<ComplaintTicket | null>(null)
+  const [selectedTicket, setSelectedTicket] = useState<ParentComplaintItem | null>(null)
 
   // Filters State
   const [searchQuery, setSearchQuery] = useState('')
@@ -82,48 +55,62 @@ export default function RaiseComplaint() {
     'Other School Matters'
   ]
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const loadData = async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const data = await getParentComplaints(studentId)
+      setComplaints(data || [])
+    } catch (err: any) {
+      console.error('Error loading parent complaints:', err)
+      setError(err.message || 'Failed to load complaints list')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadData()
+  }, [studentId])
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!subject.trim() || !description.trim()) return
 
     setSubmitting(true)
     setSuccessMsg('')
+    setError(null)
 
-    setTimeout(() => {
-      const newTicket: ComplaintTicket = {
-        id: `cmp_${Date.now()}`,
-        ticketNo: `CMP-2026-${Math.floor(100 + Math.random() * 900)}`,
+    try {
+      await createParentComplaint({
         category,
         subject: subject.trim(),
         description: description.trim(),
-        status: 'Open',
-        createdAt: new Date().toLocaleString('en-US', {
-          month: 'short',
-          day: '2-digit',
-          year: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit'
-        }),
-        updatedAt: 'Just Now',
-        assignedTo: 'School Admin Desk'
-      }
+        studentId,
+        image1: selectedFile || undefined
+      })
 
-      setComplaints(prev => [newTicket, ...prev])
-      setSubmitting(false)
-      setSuccessMsg(`Complaint ticket ${newTicket.ticketNo} logged successfully! Our team will review and resolve it promptly.`)
+      setSuccessMsg(`Complaint ticket logged successfully!`)
       setSubject('')
       setDescription('')
+      setSelectedFile(null)
       setAttachmentName('')
 
+      await loadData()
       setTimeout(() => setSuccessMsg(''), 6000)
-    }, 600)
+    } catch (err: any) {
+      console.error('Error creating complaint:', err)
+      setError(err.message || 'Failed to submit complaint ticket')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   // Filtered tickets list
   const filteredTickets = complaints.filter(t => {
     const matchesStatus = statusFilter === 'All' || t.status === statusFilter
     const q = searchQuery.toLowerCase().trim()
-    const matchesSearch = !q || t.ticketNo.toLowerCase().includes(q) || t.subject.toLowerCase().includes(q) || t.category.toLowerCase().includes(q)
+    const matchesSearch = !q || (t.ticketNo && t.ticketNo.toLowerCase().includes(q)) || t.subject.toLowerCase().includes(q) || t.category.toLowerCase().includes(q)
     return matchesStatus && matchesSearch
   })
 
@@ -196,6 +183,13 @@ export default function RaiseComplaint() {
             <div style={{ marginBottom: '20px', padding: '12px 16px', backgroundColor: '#DCFCE7', border: '1px solid #86EFAC', borderRadius: '10px', color: '#15803D', fontSize: '13px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '10px' }}>
               <CheckCircle2 size={18} />
               <span>{successMsg}</span>
+            </div>
+          )}
+
+          {error && (
+            <div style={{ marginBottom: '20px', padding: '12px 16px', backgroundColor: '#FEE2E2', border: '1px solid #FCA5A5', borderRadius: '10px', color: '#B91C1C', fontSize: '13px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <AlertCircle size={18} />
+              <span>{error}</span>
             </div>
           )}
 
@@ -281,6 +275,7 @@ export default function RaiseComplaint() {
                           alert('Invalid file format. Please upload an image file only (.png, .jpg, .jpeg).')
                           return
                         }
+                        setSelectedFile(file)
                         setAttachmentName(file.name)
                       }
                     }}
@@ -366,7 +361,12 @@ export default function RaiseComplaint() {
 
             {/* Tickets Cards List */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '560px', overflowY: 'auto', paddingRight: '2px' }}>
-              {filteredTickets.length === 0 ? (
+              {loading ? (
+                <div style={{ padding: '40px 20px', textAlign: 'center', color: '#64748B', fontSize: '13px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+                  <Loader2 size={24} style={{ animation: 'spin 1s linear infinite', color: '#5F3568' }} />
+                  <span>Loading complaint tickets...</span>
+                </div>
+              ) : filteredTickets.length === 0 ? (
                 <div style={{ padding: '40px 20px', textAlign: 'center', color: '#94A3B8', fontSize: '13px' }}>
                   No complaint tickets found.
                 </div>
@@ -433,7 +433,7 @@ export default function RaiseComplaint() {
               <div style={{ display: 'flex', gap: '16px', fontSize: '12.5px', color: '#475569', backgroundColor: '#F8FAFC', padding: '12px 16px', borderRadius: '10px' }}>
                 <div>Category: <strong>{selectedTicket.category}</strong></div>
                 <div>Status: <strong style={{ color: getStatusBadge(selectedTicket.status).color }}>{selectedTicket.status}</strong></div>
-                <div>Assigned To: <strong>{selectedTicket.assignedTo || 'Admin'}</strong></div>
+                <div>Assigned To: <strong>{selectedTicket.assignedTo || 'Admin Desk'}</strong></div>
               </div>
 
               <div>
@@ -441,12 +441,26 @@ export default function RaiseComplaint() {
                 <p style={{ margin: '6px 0 0 0', fontSize: '13.5px', color: '#1E293B', lineHeight: '1.5' }}>{selectedTicket.description}</p>
               </div>
 
-              {selectedTicket.response && (
+              {(selectedTicket.image1Url || selectedTicket.image2Url) && (
+                <div>
+                  <span style={{ fontSize: '12px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', display: 'block', marginBottom: '8px' }}>Attached Supporting Photo</span>
+                  <div style={{ display: 'flex', gap: '12px' }}>
+                    {selectedTicket.image1Url && (
+                      <img src={selectedTicket.image1Url} alt="Complaint Attachment 1" style={{ width: '120px', height: '120px', objectFit: 'cover', borderRadius: '8px', border: '1px solid #E2E8F0' }} />
+                    )}
+                    {selectedTicket.image2Url && (
+                      <img src={selectedTicket.image2Url} alt="Complaint Attachment 2" style={{ width: '120px', height: '120px', objectFit: 'cover', borderRadius: '8px', border: '1px solid #E2E8F0' }} />
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {(selectedTicket.response || selectedTicket.adminResponse) && (
                 <div style={{ backgroundColor: '#FDF4FF', border: '1px solid #F0D9FF', padding: '14px', borderRadius: '10px' }}>
                   <span style={{ fontSize: '12px', fontWeight: 700, color: '#5F3568', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <MessageSquare size={14} /> Official Response from Administration:
                   </span>
-                  <p style={{ margin: '6px 0 0 0', fontSize: '13px', color: '#3B1845', fontWeight: 500 }}>{selectedTicket.response}</p>
+                  <p style={{ margin: '6px 0 0 0', fontSize: '13px', color: '#3B1845', fontWeight: 500 }}>{selectedTicket.response || selectedTicket.adminResponse}</p>
                 </div>
               )}
             </div>

@@ -153,7 +153,7 @@ export const createAttendance = async (payload: CreateAttendancePayload): Promis
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   };
-  const response = await fetchWithFallback('/api/v1/attendance/new', '/api/v1/teacher/console/attendance/new', options);
+  const response = await fetchWithFallback('/api/v1/teacher/console/attendance/new', '/api/v1/attendance/new', options);
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.message || 'Failed to mark attendance');
@@ -167,7 +167,7 @@ export const updateAttendance = async (id: number | string, payload: UpdateAtten
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   };
-  const response = await fetchWithFallback(`/api/v1/attendance/id/${id}`, `/api/v1/teacher/console/attendance/id/${id}`, options);
+  const response = await fetchWithFallback(`/api/v1/teacher/console/attendance/id/${id}`, `/api/v1/attendance/id/${id}`, options);
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.message || 'Failed to update attendance');

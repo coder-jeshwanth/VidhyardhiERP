@@ -12,6 +12,7 @@ import com.vidhyardhi.backend.entity.ClassSectionSubject;
 import com.vidhyardhi.backend.entity.Subject;
 import com.vidhyardhi.backend.entity.Teacher;
 import com.vidhyardhi.backend.entity.TeacherSubjectMapping;
+import com.vidhyardhi.backend.entity.User;
 import com.vidhyardhi.backend.repository.AcademicYearRepository;
 import com.vidhyardhi.backend.repository.SchoolClassRepository;
 import com.vidhyardhi.backend.repository.ClassSectionRepository;
@@ -53,11 +54,44 @@ public class SchoolClassService {
 
     private Teacher resolveTeacher(Long teacherId, AcademicYear academicYear) {
         if (teacherId == null) return null;
-        if (academicYear != null) {
-            Optional<Teacher> byAy = teacherRepository.findByUserIdAndAcademicYearId(teacherId, academicYear.getId());
-            if (byAy.isPresent()) return byAy.get();
+
+        Teacher resolved = null;
+
+        // 1. Try finding by Teacher PK first
+        Optional<Teacher> byPk = teacherRepository.findById(teacherId);
+        if (byPk.isPresent()) {
+            Teacher existing = byPk.get();
+            if (academicYear != null) {
+                // If it belongs to a different academic year, try to find the corresponding teacher record for the same User in the target year
+                if (existing.getAcademicYear() != null && !existing.getAcademicYear().getId().equals(academicYear.getId())) {
+                    User user = existing.getUser();
+                    if (user != null) {
+                        Optional<Teacher> byUserAy = teacherRepository.findByUserIdAndAcademicYearId(user.getId(), academicYear.getId());
+                        if (byUserAy.isPresent()) {
+                            resolved = byUserAy.get();
+                        }
+                    }
+                }
+            }
+            if (resolved == null) {
+                resolved = existing;
+            }
         }
-        return teacherRepository.findByUserIdOrId(teacherId).orElse(null);
+
+        // 2. If not resolved yet, and we have academicYear, try treating teacherId as User ID
+        if (resolved == null && academicYear != null) {
+            Optional<Teacher> byUserAy = teacherRepository.findByUserIdAndAcademicYearId(teacherId, academicYear.getId());
+            if (byUserAy.isPresent()) {
+                resolved = byUserAy.get();
+            }
+        }
+
+        // 3. Last fallback: findByUserIdOrId
+        if (resolved == null) {
+            resolved = teacherRepository.findByUserIdOrId(teacherId).orElse(null);
+        }
+
+        return resolved;
     }
 
     private Teacher resolveTeacher(Long teacherId) {
@@ -124,7 +158,7 @@ public class SchoolClassService {
                           (request.getSections() != null && !request.getSections().isEmpty());
         }
 
-        Teacher classTeacher = resolveTeacher(request.getTeacherId());
+        Teacher classTeacher = resolveTeacher(request.getTeacherId(), academicYear);
         SchoolClass schoolClass = new SchoolClass(academicYear, request.getName(), request.getIsSame(), hasSections, classTeacher);
         schoolClass = schoolClassRepository.save(schoolClass);
 
@@ -134,7 +168,7 @@ public class SchoolClassService {
             if (request.getSubjectDetails() != null && !request.getSubjectDetails().isEmpty()) {
                 for (SubjectDetailDto subDto : request.getSubjectDetails()) {
                     Subject subject = subDto.getSubjectId() != null ? resolveSubject(subDto.getSubjectId()) : resolveSubject(subDto.getSubjectName());
-                    Teacher teacher = resolveTeacher(subDto.getTeacherId());
+                    Teacher teacher = resolveTeacher(subDto.getTeacherId(), academicYear);
                     if (subject != null) {
                         ClassSectionSubject css = new ClassSectionSubject(null, schoolClass, academicYear, subject, teacher, true);
                         classSectionSubjectRepository.save(css);
@@ -161,7 +195,7 @@ public class SchoolClassService {
                     if (request.getSubjectDetails() != null && !request.getSubjectDetails().isEmpty()) {
                         for (SubjectDetailDto subDto : request.getSubjectDetails()) {
                             Subject subject = subDto.getSubjectId() != null ? resolveSubject(subDto.getSubjectId()) : resolveSubject(subDto.getSubjectName());
-                            Teacher teacher = resolveTeacher(subDto.getTeacherId());
+                            Teacher teacher = resolveTeacher(subDto.getTeacherId(), academicYear);
                             if (subject != null) {
                                 ClassSectionSubject css = new ClassSectionSubject(classSection, schoolClass, academicYear, subject, teacher, true);
                                 classSectionSubjectRepository.save(css);
@@ -170,7 +204,7 @@ public class SchoolClassService {
                     } else {
                         for (Subject subject : targetSubjects) {
                             Long teacherId = matchedSec != null ? matchedSec.getTeacherId() : null;
-                            Teacher teacher = resolveTeacher(teacherId);
+                            Teacher teacher = resolveTeacher(teacherId, academicYear);
                             ClassSectionSubject css = new ClassSectionSubject(classSection, schoolClass, academicYear, subject, teacher, true);
                             classSectionSubjectRepository.save(css);
                         }
@@ -184,14 +218,14 @@ public class SchoolClassService {
                     ClassSection classSection = new ClassSection(academicYear, schoolClass, secDto.getSectionName(), true);
                     classSection = classSectionRepository.save(classSection);
 
-                    Teacher secTeacher = resolveTeacher(secDto.getTeacherId());
+                    Teacher secTeacher = resolveTeacher(secDto.getTeacherId(), academicYear);
                     List<Subject> secSubjects = extractSubjects(secDto.getSubjectIds(), secDto.getSubjects());
 
                     if (secDto.getSubjectDetails() != null && !secDto.getSubjectDetails().isEmpty()) {
                         for (SubjectDetailDto subDto : secDto.getSubjectDetails()) {
                             Subject subject = subDto.getSubjectId() != null ? resolveSubject(subDto.getSubjectId()) : resolveSubject(subDto.getSubjectName());
                             Long tId = subDto.getTeacherId() != null ? subDto.getTeacherId() : secDto.getTeacherId();
-                            Teacher teacher = resolveTeacher(tId);
+                            Teacher teacher = resolveTeacher(tId, academicYear);
                             if (subject != null) {
                                 ClassSectionSubject css = new ClassSectionSubject(classSection, schoolClass, academicYear, subject, teacher, true);
                                 classSectionSubjectRepository.save(css);
@@ -222,7 +256,7 @@ public class SchoolClassService {
         if (request.getName() != null) schoolClass.setName(request.getName());
         if (request.getIsSame() != null) schoolClass.setIsSame(request.getIsSame());
         if (request.getHasSections() != null) schoolClass.setHasSections(request.getHasSections());
-        if (request.getTeacherId() != null) schoolClass.setClassTeacher(resolveTeacher(request.getTeacherId()));
+        if (request.getTeacherId() != null) schoolClass.setClassTeacher(resolveTeacher(request.getTeacherId(), schoolClass.getAcademicYear()));
 
         if (request.getAcademicYearId() != null && !request.getAcademicYearId().equals(schoolClass.getAcademicYear().getId())) {
             Long ayId = request.getAcademicYearId();
@@ -313,7 +347,7 @@ public class SchoolClassService {
                             : null;
 
                     for (Subject newSubEntity : incomingSubjects) {
-                        Teacher teacher = matchedSec != null ? resolveTeacher(matchedSec.getTeacherId()) : null;
+                        Teacher teacher = matchedSec != null ? resolveTeacher(matchedSec.getTeacherId(), schoolClass.getAcademicYear()) : null;
                         ClassSectionSubject sub = subjectsForSec.stream()
                                 .filter(s -> s.getSubject() != null && s.getSubject().getId().equals(newSubEntity.getId())).findFirst().orElse(null);
                         if (sub != null) {
@@ -356,7 +390,7 @@ public class SchoolClassService {
                         sec = classSectionRepository.save(sec);
                     }
 
-                    Teacher secTeacher = resolveTeacher(secDto.getTeacherId());
+                    Teacher secTeacher = resolveTeacher(secDto.getTeacherId(), schoolClass.getAcademicYear());
                     List<Subject> incomingSecSubjects = extractSubjects(secDto.getSubjectIds(), secDto.getSubjects());
 
                     final Long currentSecId = sec.getId();

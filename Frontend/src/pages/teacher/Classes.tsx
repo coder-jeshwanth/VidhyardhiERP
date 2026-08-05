@@ -289,18 +289,12 @@ export default function Classes() {
     academicYearFilter === 'All' || !c.academic_year_id || String(c.academic_year_id) === String(academicYearFilter)
   )
 
-  // Option 3: Compute distinct unique subjects handled by the logged-in teacher across all assigned classes
+  // Compute distinct unique subjects handled strictly by the logged-in teacher across assigned classes
   const myHandledSubjectNames = new Set<string>()
   classesForSelectedAY.forEach(cls => {
     (cls.subjectDetails || []).forEach(sd => {
       if (sd.subject_name && isSubjectTeacher(sd.teacher_name)) {
         myHandledSubjectNames.add(sd.subject_name.trim().toLowerCase())
-      }
-    })
-    // Also include string subject names if listed
-    ;(cls.subjects || []).forEach(s => {
-      if (typeof s === 'string' && s.trim()) {
-        myHandledSubjectNames.add(s.trim().toLowerCase())
       }
     })
   })
@@ -310,7 +304,8 @@ export default function Classes() {
   const computedStudents = classesForSelectedAY.reduce((acc, cls) => acc + cls.studentCount, 0)
 
   const displayTotalClasses = apiTotalClasses > 0 ? apiTotalClasses : computedClasses
-  const displayTotalSubjects = apiTotalSubjects > 0 ? apiTotalSubjects : computedDistinctSubjects
+  // Always display the actual number of subjects handled by this specific teacher
+  const displayTotalSubjects = computedDistinctSubjects > 0 ? computedDistinctSubjects : (apiTotalSubjects > 0 ? apiTotalSubjects : 0)
   const displayTotalStudents = apiTotalStudents > 0 ? apiTotalStudents : computedStudents
 
   return (

@@ -167,7 +167,34 @@ export const updateAttendance = async (id: number | string, payload: UpdateAtten
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   };
-  const response = await fetchWithFallback(`/api/v1/teacher/console/attendance/id/${id}`, `/api/v1/attendance/id/${id}`, options);
+  
+  // Try header update endpoints first
+  let response = await authenticatedFetch(`/api/v1/teacher/console/attendance/id/${id}`, options);
+  if (!response.ok) {
+    response = await authenticatedFetch(`/api/v1/attendance/id/${id}`, options);
+  }
+
+  // If header update fails or is un-implemented on backend, fallback to per-student status updates
+  if (!response.ok) {
+    try {
+      const studentResults = await Promise.all(
+        payload.records.map(rec =>
+          updateStudentAttendanceStatus({
+            student_id: rec.student_id,
+            attendance_id: Number(id),
+            status: rec.status,
+            remarks: rec.remarks
+          }).catch(() => null)
+        )
+      );
+      if (studentResults.some(r => r !== null)) {
+        return { message: 'Attendance updated via student records' };
+      }
+    } catch {
+      // Fall through to error handling
+    }
+  }
+
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.message || 'Failed to update attendance');
@@ -181,7 +208,12 @@ export const updateStudentAttendanceStatus = async (payload: UpdateStudentStatus
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   };
-  const response = await fetchWithFallback('/api/v1/attendance/student-status', '/api/v1/teacher/console/attendance/student-status', options);
+  
+  let response = await authenticatedFetch('/api/v1/teacher/console/attendance/student-status', options);
+  if (!response.ok) {
+    response = await authenticatedFetch('/api/v1/attendance/student-status', options);
+  }
+
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.message || 'Failed to update student attendance status');

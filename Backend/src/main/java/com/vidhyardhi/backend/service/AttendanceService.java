@@ -157,6 +157,30 @@ public class AttendanceService {
             throw new AttendanceException(403, "Access Denied: Teacher profile not found");
         }
 
+        AcademicYear targetAy = null;
+        if (css != null) {
+            targetAy = css.getAcademicYear();
+        } else if (schoolClass != null) {
+            targetAy = schoolClass.getAcademicYear();
+        }
+
+        if (targetAy != null) {
+            boolean hasProfileInYear = false;
+            for (Teacher t : teachers) {
+                if (t.getAcademicYear() != null && t.getAcademicYear().getId().equals(targetAy.getId())) {
+                    hasProfileInYear = true;
+                    break;
+                }
+            }
+            if (!hasProfileInYear) {
+                String yearString = "the target academic year";
+                if (targetAy.getFromTimestamp() != null && targetAy.getToTimestamp() != null) {
+                    yearString = targetAy.getFromTimestamp().getYear() + "-" + targetAy.getToTimestamp().getYear();
+                }
+                throw new AttendanceException(403, "Access Denied: You have not been promoted to the Academic Year " + yearString + " yet. Please contact the administrator.");
+            }
+        }
+
         if (!isTeacherAssignedToSession(user, schoolClass, css, date, period)) {
             throw new AttendanceException(403, "Access Denied: You are not the assigned Class Teacher or Subject Teacher for this session.");
         }
@@ -627,6 +651,22 @@ public class AttendanceService {
             List<Teacher> teachers = teacherRepository.findAllByUserIdOrId(loggedInUser.getId());
             if (teachers.isEmpty()) {
                 throw new AttendanceException(403, "Access Denied: Teacher profile not found");
+            }
+            
+            // Check if teacher has profile in the target academic year
+            boolean hasProfileInYear = false;
+            for (Teacher t : teachers) {
+                if (t.getAcademicYear() != null && t.getAcademicYear().getId().equals(css.getAcademicYear().getId())) {
+                    hasProfileInYear = true;
+                    break;
+                }
+            }
+            if (!hasProfileInYear) {
+                String yearString = "the target academic year";
+                if (css.getAcademicYear().getFromTimestamp() != null && css.getAcademicYear().getToTimestamp() != null) {
+                    yearString = css.getAcademicYear().getFromTimestamp().getYear() + "-" + css.getAcademicYear().getToTimestamp().getYear();
+                }
+                throw new AttendanceException(403, "Access Denied: You have not been promoted to the Academic Year " + yearString + " yet. Please contact the administrator.");
             }
             
             boolean isClassTeacher = false;

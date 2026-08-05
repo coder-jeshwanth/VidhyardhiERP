@@ -24,8 +24,13 @@ public interface TeacherRepository extends JpaRepository<Teacher, Long> {
         return list.isEmpty() ? Optional.empty() : Optional.of(list.get(0));
     }
 
-    @Query("SELECT t FROM Teacher t WHERE t.user.id = :userId")
-    Optional<Teacher> findByUserId(@Param("userId") Long userId);
+    @Query("SELECT t FROM Teacher t WHERE t.user.id = :userId ORDER BY t.id DESC")
+    List<Teacher> findAllByUserId(@Param("userId") Long userId);
+
+    default Optional<Teacher> findByUserId(Long userId) {
+        List<Teacher> list = findAllByUserId(userId);
+        return list.isEmpty() ? Optional.empty() : Optional.of(list.get(0));
+    }
 
     Optional<Teacher> findByUserIdAndAcademicYearId(Long userId, Long academicYearId);
 

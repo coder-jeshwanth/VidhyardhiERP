@@ -5,37 +5,37 @@ info:
 
 http:
   method: POST
-  url: http://localhost:8081/api/v1/teacher/console/attendance/new
+  url: http://13.203.202.127:8081/api/v1/teacher/console/attendance/new
   body:
     type: json
     data: |-
       {
-        "date": "2026-07-30",
+        "date": "2026-08-03",
         "school_class_id": 1,
       //   "class_section_id": 2,
         "time_period_id": 1,
-        "class_section_subject_id": 2,
+        "class_section_subject_id": 1,
         "records": [
           {
-            "student_id": 101,
+            "student_id":1,
             "status": true,
             "remarks": "Present"
           },
           {
-            "student_id": 103,
-            "status": "PRESENT",
+            "student_id":2,
+            "status": "Present",
             "remarks": ""
           },
           {
-            "student_id": 104,
-            "status": "A",
+            "student_id":3,
+            "status": "Abesent",
             "remarks": "Late"
           }
         ]
       }
   auth:
     type: bearer
-    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJrcmlzaG5hQGdtYWlsLmNvbSIsInJvbGUiOiJUZWFjaGVyIiwiaWF0IjoxNzg1MTU0OTQ5LCJleHAiOjIxMDA1MTQ5NDl9.jTIeRZ9h2W8pHQz9sj7DRXzNu66u20cvbQlJf0rCVOJoC3VHiTjsgOfcJ9u78DHsZD0yMb6GCOLtX78KbiRrjg
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJlZHdhcmRAZ21haWwuY29tIiwicm9sZSI6IlRlYWNoZXIiLCJpYXQiOjE3ODU5MzAxMjcsImV4cCI6MjEwMTI5MDEyN30.cjRBQ7jcZvl8No8gfY8kLzSLo8Y9HqSYPlGKinEblH3EyaLqi3_L5X0piwGlpfERSSgJC7yVzYgDbV5mymkEYg
 
 settings:
   encodeUrl: true

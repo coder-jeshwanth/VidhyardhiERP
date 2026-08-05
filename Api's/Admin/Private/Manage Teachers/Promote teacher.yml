@@ -5,15 +5,15 @@ info:
 
 http:
   method: POST
-  url: http://localhost:8081/api/v1/admin/teacher/promote
+  url: http://13.203.202.127:8081/api/v1/admin/teacher/promote
   body:
     type: json
     data: |-
       // single teacher
       {
         "from_academic_year_id": 1,
-        "to_academic_year_id": 2,
-        "teacher_id": 1
+        "to_academic_year_id": 5,
+        "teacher_id": 6
       }
 
       //multiple teacher
@@ -24,7 +24,7 @@ http:
       // }
   auth:
     type: bearer
-    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJ2aW5heXVub2ZmaWNpYWwyMDAzQGdtYWlsLmNvbSIsInJvbGUiOiJBZG1pbiIsImlhdCI6MTc4NTE0MTIzMywiZXhwIjoyMTAwNTAxMjMzfQ.4igr4uH-dXbOMJcUiIqcfhVl7HBf9XBOTHRWJaiQ0vZ-c2cGthPJs_H0a94l1A6eTyng_vC-PiH31hnZkrg8_A
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJBTk5BTUFMQUpFU0hXQU5USEBHTUFJTC5DT00iLCJyb2xlIjoiQWRtaW4iLCJpYXQiOjE3ODU1MjgzOTcsImV4cCI6MjEwMDg4ODM5N30.y8seFae0ufUpOLEG1r-B5L-ZVoq1npBdmlAbmC3C-OhGsivcceZYGTgWL6yKmJ4Zb62fCHFwW1yajeYUYgIvIg
 
 settings:
   encodeUrl: true

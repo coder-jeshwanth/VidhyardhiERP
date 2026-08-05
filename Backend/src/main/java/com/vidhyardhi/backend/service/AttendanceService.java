@@ -67,30 +67,78 @@ public class AttendanceService {
                 .orElseThrow(() -> new AttendanceException(404, "Authenticated user not found in the database"));
     }
 
-    private boolean isAssignedSubjectTeacher(Teacher teacher, ClassSectionSubject css) {
-        return isAssignedSubjectTeacher(teacher, css, null);
-    }
-
-    private boolean isAssignedSubjectTeacher(Teacher teacher, ClassSectionSubject css, SchoolClass schoolClass) {
-        if (teacher == null) return false;
+    private boolean isAssignedSubjectTeacher(User user, ClassSectionSubject css) {
+        if (user == null || css == null) return false;
         
-        // 1. Direct assignment on ClassSectionSubject
-        if (css != null && css.getTeacher() != null 
-                && (css.getTeacher().getId().equals(teacher.getId()) 
-                    || (css.getTeacher().getUser() != null && teacher.getUser() != null && css.getTeacher().getUser().getId().equals(teacher.getUser().getId())))) {
+        // 1. Direct assignment check
+        if (css.getTeacher() != null && css.getTeacher().getUser() != null 
+                && css.getTeacher().getUser().getId().equals(user.getId())) {
             return true;
         }
-        // 2. Mapping table assignment
-        List<TeacherSubjectMapping> mappings = teacherSubjectMappingRepository.findByTeacherId(teacher.getId());
-        for (TeacherSubjectMapping m : mappings) {
-            if (m.getClassSectionSubject() != null && m.getClassSectionSubject().getId().equals(css.getId()) && (m.getIsActive() == null || m.getIsActive())) {
-                return true;
+
+        // 2. Mapping table assignment check
+        List<Teacher> teachers = teacherRepository.findAllByUserIdOrId(user.getId());
+        for (Teacher t : teachers) {
+            List<TeacherSubjectMapping> mappings = teacherSubjectMappingRepository.findByTeacherId(t.getId());
+            for (TeacherSubjectMapping m : mappings) {
+                if (m.getClassSectionSubject() != null && m.getClassSectionSubject().getId().equals(css.getId()) 
+                        && (m.getIsActive() == null || m.getIsActive())) {
+                    return true;
+                }
             }
         }
         return false;
     }
 
-    private void verifyAttendanceWritePermission(SchoolClass schoolClass, ClassSectionSubject css) {
+    private boolean isTeacherAssignedToSession(User user, SchoolClass schoolClass, ClassSectionSubject css, LocalDate date, TimePeriod period) {
+        if (user == null) return false;
+
+        List<Teacher> teachers = teacherRepository.findAllByUserIdOrId(user.getId());
+
+        // 1. Check if any of these teachers is the class teacher for school_class_id
+        if (schoolClass != null && schoolClass.getClassTeacher() != null) {
+            for (Teacher t : teachers) {
+                if (schoolClass.getClassTeacher().getId().equals(t.getId())) {
+                    return true;
+                }
+            }
+        }
+
+        // 2. Check if the user is assigned to the class_section_subject_id (direct or mapping)
+        if (css != null && isAssignedSubjectTeacher(user, css)) {
+            return true;
+        }
+
+        // 3. Check timetable slot assignment (timetable_grid)
+        if (date != null && period != null && schoolClass != null) {
+            // Day of week parsing from the date parameter using user's timezone (Asia/Kolkata / +05:30)
+            java.time.ZoneId zoneId = java.time.ZoneId.of("Asia/Kolkata");
+            java.time.ZonedDateTime zonedDateTime = date.atStartOfDay(zoneId);
+            java.time.DayOfWeek dayOfWeek = zonedDateTime.getDayOfWeek();
+
+            Long sectionId = (css != null && css.getClassSection() != null) ? css.getClassSection().getId() : null;
+            Optional<TimetableSlot> slotOpt = timetableSlotRepository.findByClassSectionPeriodAndDay(
+                    schoolClass.getId(), sectionId, period.getId(), dayOfWeek
+            );
+            if (slotOpt.isPresent()) {
+                TimetableSlot slot = slotOpt.get();
+                if (slot.getTeacher() != null) {
+                    for (Teacher t : teachers) {
+                        if (slot.getTeacher().getId().equals(t.getId())) {
+                            return true;
+                        }
+                    }
+                }
+                if (slot.getClassSectionSubject() != null && isAssignedSubjectTeacher(user, slot.getClassSectionSubject())) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private void verifyAttendanceWritePermission(SchoolClass schoolClass, ClassSectionSubject css, LocalDate date, TimePeriod period) {
         User user = getLoggedInUser();
 
         // 1. Admin role always allowed
@@ -103,14 +151,13 @@ public class AttendanceService {
             throw new AttendanceException(403, "Access Denied: Only teachers or admins can record attendance");
         }
 
-        // 3. Find Teacher entity linked to user
-        Teacher teacher = teacherRepository.findByUserIdOrId(user.getId())
-                .orElseThrow(() -> new AttendanceException(403, "Access Denied: Teacher profile not found"));
+        // 3. Find if Teacher entities linked to user exist
+        List<Teacher> teachers = teacherRepository.findAllByUserIdOrId(user.getId());
+        if (teachers.isEmpty()) {
+            throw new AttendanceException(403, "Access Denied: Teacher profile not found");
+        }
 
-        boolean isClassTeacher = schoolClass.getClassTeacher() != null && schoolClass.getClassTeacher().getId().equals(teacher.getId());
-        boolean isSubjectTeacher = isAssignedSubjectTeacher(teacher, css);
-
-        if (!isClassTeacher && !isSubjectTeacher) {
+        if (!isTeacherAssignedToSession(user, schoolClass, css, date, period)) {
             throw new AttendanceException(403, "Access Denied: You are not the assigned Class Teacher or Subject Teacher for this session.");
         }
     }
@@ -142,7 +189,7 @@ public class AttendanceService {
                 .orElseThrow(() -> new AttendanceException(404, "Time period not found"));
 
         // Verify Security Permissions
-        verifyAttendanceWritePermission(schoolClass, css);
+        verifyAttendanceWritePermission(schoolClass, css, request.getDate(), period);
 
         // Check if attendance already recorded for this combination
         List<Attendance> existing = attendanceRepository
@@ -166,7 +213,7 @@ public class AttendanceService {
                 period,
                 css,
                 loggedInUser,
-                LocalDateTime.now()
+                LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
         );
         // Validate request records first
         if (request.getRecords() != null) {
@@ -219,7 +266,7 @@ public class AttendanceService {
             // Write Audit Log for initial creation
             Teacher recorderTeacher = null;
             if (loggedInUser.getRole() == com.vidhyardhi.backend.enums.Role.Teacher) {
-                recorderTeacher = teacherRepository.findByUserIdOrId(loggedInUser.getId()).orElse(null);
+                recorderTeacher = teacherRepository.findByUserId(loggedInUser.getId()).orElse(null);
             }
 
             LogStudentAttendance auditLog = new LogStudentAttendance(
@@ -229,7 +276,7 @@ public class AttendanceService {
                     recorderTeacher,
                     status,
                     remarks,
-                    LocalDateTime.now()
+                    LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
             );
             logStudentAttendanceRepository.save(auditLog);
         }
@@ -248,7 +295,7 @@ public class AttendanceService {
                 .orElseThrow(() -> new AttendanceException(404, "Attendance record not found"));
 
         // Verify Security Permissions on existing record context
-        verifyAttendanceWritePermission(attendance.getSchoolClass(), attendance.getClassSectionSubject());
+        verifyAttendanceWritePermission(attendance.getSchoolClass(), attendance.getClassSectionSubject(), attendance.getDate(), attendance.getTimePeriod());
 
         if (request.getDate() != null) {
             attendance.setDate(request.getDate());
@@ -284,7 +331,7 @@ public class AttendanceService {
                 User loggedInUser = getLoggedInUser();
                 Teacher recorderTeacher = null;
                 if (loggedInUser.getRole() == com.vidhyardhi.backend.enums.Role.Teacher) {
-                    recorderTeacher = teacherRepository.findByUserIdOrId(loggedInUser.getId()).orElse(null);
+                    recorderTeacher = teacherRepository.findByUserId(loggedInUser.getId()).orElse(null);
                 }
 
                 LogStudentAttendance auditLog = new LogStudentAttendance(
@@ -294,7 +341,7 @@ public class AttendanceService {
                         recorderTeacher,
                         detail.getStatus(),
                         detail.getRemarks(),
-                        LocalDateTime.now()
+                        LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
                 );
                 logStudentAttendanceRepository.save(auditLog);
             }
@@ -372,7 +419,7 @@ public class AttendanceService {
 
     public ApiResponse getOverview(Long academicYearId, Long classId, LocalDate date) {
         if (date == null) {
-            date = LocalDate.now();
+            date = LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"));
         }
 
         List<SchoolClass> classes;
@@ -557,8 +604,9 @@ public class AttendanceService {
             throw new AttendanceException(400, "Class Section Subject ID is required");
         }
 
-        // Get day of week
-        java.time.DayOfWeek dayOfWeek = date.getDayOfWeek();
+        // Get day of week parsing using Asia/Kolkata timezone
+        java.time.ZoneId zoneId = java.time.ZoneId.of("Asia/Kolkata");
+        java.time.DayOfWeek dayOfWeek = date.atStartOfDay(zoneId).getDayOfWeek();
 
         // Verify class and subject exist
         SchoolClass schoolClass = schoolClassRepository.findById(classId)
@@ -576,17 +624,42 @@ public class AttendanceService {
         User loggedInUser = getLoggedInUser();
         boolean isEditable = true; // Admins always allowed to write
         if (loggedInUser.getRole() == com.vidhyardhi.backend.enums.Role.Teacher) {
-            Teacher teacher = teacherRepository.findByUserIdOrId(loggedInUser.getId())
-                    .orElseThrow(() -> new AttendanceException(403, "Access Denied: Teacher profile not found"));
+            List<Teacher> teachers = teacherRepository.findAllByUserIdOrId(loggedInUser.getId());
+            if (teachers.isEmpty()) {
+                throw new AttendanceException(403, "Access Denied: Teacher profile not found");
+            }
             
-            boolean isClassTeacher = schoolClass.getClassTeacher() != null && schoolClass.getClassTeacher().getId().equals(teacher.getId());
-            boolean isSubjectTeacher = isAssignedSubjectTeacher(teacher, css);
+            boolean isClassTeacher = false;
+            for (Teacher t : teachers) {
+                if (schoolClass.getClassTeacher() != null && schoolClass.getClassTeacher().getId().equals(t.getId())) {
+                    isClassTeacher = true;
+                    break;
+                }
+            }
             
-            if (!isClassTeacher && !isSubjectTeacher) {
+            boolean isSubjectTeacher = isAssignedSubjectTeacher(loggedInUser, css);
+            
+            boolean isTimetableTeacher = false;
+            if (date != null) {
+                List<TimetableSlot> slots = timetableSlotRepository.findByClassAndDayAndClassSectionSubject(classId, dayOfWeek, css.getId());
+                for (TimetableSlot slot : slots) {
+                    if (slot.getTeacher() != null) {
+                        for (Teacher t : teachers) {
+                            if (slot.getTeacher().getId().equals(t.getId())) {
+                                isTimetableTeacher = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (isTimetableTeacher) break;
+                }
+            }
+            
+            if (!isClassTeacher && !isSubjectTeacher && !isTimetableTeacher) {
                 throw new AttendanceException(403, "Access Denied: You are not authorized to view the attendance for this subject/class.");
             }
             
-            isEditable = isSubjectTeacher;
+            isEditable = isSubjectTeacher || isTimetableTeacher;
         }
 
         // Fetch TimetableSlots scheduled for this class, day, and subject
@@ -698,7 +771,7 @@ public class AttendanceService {
                 .orElseThrow(() -> new AttendanceException(404, "Attendance record not found"));
 
         // Verify security permissions (only mapped teachers or admins can update attendance)
-        verifyAttendanceWritePermission(header.getSchoolClass(), header.getClassSectionSubject());
+        verifyAttendanceWritePermission(header.getSchoolClass(), header.getClassSectionSubject(), header.getDate(), header.getTimePeriod());
 
         StudentAttendance sa = studentAttendanceRepository.findByAttendanceIdAndStudentId(request.getAttendanceId(), request.getStudentId())
                 .orElseThrow(() -> new AttendanceException(404, "Student attendance record not found in this session"));
@@ -711,7 +784,7 @@ public class AttendanceService {
         User loggedInUser = getLoggedInUser();
         Teacher recorderTeacher = null;
         if (loggedInUser.getRole() == com.vidhyardhi.backend.enums.Role.Teacher) {
-            recorderTeacher = teacherRepository.findByUserIdOrId(loggedInUser.getId()).orElse(null);
+            recorderTeacher = teacherRepository.findByUserId(loggedInUser.getId()).orElse(null);
         }
 
         LogStudentAttendance auditLog = new LogStudentAttendance(
@@ -721,7 +794,7 @@ public class AttendanceService {
                 recorderTeacher,
                 request.getStatus(),
                 request.getRemarks(),
-                LocalDateTime.now()
+                LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
         );
         logStudentAttendanceRepository.save(auditLog);
 

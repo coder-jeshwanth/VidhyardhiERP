@@ -87,7 +87,7 @@ public class TeacherService {
 
     @Transactional
     public ApiResponse updateTeacher(Long id, TeacherRequest request) {
-        Optional<Teacher> teacherOpt = teacherRepository.findByUserIdOrId(id);
+        Optional<Teacher> teacherOpt = teacherRepository.findById(id);
         if (teacherOpt.isEmpty()) {
             return new ApiResponse(404, "Teacher not found");
         }
@@ -235,7 +235,7 @@ public class TeacherService {
     }
 
     public ApiResponse getTeacherSummaryById(Long id) {
-        Optional<Teacher> teacherOpt = teacherRepository.findByUserIdOrId(id);
+        Optional<Teacher> teacherOpt = teacherRepository.findById(id);
         if (teacherOpt.isEmpty()) {
             return new ApiResponse(404, "Teacher not found");
         }
@@ -300,9 +300,23 @@ public class TeacherService {
             return new ApiResponse(400, "At least one teacher_id or teacher_ids must be provided");
         }
 
+        AcademicYear fromAcademicYear = fromAyOpt.get();
+
         int promotedCount = 0;
         for (Long tId : targetTeacherIds) {
-            Optional<Teacher> existingTeacherOpt = teacherRepository.findByUserIdOrId(tId);
+            Optional<Teacher> existingTeacherOpt = teacherRepository.findById(tId);
+            
+            // Fallback: If not found, or if the teacher record belongs to a different academic year than the source year,
+            // treat tId as a User ID and look up their teacher record in the source academic year.
+            if (existingTeacherOpt.isEmpty() || 
+                    (existingTeacherOpt.get().getAcademicYear() != null && 
+                     !existingTeacherOpt.get().getAcademicYear().getId().equals(fromAcademicYear.getId()))) {
+                Optional<Teacher> fallbackOpt = teacherRepository.findByUserIdAndAcademicYearId(tId, fromAcademicYear.getId());
+                if (fallbackOpt.isPresent()) {
+                    existingTeacherOpt = fallbackOpt;
+                }
+            }
+
             if (existingTeacherOpt.isPresent()) {
                 Teacher existingTeacher = existingTeacherOpt.get();
                 User user = existingTeacher.getUser();
@@ -321,7 +335,7 @@ public class TeacherService {
 
     @Transactional
     public ApiResponse deleteTeacher(Long id) {
-        Optional<Teacher> teacherOpt = teacherRepository.findByUserIdOrId(id);
+        Optional<Teacher> teacherOpt = teacherRepository.findById(id);
         if (teacherOpt.isPresent()) {
             Teacher teacher = teacherOpt.get();
             User user = teacher.getUser();
